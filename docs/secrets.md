@@ -39,7 +39,9 @@ rozliczane per token z kredytów API organizacji Console (np. miesięcznych
 kredytów planu Max) lub zakupionych środków; limit wydatków ustawia się w Console. Zapisz go przez
 `make secrets-set SERVICE=event-ai NAME=ANTHROPIC_API_KEY` i wybierz providera
 zmiennymi `LLM_PROVIDER=anthropic` lub `AI_EVENT_SEARCH_LLM_PROVIDER=anthropic`
-w `.env`.
+w `.env`. Na każdym środowisku z prawdziwymi użytkownikami ustaw też
+`AI_PROVIDER_POLICY=release`: event-ai nie wystartuje wtedy z innym dostawcą
+tekstowym niż Anthropic.
 Zmienne z konfiguracji IntelliJ `next-to-you [bootRunDev]` można przechowywać
 pod nazwami z manifestu w katalogu `next-to-you`. Wszystkie nazwy z tego
 profilu są oznaczone jako `optional`; ich status `SET` oznacza zapis na hoście,

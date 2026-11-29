@@ -4,6 +4,7 @@
     {"service": "event-ai", "name": "AI_EVENT_SEARCH_ANTHROPIC_MODEL", "class": "parameter"},
     {"service": "event-ai", "name": "AI_EVENT_SEARCH_LLM_PROVIDER", "class": "parameter"},
     {"service": "event-ai", "name": "AI_EVENT_SEARCH_LLM_PROVIDER_CHAIN", "class": "parameter"},
+    {"service": "event-ai", "name": "AI_PROVIDER_POLICY", "class": "parameter"},
     {"service": "event-ai", "name": "ANTHROPIC_API_KEY", "class": "secret"},
     {"service": "event-ai", "name": "ANTHROPIC_MODEL", "class": "parameter"},
     {"service": "event-ai", "name": "EVENT_AI_AUTH_AUDIENCE", "class": "parameter"},

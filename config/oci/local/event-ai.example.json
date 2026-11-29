@@ -27,6 +27,7 @@
       "names": [
         "NTY_MCP_BASE_URL",
         "NTY_MCP_OAUTH_TOKEN_URL",
+        "AI_PROVIDER_POLICY",
         "AI_EVENT_SEARCH_LLM_PROVIDER",
         "ANTHROPIC_MODEL",
         "AI_EVENT_SEARCH_ANTHROPIC_MODEL"
