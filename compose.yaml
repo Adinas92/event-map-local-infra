@@ -76,7 +76,7 @@ services:
       QDRANT_HOST: qdrant
       QDRANT_PORT: 6333
       QDRANT_URL: http://qdrant:6333
-      LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
+      LLM_PROVIDER: ${LLM_PROVIDER:-anthropic}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-haiku-5-5}
       AI_EVENT_SEARCH_LLM_PROVIDER: ${AI_EVENT_SEARCH_LLM_PROVIDER:-anthropic}
       AI_EVENT_SEARCH_ANTHROPIC_MODEL: ${AI_EVENT_SEARCH_ANTHROPIC_MODEL:-claude-sonnet-5-5}
