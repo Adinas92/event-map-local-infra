@@ -11,7 +11,8 @@
       "names": [
         "POSTGRES_URL",
         "OPENAI_API_KEY",
-        "QDRANT_URL"
+        "QDRANT_URL",
+        "ANTHROPIC_API_KEY"
       ],
       "required": [
         "POSTGRES_URL",
@@ -25,7 +26,10 @@
       "version_number": 1,
       "names": [
         "NTY_MCP_BASE_URL",
-        "NTY_MCP_OAUTH_TOKEN_URL"
+        "NTY_MCP_OAUTH_TOKEN_URL",
+        "AI_EVENT_SEARCH_LLM_PROVIDER",
+        "ANTHROPIC_MODEL",
+        "AI_EVENT_SEARCH_ANTHROPIC_MODEL"
       ],
       "required": [
         "NTY_MCP_BASE_URL",

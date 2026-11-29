@@ -63,6 +63,24 @@ bazowy musi należeć do operatora i mieć `0700`. Nie wskazuj repo ani symlinka
 Root twórz pod prywatnym, kontrolowanym katalogiem operatora, nie w publicznym
 katalogu współdzielonym. Zawartości plików nie wyświetlaj.
 
+## Dodanie lub zmiana jednej wartości
+
+`set-value` dopisuje albo podmienia jedną dozwoloną nazwę w bieżącej wersji
+bundle i zapisuje wynik jako nową wersję w Vault. Wartość wpisujesz w ukrytym
+prompcie. Do OCI trafia ona wyłącznie przez prywatny plik `--from-json`, który
+narzędzie usuwa po wywołaniu. Pozostałe wartości bundle nie są wyświetlane.
+
+```sh
+./bin/secrets oci set-value --environment dev --service event-ai --class secret \
+  --secret-id <OCID bundle event-map-dev-event-ai-secret> \
+  --name ANTHROPIC_API_KEY --profile EVENT-MAP-WRITE --auth security_token
+```
+
+Sukces zwraca `READY` z nazwą i nowym `version_number`. Wpisz ten numer do
+deskryptora (`version_number` bundle), dodaj nazwę do `names`, a potem wykonaj
+`sync` i odtworzenie kontenerów. Profil potrzebuje prawa zapisu sekretu w tym
+compartmencie. Profil odczytu fetchera tego prawa nie ma.
+
 ## Odtworzenie kontenerów
 
 ```sh
