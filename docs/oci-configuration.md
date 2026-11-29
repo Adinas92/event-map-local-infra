@@ -84,7 +84,7 @@ Sukces zwraca `READY` z nazwą i nowym `version_number`. Wpisz ten numer do
 deskryptora (`version_number` bundle), dodaj nazwę do `names`, a potem wykonaj
 `sync` i odtworzenie kontenerów. `BLOCKED: OCI_WRITE_UNCONFIRMED` oznacza, że
 zapis mógł się udać, ale nie doczekał stanu `ACTIVE`; przed ponowieniem sprawdź
-w konsoli OCI bieżącą wersję sekretu. Profil zapisu potrzebuje w compartmencie
+w konsoli OCI bieżącą wersję sekretu. `OCI_WRITE_FAILED` obejmuje też konflikt etagu po równoległej zmianie; wtedy uruchom polecenie ponownie. Profil zapisu potrzebuje w compartmencie
 bundle co najmniej `read secret-bundles` i `use secrets` oraz `use keys` dla
 klucza szyfrującego Vault. Profil odczytu fetchera tych praw zapisu nie ma.
 
