@@ -15,7 +15,7 @@ Nazwa pliku jest nazwą ustawienia, np.:
 ```text
 ~/.config/event-map/secrets/
 ├── event-ai/
-│   └── OPENAI_API_KEY
+│   └── LLM_API_KEY
 ├── next-to-you/
 │   └── NTY_EVENTMAP_AI_OAUTH_CLIENT_SECRET
 └── playwright/
@@ -28,26 +28,20 @@ Nazwa pliku jest nazwą ustawienia, np.:
 make setup
 make secrets-status
 make secrets-check PROFILE=full-ai
-make secrets-set SERVICE=event-ai NAME=OPENAI_API_KEY
-make secrets-remove SERVICE=event-ai NAME=OPENAI_API_KEY
+make secrets-set SERVICE=event-ai NAME=LLM_API_KEY
+make secrets-remove SERVICE=event-ai NAME=LLM_API_KEY
 ```
 
 `secrets-list` pokazuje wyłącznie nazwy plików, nigdy wartości.
 
-Claude w event-ai wymaga `ANTHROPIC_API_KEY` z Claude Console. Użycie jest
-rozliczane per token z kredytów API organizacji Console (np. miesięcznych
-kredytów planu Max) lub zakupionych środków; limit wydatków ustawia się w Console. Zapisz go przez
-`make secrets-set SERVICE=event-ai NAME=ANTHROPIC_API_KEY` i wybierz providera
-zmiennymi `LLM_PROVIDER=anthropic` lub `AI_EVENT_SEARCH_LLM_PROVIDER=anthropic`
-w `.env`.
-Zmienne z konfiguracji IntelliJ `next-to-you [bootRunDev]` można przechowywać
-pod nazwami z manifestu w katalogu `next-to-you`. Wszystkie nazwy z tego
-profilu są oznaczone jako `optional`; ich status `SET` oznacza zapis na hoście,
-nie potwierdza użycia przez aplikację. Compose jawnie ustawia własne wartości
-dla lokalnej bazy, MailHog, AWS i CORS, więc te ustawienia mają pierwszeństwo
-nad wartościami zapisanymi w plikach. `APP_AUTH_TOKENSECRET` z IDE ma inną
-pisownię niż używane przez aplikację `APP_AUTH_TOKEN_SECRET`; lokalny klucz
-JWT pozostaje pod właściwą nazwą.
+Slot rozmów w event-ai (obecnie Claude) wymaga `LLM_API_KEY` z konsoli dostawcy.
+Użycie jest rozliczane per token z kredytów API organizacji (np. miesięcznych
+kredytów planu Max) lub zakupionych środków; limit wydatków ustawia się u
+dostawcy. Zapisz klucz przez `make secrets-set SERVICE=event-ai NAME=LLM_API_KEY`.
+Po zmianie nazw zmień nazwę istniejących plików w `~/.config/event-map/secrets/event-ai/` (`ANTHROPIC_API_KEY` na `LLM_API_KEY`, `OPENAI_API_KEY` na `IMAGE_API_KEY`); stare nazwy są ignorowane. Dostawcę, adres i model wybierają `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_MODEL`
+oraz `AI_EVENT_SEARCH_LLM_PROVIDER` i `AI_EVENT_SEARCH_LLM_MODEL`; slot obrazów
+ma `IMAGE_PROVIDER`, `IMAGE_API_KEY`, `IMAGE_BASE_URL` i `IMAGE_MODEL`. Nazwy
+zmiennych nie zdradzają dostawcy, więc jego zmiana to zmiana wartości.
 
 Dla logowania Google w lokalnym UI klient OAuth musi mieć w Google Cloud
 dokładnie autoryzowany URI przekierowania

@@ -31,7 +31,7 @@ class OciConfigTest(unittest.TestCase):
         self.calls = []
 
     def make_doc(self, service="event-ai", environment="local", version=1):
-        name = {"event-ai": "OPENAI_API_KEY", "next-to-you": "APP_AUTH_TOKEN_SECRET",
+        name = {"event-ai": "IMAGE_API_KEY", "next-to-you": "APP_AUTH_TOKEN_SECRET",
                 "next-to-you-ui": "CARTO_BASEMAPS_API_KEY"}[service]
         return {"schema_version": 1, "environment": environment, "service": service,
                 "catalog_sha256": hashlib.sha256(oci.CATALOG.read_bytes()).hexdigest(),
@@ -74,10 +74,10 @@ class OciConfigTest(unittest.TestCase):
 
     def test_pinned_fetch_and_private_atomic_release(self):
         release = self.sync()
-        self.assertEqual((release / "files/OPENAI_API_KEY").read_text(), MARKER)
+        self.assertEqual((release / "files/IMAGE_API_KEY").read_text(), MARKER)
         self.assertEqual((self.root / "local/event-ai/current").resolve(), release)
         self.assertEqual(stat.S_IMODE(release.stat().st_mode), 0o700)
-        self.assertEqual(stat.S_IMODE((release / "files/OPENAI_API_KEY").stat().st_mode), 0o600)
+        self.assertEqual(stat.S_IMODE((release / "files/IMAGE_API_KEY").stat().st_mode), 0o600)
         command, kwargs = self.calls[0]
         self.assertIn("--version-number", command)
         self.assertNotIn("--stage", command)
@@ -104,12 +104,12 @@ class OciConfigTest(unittest.TestCase):
                      "https_proxy": "http://synthetic-proxy.invalid:8080",
                      "NO_PROXY": "localhost"}
         with patch.dict(os.environ, {**transport, "OCI_CLI_ENDPOINT": "https://untrusted.invalid",
-                                     "OCI_CLI_DEBUG": "true", "OPENAI_API_KEY": MARKER}):
+                                     "OCI_CLI_DEBUG": "true", "IMAGE_API_KEY": MARKER}):
             self.sync()
         child = self.calls[0][1]["env"]
         for name, value in transport.items():
             self.assertEqual(child[name], value)
-        for name in ["OCI_CLI_ENDPOINT", "OCI_CLI_DEBUG", "OPENAI_API_KEY"]:
+        for name in ["OCI_CLI_ENDPOINT", "OCI_CLI_DEBUG", "IMAGE_API_KEY"]:
             self.assertNotIn(name, child)
 
     def test_bad_payloads_never_activate_over_existing_generation(self):
@@ -117,9 +117,9 @@ class OciConfigTest(unittest.TestCase):
         mutations = [lambda p: p.update(environment="dev"), lambda p: p.update(service="next-to-you"),
                      lambda p: p.update(**{"class": "parameter"}), lambda p: p.update(values={}),
                      lambda p: p["values"].update(UNDECLARED=MARKER),
-                     lambda p: p["values"].update(OPENAI_API_KEY=""),
-                     lambda p: p["values"].update(OPENAI_API_KEY=123),
-                     lambda p: p["values"].update(OPENAI_API_KEY="x\x00y")]
+                     lambda p: p["values"].update(IMAGE_API_KEY=""),
+                     lambda p: p["values"].update(IMAGE_API_KEY=123),
+                     lambda p: p["values"].update(IMAGE_API_KEY="x\x00y")]
         for change in mutations:
             with self.subTest(change=change), self.assertRaises(oci.ConfigError):
                 self.sync(self.change_payload(change))
@@ -195,7 +195,7 @@ class OciConfigTest(unittest.TestCase):
 
     def test_size_limit_and_illegal_names(self):
         with self.assertRaisesRegex(oci.ConfigError, "SIZE_LIMIT"):
-            self.sync(self.change_payload(lambda p: p["values"].update(OPENAI_API_KEY="a" * 25_001)))
+            self.sync(self.change_payload(lambda p: p["values"].update(IMAGE_API_KEY="a" * 25_001)))
         for name in ["../../outside", "oci_config/child", "UNDECLARED"]:
             self.doc["bundles"][0]["names"] = [name]
             self.doc["bundles"][0]["required"] = [name]
@@ -211,7 +211,7 @@ class OciConfigTest(unittest.TestCase):
         text = (release / "runtime-config.js").read_text()
         self.assertIn("cartoBasemapsApiKey", text)
         self.assertEqual(stat.S_IMODE((release / "runtime-config.js").stat().st_mode), 0o644)
-        self.doc["bundles"][0].update(names=["OPENAI_API_KEY"], required=["OPENAI_API_KEY"])
+        self.doc["bundles"][0].update(names=["IMAGE_API_KEY"], required=["IMAGE_API_KEY"])
         self.save()
         with self.assertRaisesRegex(oci.ConfigError, "CATALOG_BOUNDARY"):
             self.sync()
@@ -342,7 +342,7 @@ class OciSetValueTest(unittest.TestCase):
                                                MARKER.encode())
         return run
 
-    def set_value(self, existing, name="ANTHROPIC_API_KEY", values=None, runner=None, **overrides):
+    def set_value(self, existing, name="LLM_API_KEY", values=None, runner=None, **overrides):
         args = {"environment": "dev", "service": "event-ai", "kind": "secret",
                 "secret_id": self.SECRET_ID, "name": name, "region": "eu-amsterdam-1",
                 "profile": "synthetic-profile", "auth": "security_token"}
@@ -352,7 +352,7 @@ class OciSetValueTest(unittest.TestCase):
                              read_value=lambda label: next(answers))
 
     def test_adds_value_to_pinned_bundle_with_if_match_without_exposing_it(self):
-        version, replaced = self.set_value({"OPENAI_API_KEY": MARKER})
+        version, replaced = self.set_value({"IMAGE_API_KEY": MARKER})
 
         self.assertEqual((version, replaced), (5, False))
         self.assertEqual(len(self.calls), 3)
@@ -361,18 +361,18 @@ class OciSetValueTest(unittest.TestCase):
             self.assertFalse(any(MARKER in part or self.NEW_VALUE in part for part in command))
         payload = json.loads(base64.b64decode(self.uploaded["secretContentContent"]))
         self.assertEqual(payload, {"environment": "dev", "service": "event-ai", "class": "secret",
-                                   "values": {"OPENAI_API_KEY": MARKER, "ANTHROPIC_API_KEY": self.NEW_VALUE}})
+                                   "values": {"IMAGE_API_KEY": MARKER, "LLM_API_KEY": self.NEW_VALUE}})
         self.assertEqual(self.uploaded["secretId"], self.SECRET_ID)
         self.assertEqual(self.uploaded["ifMatch"], "synthetic-etag")
         self.assertFalse(Path(self.request_path).parent.exists())
 
     def test_replaces_existing_value(self):
-        _, replaced = self.set_value({"ANTHROPIC_API_KEY": MARKER})
+        _, replaced = self.set_value({"LLM_API_KEY": MARKER})
         self.assertTrue(replaced)
 
     def test_rejects_name_outside_catalog_class(self):
-        for name, kind in [("NOT_IN_CATALOG", "secret"), ("ANTHROPIC_MODEL", "secret"),
-                           ("ANTHROPIC_API_KEY", "parameter")]:
+        for name, kind in [("NOT_IN_CATALOG", "secret"), ("LLM_MODEL", "secret"),
+                           ("LLM_API_KEY", "parameter")]:
             with self.subTest(name=name, kind=kind), self.assertRaisesRegex(oci.ConfigError, "CATALOG_BOUNDARY"):
                 self.set_value({}, name=name, kind=kind)
         self.assertEqual(self.calls, [])
@@ -407,17 +407,90 @@ class OciSetValueTest(unittest.TestCase):
                 self.assertFalse(Path(self.request_path).parent.exists())
 
     def test_main_reports_only_names_and_version(self):
-        runner = self.runner({"OPENAI_API_KEY": MARKER})
+        runner = self.runner({"IMAGE_API_KEY": MARKER})
         original = oci.set_value
         injected = lambda *args, **kwargs: original(*args, **kwargs, runner=runner,
                                                     read_value=lambda label: self.NEW_VALUE)
         with patch.object(oci, "set_value", injected), \
                 patch("sys.stdout") as stdout, patch("sys.stderr") as stderr:
             code = oci.main(["set-value", "--environment", "dev", "--service", "event-ai", "--class", "secret",
-                             "--secret-id", self.SECRET_ID, "--name", "ANTHROPIC_API_KEY",
+                             "--secret-id", self.SECRET_ID, "--name", "LLM_API_KEY",
                              "--region", "eu-amsterdam-1", "--profile", "p"])
         written = "".join(str(c.args[0]) for c in stdout.write.call_args_list + stderr.write.call_args_list)
         self.assertEqual(code, 0)
-        self.assertIn("READY dev event-ai secret ANTHROPIC_API_KEY added version_number=5", written)
+        self.assertIn("READY dev event-ai secret LLM_API_KEY added version_number=5", written)
         self.assertNotIn(MARKER, written)
         self.assertNotIn(self.NEW_VALUE, written)
+
+
+    def migrate(self, existing, renames, drops=(), **overrides):
+        args = {"environment": "dev", "service": "event-ai", "kind": "secret", "secret_id": self.SECRET_ID,
+                "region": "eu-amsterdam-1", "profile": "p", "auth": "security_token"}
+        args.update(overrides)
+        runner = args.pop("runner", None) or self.runner(existing)
+        return oci.migrate_names(**args, renames=renames, drops=list(drops), runner=runner)
+
+    def test_renames_values_without_exposing_them(self):
+        version, (moved, dropped) = self.migrate(
+            {"ANTHROPIC_API_KEY": MARKER, "OPENAI_API_KEY": MARKER + "2", "POSTGRES_URL": MARKER + "3"},
+            {"ANTHROPIC_API_KEY": "LLM_API_KEY", "OPENAI_API_KEY": "IMAGE_API_KEY"})  # pragma: allowlist secret -- synthetic name mapping, no value
+
+        self.assertEqual(version, 5)
+        self.assertEqual(sorted(moved), ["IMAGE_API_KEY", "LLM_API_KEY"])
+        payload = json.loads(base64.b64decode(self.uploaded["secretContentContent"]))
+        self.assertEqual(payload["values"], {"LLM_API_KEY": MARKER, "IMAGE_API_KEY": MARKER + "2",
+                                             "POSTGRES_URL": MARKER + "3"})
+        self.assertEqual(self.uploaded["ifMatch"], "synthetic-etag")
+        for command in self.calls:
+            self.assertFalse(any(MARKER in part for part in command))
+
+    def test_drops_obsolete_names(self):
+        _, (moved, dropped) = self.migrate({"OPENAI_MODEL": MARKER, "POSTGRES_URL": MARKER}, {}, drops=["OPENAI_MODEL"])
+        self.assertEqual((moved, dropped), ([], ["OPENAI_MODEL"]))
+        payload = json.loads(base64.b64decode(self.uploaded["secretContentContent"]))
+        self.assertEqual(list(payload["values"]), ["POSTGRES_URL"])
+
+    def test_rejects_unknown_target_existing_target_and_leftover_legacy_names(self):
+        cases = [({"A": "NOT_IN_CATALOG"}, {"A": MARKER}, "CATALOG_BOUNDARY"),
+                 ({"ANTHROPIC_API_KEY": "LLM_API_KEY"}, {"ANTHROPIC_API_KEY": MARKER, "LLM_API_KEY": MARKER}, "TARGET_EXISTS"),  # pragma: allowlist secret -- synthetic
+                 ({"ANTHROPIC_API_KEY": "LLM_API_KEY"}, {"ANTHROPIC_API_KEY": MARKER, "OPENAI_MODEL": MARKER}, "VALUE_SET")]  # pragma: allowlist secret -- synthetic
+        for renames, existing, code in cases:
+            with self.subTest(code=code), self.assertRaisesRegex(oci.ConfigError, code):
+                self.migrate(existing, renames)
+        self.assertTrue(all("update-base64" not in command for command in self.calls))
+
+    def test_nothing_to_migrate_is_rejected(self):
+        with self.assertRaisesRegex(oci.ConfigError, "NOTHING_TO_MIGRATE"):
+            self.migrate({}, {})
+
+    def test_nothing_found_under_old_names_does_not_write(self):
+        with self.assertRaisesRegex(oci.ConfigError, "NOTHING_TO_MIGRATE"):
+            self.migrate({"POSTGRES_URL": MARKER}, {"ANTHROPIC_API_KEY": "LLM_API_KEY"})  # pragma: allowlist secret -- synthetic
+        self.assertTrue(all("update-base64" not in command for command in self.calls))
+
+    def test_rejects_overlapping_and_duplicate_targets(self):
+        for renames, drops in [({"ANTHROPIC_API_KEY": "LLM_API_KEY"}, ["ANTHROPIC_API_KEY"]),  # pragma: allowlist secret -- synthetic
+                               ({"ANTHROPIC_API_KEY": "LLM_API_KEY", "OPENAI_API_KEY": "LLM_API_KEY"}, [])]:  # pragma: allowlist secret -- synthetic
+            with self.subTest(renames=renames), self.assertRaisesRegex(oci.ConfigError, "NAME_SET"):
+                self.migrate({}, renames, drops)
+
+    def test_main_migrate_names_prints_names_and_version_only(self):
+        runner = self.runner({"ANTHROPIC_API_KEY": MARKER, "POSTGRES_URL": MARKER + "3"})  # pragma: allowlist secret -- synthetic
+        original = oci.migrate_names
+        injected = lambda *args, **kwargs: original(*args, **kwargs, runner=runner)
+        with patch.object(oci, "migrate_names", injected), patch("sys.stdout") as stdout, patch("sys.stderr") as stderr:
+            code = oci.main(["migrate-names", "--environment", "dev", "--service", "event-ai", "--class", "secret",
+                             "--secret-id", self.SECRET_ID, "--region", "eu-amsterdam-1", "--profile", "p",
+                             "--rename", "ANTHROPIC_API_KEY=LLM_API_KEY"])  # pragma: allowlist secret -- synthetic
+        written = "".join(str(c.args[0]) for c in stdout.write.call_args_list + stderr.write.call_args_list)
+        self.assertEqual(code, 0)
+        self.assertIn("READY dev event-ai secret moved=LLM_API_KEY dropped=- version_number=5", written)
+        self.assertNotIn(MARKER, written)
+
+    def test_main_rejects_malformed_rename(self):
+        with patch("sys.stderr") as stderr:
+            code = oci.main(["migrate-names", "--environment", "dev", "--service", "event-ai", "--class", "secret",
+                             "--secret-id", self.SECRET_ID, "--region", "eu-amsterdam-1", "--profile", "p",
+                             "--rename", "NOEQUALS"])
+        self.assertEqual(code, 1)
+        self.assertIn("RENAME_FORMAT", "".join(str(c.args[0]) for c in stderr.write.call_args_list))
