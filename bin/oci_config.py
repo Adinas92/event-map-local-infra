@@ -388,6 +388,9 @@ def migrate_names(environment, service, kind, secret_id, region, profile, auth,
         for old in drops:
             if values.pop(old, None) is not None:
                 dropped.append(old)
+        if not moved and not dropped:
+            # Nothing found under the old names: do not create an empty Vault version.
+            reject("NOTHING_TO_MIGRATE")
         return moved, dropped
 
     return bundle_update(environment, service, kind, secret_id, region, profile, auth, mutate, runner,

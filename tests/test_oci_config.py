@@ -423,13 +423,12 @@ class OciSetValueTest(unittest.TestCase):
         self.assertNotIn(self.NEW_VALUE, written)
 
 
-class OciMigrateNamesTest(OciSetValueTest):
     def migrate(self, existing, renames, drops=(), **overrides):
         args = {"environment": "dev", "service": "event-ai", "kind": "secret", "secret_id": self.SECRET_ID,
                 "region": "eu-amsterdam-1", "profile": "p", "auth": "security_token"}
         args.update(overrides)
-        return oci.migrate_names(**args, renames=renames, drops=list(drops),
-                                 runner=overrides.pop("runner", None) or self.runner(existing))
+        runner = args.pop("runner", None) or self.runner(existing)
+        return oci.migrate_names(**args, renames=renames, drops=list(drops), runner=runner)
 
     def test_renames_values_without_exposing_them(self):
         version, (moved, dropped) = self.migrate(
@@ -463,3 +462,35 @@ class OciMigrateNamesTest(OciSetValueTest):
     def test_nothing_to_migrate_is_rejected(self):
         with self.assertRaisesRegex(oci.ConfigError, "NOTHING_TO_MIGRATE"):
             self.migrate({}, {})
+
+    def test_nothing_found_under_old_names_does_not_write(self):
+        with self.assertRaisesRegex(oci.ConfigError, "NOTHING_TO_MIGRATE"):
+            self.migrate({"POSTGRES_URL": MARKER}, {"ANTHROPIC_API_KEY": "LLM_API_KEY"})  # pragma: allowlist secret -- synthetic
+        self.assertTrue(all("update-base64" not in command for command in self.calls))
+
+    def test_rejects_overlapping_and_duplicate_targets(self):
+        for renames, drops in [({"ANTHROPIC_API_KEY": "LLM_API_KEY"}, ["ANTHROPIC_API_KEY"]),  # pragma: allowlist secret -- synthetic
+                               ({"ANTHROPIC_API_KEY": "LLM_API_KEY", "OPENAI_API_KEY": "LLM_API_KEY"}, [])]:  # pragma: allowlist secret -- synthetic
+            with self.subTest(renames=renames), self.assertRaisesRegex(oci.ConfigError, "NAME_SET"):
+                self.migrate({}, renames, drops)
+
+    def test_main_migrate_names_prints_names_and_version_only(self):
+        runner = self.runner({"ANTHROPIC_API_KEY": MARKER, "POSTGRES_URL": MARKER + "3"})  # pragma: allowlist secret -- synthetic
+        original = oci.migrate_names
+        injected = lambda *args, **kwargs: original(*args, **kwargs, runner=runner)
+        with patch.object(oci, "migrate_names", injected), patch("sys.stdout") as stdout, patch("sys.stderr") as stderr:
+            code = oci.main(["migrate-names", "--environment", "dev", "--service", "event-ai", "--class", "secret",
+                             "--secret-id", self.SECRET_ID, "--region", "eu-amsterdam-1", "--profile", "p",
+                             "--rename", "ANTHROPIC_API_KEY=LLM_API_KEY"])  # pragma: allowlist secret -- synthetic
+        written = "".join(str(c.args[0]) for c in stdout.write.call_args_list + stderr.write.call_args_list)
+        self.assertEqual(code, 0)
+        self.assertIn("READY dev event-ai secret moved=LLM_API_KEY dropped=- version_number=5", written)
+        self.assertNotIn(MARKER, written)
+
+    def test_main_rejects_malformed_rename(self):
+        with patch("sys.stderr") as stderr:
+            code = oci.main(["migrate-names", "--environment", "dev", "--service", "event-ai", "--class", "secret",
+                             "--secret-id", self.SECRET_ID, "--region", "eu-amsterdam-1", "--profile", "p",
+                             "--rename", "NOEQUALS"])
+        self.assertEqual(code, 1)
+        self.assertIn("RENAME_FORMAT", "".join(str(c.args[0]) for c in stderr.write.call_args_list))

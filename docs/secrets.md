@@ -38,7 +38,7 @@ Slot rozmów w event-ai (obecnie Claude) wymaga `LLM_API_KEY` z konsoli dostawcy
 Użycie jest rozliczane per token z kredytów API organizacji (np. miesięcznych
 kredytów planu Max) lub zakupionych środków; limit wydatków ustawia się u
 dostawcy. Zapisz klucz przez `make secrets-set SERVICE=event-ai NAME=LLM_API_KEY`.
-Dostawcę, adres i model wybierają `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_MODEL`
+Po zmianie nazw zmień nazwę istniejących plików w `~/.config/event-map/secrets/event-ai/` (`ANTHROPIC_API_KEY` na `LLM_API_KEY`, `OPENAI_API_KEY` na `IMAGE_API_KEY`); stare nazwy są ignorowane. Dostawcę, adres i model wybierają `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_MODEL`
 oraz `AI_EVENT_SEARCH_LLM_PROVIDER` i `AI_EVENT_SEARCH_LLM_MODEL`; slot obrazów
 ma `IMAGE_PROVIDER`, `IMAGE_API_KEY`, `IMAGE_BASE_URL` i `IMAGE_MODEL`. Nazwy
 zmiennych nie zdradzają dostawcy, więc jego zmiana to zmiana wartości.
