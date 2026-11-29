@@ -1,0 +1,22 @@
+# Separate Compose project for local Claude Code usage telemetry.
+# Always start it with `-p event-map-telemetry` (see Makefile): `.env` sets
+# COMPOSE_PROJECT_NAME for the application stack and would otherwise win.
+name: event-map-telemetry
+
+services:
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.165.0@sha256:e40d61f10c9a617cca1ffd1be4d7e2b3a4b0f0001798ff07e58cabe82e618cea
+    restart: unless-stopped
+    # Run as the host user so the private 0700 data directory stays writable.
+    user: "${TELEMETRY_UID:-10001}:${TELEMETRY_GID:-10001}"
+    command: ["--config=/etc/otelcol/claude-telemetry.yaml"]
+    ports:
+      - "127.0.0.1:${CLAUDE_OTEL_HTTP_PORT:-4318}:4318"
+    volumes:
+      - ./config/otel-collector/claude-telemetry.yaml:/etc/otelcol/claude-telemetry.yaml:ro
+      - ${EVENT_MAP_TELEMETRY_DIR:-${HOME}/.local/share/event-map/telemetry}:/data
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"

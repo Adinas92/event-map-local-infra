@@ -8,8 +8,14 @@ SUITE ?=entry
 STACK_MODE ?=start
 BASE_URL ?=http://127.0.0.1:4200
 export CONTAINER_ENGINE
+# Separate project: `.env` sets COMPOSE_PROJECT_NAME for the application stack.
+TELEMETRY_COMPOSE := $(CONTAINER_ENGINE) compose -p event-map-telemetry -f compose.telemetry.yaml
+EVENT_MAP_TELEMETRY_DIR ?= $(HOME)/.local/share/event-map/telemetry
+TELEMETRY_UID ?= $(shell id -u)
+TELEMETRY_GID ?= $(shell id -g)
+export EVENT_MAP_TELEMETRY_DIR TELEMETRY_UID TELEMETRY_GID
 
-.PHONY: setup secrets-init secrets-list secrets-status secrets-check secrets-set secrets-remove config build up infra-up down reset logs status test-e2e test-e2e-mocked test-runner
+.PHONY: telemetry-up telemetry-down telemetry-status telemetry-logs setup secrets-init secrets-list secrets-status secrets-check secrets-set secrets-remove config build up infra-up down reset logs status test-e2e test-e2e-mocked test-runner
 
 setup:
 	@test -f .env || cp .env.example .env
@@ -67,3 +73,17 @@ test-runner:
 
 test-e2e-mocked: secrets-init
 	@$(COMPOSE) --profile test run --rm playwright
+
+telemetry-up:
+	@mkdir -p "$(EVENT_MAP_TELEMETRY_DIR)" && chmod 700 "$(EVENT_MAP_TELEMETRY_DIR)"
+	@$(TELEMETRY_COMPOSE) up -d
+
+telemetry-down:
+	@$(TELEMETRY_COMPOSE) down --remove-orphans
+
+telemetry-status:
+	@$(TELEMETRY_COMPOSE) ps
+	@ls -l "$(EVENT_MAP_TELEMETRY_DIR)" 2>/dev/null || echo "Brak katalogu $(EVENT_MAP_TELEMETRY_DIR)"
+
+telemetry-logs:
+	@$(TELEMETRY_COMPOSE) logs --tail=50 otel-collector
