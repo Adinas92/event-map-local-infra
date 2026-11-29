@@ -76,11 +76,25 @@ z nazwą spoza katalogu jest odrzucany przed zapisem.
 ```sh
 ./bin/secrets oci set-value --environment dev --service event-ai --class secret \
   --secret-id <OCID bundle event-map-dev-event-ai-secret> \
-  --name ANTHROPIC_API_KEY --region eu-amsterdam-1 \
+  --name LLM_API_KEY --region eu-amsterdam-1 \
   --profile EVENT-MAP-WRITE --auth security_token
 ```
 
-Sukces zwraca `READY` z nazwą i nowym `version_number`. Wpisz ten numer do
+Gdy katalog zmienia nazwę wartości, `migrate-names` przenosi zapisane wartości
+bez wyświetlania ich i usuwa zbędne nazwy:
+
+```sh
+./bin/secrets oci migrate-names --environment dev --service event-ai --class secret \
+  --secret-id <OCID bundle> --region eu-amsterdam-1 \
+  --rename ANTHROPIC_API_KEY=LLM_API_KEY --rename OPENAI_API_KEY=IMAGE_API_KEY \
+  --profile EVENT-MAP-WRITE --auth security_token
+```
+
+Polecenie zwraca `READY` z listą przeniesionych nazw i nowym `version_number`.
+Odrzuca przeniesienie na nazwę, która już ma wartość (`TARGET_EXISTS`) i nazwy
+poza katalogiem po migracji.
+
+Sukces `set-value` zwraca `READY` z nazwą i nowym `version_number`. Wpisz ten numer do
 deskryptora (`version_number` bundle), dodaj nazwę do `names`, a potem wykonaj
 `sync` i odtworzenie kontenerów. `BLOCKED: OCI_WRITE_UNCONFIRMED` oznacza, że
 zapis mógł się udać, ale nie doczekał stanu `ACTIVE`; przed ponowieniem sprawdź

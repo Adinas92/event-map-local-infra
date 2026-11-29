@@ -253,12 +253,13 @@ def sync(path, root, environment, service, profile, auth, runner=subprocess.run)
         return release
 
 
-def set_value(environment, service, kind, secret_id, name, region, profile, auth,
-              runner=subprocess.run, read_value=None):
-    """Add or replace one allowlisted value in the CURRENT bundle as a new Vault version.
+def bundle_update(environment, service, kind, secret_id, region, profile, auth, mutate,
+                  runner=subprocess.run, extra_names=()):
+    """Read the CURRENT bundle, let ``mutate`` change its values and write a new version.
 
-    The value is read without echo and reaches OCI only through a private
-    --from-json file; other values of the bundle are never printed.
+    ``extra_names`` lets legacy names that left the catalog be read and removed.
+    The write uses the etag of the read version (ifMatch) and must produce
+    exactly the next version. Values are never printed.
     """
     _, services = load_catalog()
     allowed = services.get(service, {})
@@ -266,8 +267,6 @@ def set_value(environment, service, kind, secret_id, name, region, profile, auth
             or kind not in {"secret", "parameter", "public"}
             or (service == "next-to-you-ui") != (kind == "public")):
         reject("DESCRIPTOR_IDENTITY")
-    if name not in allowed or allowed[name]["class"] != kind:
-        reject("CATALOG_BOUNDARY")
     if (not isinstance(secret_id, str)
             or not re.fullmatch(r"ocid1\.vaultsecret\.oc1\.[a-z0-9-]+\.[a-z0-9]+", secret_id)):
         reject("PINNED_REFERENCE")
@@ -290,26 +289,22 @@ def set_value(environment, service, kind, secret_id, name, region, profile, auth
     if (not isinstance(secret, dict) or secret.get("id") != secret_id or type(pinned) is not int
             or pinned < 1 or not isinstance(etag, str) or not etag):
         reject("OCI_RESPONSE")
-    names = sorted(entry for entry, meta in allowed.items() if meta["class"] == kind)
+    names = sorted({entry for entry, meta in allowed.items() if meta["class"] == kind} | set(extra_names))
     current = {"class": kind, "secret_id": secret_id, "version_number": pinned,
                "names": names, "required": []}
-    values = fetch_bundle(doc, current, profile, auth, runner)
-    prompt = read_value or (lambda label: getpass.getpass(label))
-    value = prompt(f"{name}: ")
-    if not isinstance(value, str) or not value or "\x00" in value or value != value.strip():
+    values = dict(fetch_bundle(doc, current, profile, auth, runner))
+    result = mutate(values)
+    if any(name not in allowed or allowed[name]["class"] != kind for name in values):
+        reject("CATALOG_BOUNDARY")
+    if any(not isinstance(value, str) or not value or "\x00" in value for value in values.values()):
         reject("VALUE_TYPE")
-    if prompt(f"{name} (powtórz): ") != value:
-        reject("VALUE_MISMATCH")
-    values = dict(values)
-    replaced = name in values
-    values[name] = value
     payload = json.dumps({"environment": environment, "service": service, "class": kind,
                           "values": values}, sort_keys=True).encode("utf-8")
     if len(payload) > MAX_BUNDLE:
         reject("SIZE_LIMIT")
     request = {"secretId": secret_id, "ifMatch": etag,
                "secretContentContent": base64.b64encode(payload).decode("ascii")}
-    workdir = Path(tempfile.mkdtemp(prefix="oci-set-value-"))
+    workdir = Path(tempfile.mkdtemp(prefix="oci-bundle-update-"))
     try:
         os.chmod(workdir, 0o700)
         request_file = workdir / "request.json"
@@ -336,7 +331,67 @@ def set_value(environment, service, kind, secret_id, name, region, profile, auth
     if (not isinstance(data, dict) or data.get("id") != secret_id or type(version) is not int
             or version != pinned + 1):
         reject("OCI_RESPONSE")
-    return version, replaced
+    return version, result
+
+
+def set_value(environment, service, kind, secret_id, name, region, profile, auth,
+              runner=subprocess.run, read_value=None):
+    """Add or replace one allowlisted value in the CURRENT bundle as a new Vault version.
+
+    The value is read without echo and reaches OCI only through a private
+    --from-json file; other values of the bundle are never printed.
+    """
+    _, services = load_catalog()
+    allowed = services.get(service, {})
+    if name not in allowed or allowed[name]["class"] != kind:
+        reject("CATALOG_BOUNDARY")
+    prompt = read_value or (lambda label: getpass.getpass(label))
+    value = prompt(f"{name}: ")
+    if not isinstance(value, str) or not value or "\x00" in value or value != value.strip():
+        reject("VALUE_TYPE")
+    if prompt(f"{name} (powtórz): ") != value:
+        reject("VALUE_MISMATCH")
+
+    def mutate(values):
+        replaced = name in values
+        values[name] = value
+        return replaced
+
+    return bundle_update(environment, service, kind, secret_id, region, profile, auth, mutate, runner)
+
+
+def migrate_names(environment, service, kind, secret_id, region, profile, auth,
+                  renames, drops, runner=subprocess.run):
+    """Rename or drop names in the CURRENT bundle without ever showing a value.
+
+    ``renames`` maps an old name to a catalog name; ``drops`` removes obsolete
+    names. Used when the catalog changes a name (for example provider-neutral
+    variable names) so the stored values move to the new names.
+    """
+    _, services = load_catalog()
+    allowed = services.get(service, {})
+    if not renames and not drops:
+        reject("NOTHING_TO_MIGRATE")
+    if any(new not in allowed or allowed[new]["class"] != kind for new in renames.values()):
+        reject("CATALOG_BOUNDARY")
+    if set(renames) & set(drops) or len(set(renames.values())) != len(renames):
+        reject("NAME_SET")
+
+    def mutate(values):
+        moved, dropped = [], []
+        for old, new in renames.items():
+            if old in values:
+                if new in values:
+                    reject("TARGET_EXISTS")
+                values[new] = values.pop(old)
+                moved.append(new)
+        for old in drops:
+            if values.pop(old, None) is not None:
+                dropped.append(old)
+        return moved, dropped
+
+    return bundle_update(environment, service, kind, secret_id, region, profile, auth, mutate, runner,
+                         extra_names=set(renames) | set(drops))
 
 
 def compose(releases, environment, arguments, runner=subprocess.run):
@@ -412,6 +467,16 @@ def main(argv=None):
     setter.add_argument("--region", required=True)
     setter.add_argument("--profile", required=True)
     setter.add_argument("--auth", choices=["security_token", "api_key", "instance_principal"], default="security_token")
+    migrate = commands.add_parser("migrate-names")
+    migrate.add_argument("--environment", choices=["local", "dev"], required=True)
+    migrate.add_argument("--service", choices=sorted(SERVICES), required=True)
+    migrate.add_argument("--class", dest="kind", choices=["secret", "parameter", "public"], required=True)
+    migrate.add_argument("--secret-id", required=True)
+    migrate.add_argument("--region", required=True)
+    migrate.add_argument("--profile", required=True)
+    migrate.add_argument("--auth", choices=["security_token", "api_key", "instance_principal"], default="security_token")
+    migrate.add_argument("--rename", action="append", default=[], metavar="OLD=NEW")
+    migrate.add_argument("--drop", action="append", default=[], metavar="OLD")
     launch = commands.add_parser("compose")
     launch.add_argument("--environment", choices=["local", "dev"], required=True)
     launch.add_argument("--release", action="append", required=True)
@@ -427,6 +492,18 @@ def main(argv=None):
             action = "replaced" if replaced else "added"
             print(f"READY {args.environment} {args.service} {args.kind} {args.name} {action} "
                   f"version_number={version}")
+        elif args.command == "migrate-names":
+            renames = {}
+            for item in args.rename:
+                old, separator, new = item.partition("=")
+                if not separator or not old or not new:
+                    reject("RENAME_FORMAT")
+                renames[old] = new
+            version, (moved, dropped) = migrate_names(
+                args.environment, args.service, args.kind, args.secret_id, args.region, args.profile,
+                args.auth, renames, args.drop)
+            print(f"READY {args.environment} {args.service} {args.kind} moved={','.join(moved) or '-'} "
+                  f"dropped={','.join(dropped) or '-'} version_number={version}")
         else:
             command = args.args[1:] if args.args[:1] == ["--"] else args.args
             if not command:
