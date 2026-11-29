@@ -317,47 +317,54 @@ class OciSetValueTest(unittest.TestCase):
     def setUp(self):
         self.calls = []
         self.uploaded = None
+        self.request_path = None
 
-    def runner(self, existing):
+    def runner(self, existing, write_code=0, new_version=5, write_id=None, write_error=None):
         def run(command, **kwargs):
             self.calls.append(command)
+            if command[-4:-1] == ["secret", "get", "--secret-id"]:
+                body = {"etag": "synthetic-etag", "data": {"id": self.SECRET_ID, "current-version-number": 4}}
+                return subprocess.CompletedProcess(command, 0, json.dumps(body).encode(), b"")
             if "secret-bundle" in command:
+                self.assertEqual(command[command.index("--version-number") + 1], "4")
                 payload = {"environment": "dev", "service": "event-ai", "class": "secret", "values": existing}
                 data = {"secret-id": self.SECRET_ID, "version-number": 4,
                         "secret-bundle-content": {"content-type": "BASE64",
                                                   "content": base64.b64encode(json.dumps(payload).encode()).decode()}}
                 return subprocess.CompletedProcess(command, 0, json.dumps({"data": data}).encode(), b"")
-            request_path = command[command.index("--from-json") + 1].removeprefix("file://")
-            info = os.stat(request_path)
-            self.assertEqual(stat.S_IMODE(info.st_mode), 0o600)
-            self.uploaded = json.loads(Path(request_path).read_text())
-            self.request_path = request_path
-            data = {"id": self.SECRET_ID, "current-version-number": 5}
-            return subprocess.CompletedProcess(command, 0, json.dumps({"data": data}).encode(), b"")
+            self.request_path = command[command.index("--from-json") + 1].removeprefix("file://")
+            self.assertEqual(stat.S_IMODE(os.stat(self.request_path).st_mode), 0o600)
+            self.uploaded = json.loads(Path(self.request_path).read_text())
+            if write_error is not None:
+                raise write_error
+            data = {"id": write_id or self.SECRET_ID, "current-version-number": new_version}
+            return subprocess.CompletedProcess(command, write_code, json.dumps({"data": data}).encode(),
+                                               MARKER.encode())
         return run
 
-    def set_value(self, existing, name="ANTHROPIC_API_KEY", value=None, **overrides):
+    def set_value(self, existing, name="ANTHROPIC_API_KEY", values=None, runner=None, **overrides):
         args = {"environment": "dev", "service": "event-ai", "kind": "secret",
                 "secret_id": self.SECRET_ID, "name": name, "region": "eu-amsterdam-1",
                 "profile": "synthetic-profile", "auth": "security_token"}
         args.update(overrides)
-        return oci.set_value(**args, runner=self.runner(existing),
-                             read_value=lambda: self.NEW_VALUE if value is None else value)
+        answers = iter(values or [self.NEW_VALUE, self.NEW_VALUE])
+        return oci.set_value(**args, runner=runner or self.runner(existing),
+                             read_value=lambda label: next(answers))
 
-    def test_adds_value_to_current_bundle_without_exposing_it(self):
+    def test_adds_value_to_pinned_bundle_with_if_match_without_exposing_it(self):
         version, replaced = self.set_value({"OPENAI_API_KEY": MARKER})
 
         self.assertEqual((version, replaced), (5, False))
-        read_command, write_command = self.calls
-        self.assertNotIn("--version-number", read_command)
-        self.assertIn("update-base64", write_command)
+        self.assertEqual(len(self.calls), 3)
+        self.assertIn("update-base64", self.calls[2])
         for command in self.calls:
             self.assertFalse(any(MARKER in part or self.NEW_VALUE in part for part in command))
         payload = json.loads(base64.b64decode(self.uploaded["secretContentContent"]))
         self.assertEqual(payload, {"environment": "dev", "service": "event-ai", "class": "secret",
                                    "values": {"OPENAI_API_KEY": MARKER, "ANTHROPIC_API_KEY": self.NEW_VALUE}})
         self.assertEqual(self.uploaded["secretId"], self.SECRET_ID)
-        self.assertFalse(Path(self.request_path).exists())
+        self.assertEqual(self.uploaded["ifMatch"], "synthetic-etag")
+        self.assertFalse(Path(self.request_path).parent.exists())
 
     def test_replaces_existing_value(self):
         _, replaced = self.set_value({"ANTHROPIC_API_KEY": MARKER})
@@ -370,19 +377,47 @@ class OciSetValueTest(unittest.TestCase):
                 self.set_value({}, name=name, kind=kind)
         self.assertEqual(self.calls, [])
 
-    def test_rejects_empty_or_padded_value_before_write(self):
-        for value in ["", " padded ", "a\x00b"]:
-            with self.subTest(value=repr(value)), self.assertRaisesRegex(oci.ConfigError, "VALUE_TYPE"):
-                self.set_value({}, value=value)
+    def test_rejects_invalid_or_unconfirmed_value_before_write(self):
+        cases = [(["", ""], "VALUE_TYPE"), ([" padded ", " padded "], "VALUE_TYPE"),
+                 (["a\x00b", "a\x00b"], "VALUE_TYPE"), ([self.NEW_VALUE, "other"], "VALUE_MISMATCH")]
+        for values, code in cases:
+            with self.subTest(code=code), self.assertRaisesRegex(oci.ConfigError, code):
+                self.set_value({}, values=values)
         self.assertTrue(all("update-base64" not in command for command in self.calls))
 
-    def test_failed_write_is_blocked_with_static_code(self):
-        def failing(command, **kwargs):
-            if "secret-bundle" in command:
-                return self.runner({})(command, **kwargs)
-            return subprocess.CompletedProcess(command, 1, b"", MARKER.encode())
+    def test_unknown_existing_name_blocks_instead_of_silent_drop(self):
+        with self.assertRaisesRegex(oci.ConfigError, "VALUE_SET"):
+            self.set_value({"NOT_IN_CATALOG": MARKER})
+        self.assertTrue(all("update-base64" not in command for command in self.calls))
 
-        with self.assertRaisesRegex(oci.ConfigError, "OCI_WRITE_FAILED"):
-            oci.set_value("dev", "event-ai", "secret", self.SECRET_ID, "ANTHROPIC_API_KEY",
-                          "eu-amsterdam-1", "p", "security_token", runner=failing,
-                          read_value=lambda: self.NEW_VALUE)
+    def test_oversized_bundle_is_rejected_before_write(self):
+        with self.assertRaisesRegex(oci.ConfigError, "SIZE_LIMIT"):
+            self.set_value({}, values=["x" * 25_000, "x" * 25_000])
+
+    def test_write_outcomes_use_static_codes_and_clean_up(self):
+        cases = [({"write_code": 1}, "OCI_WRITE_FAILED"), ({"write_code": 2}, "OCI_WRITE_UNCONFIRMED"),
+                 ({"new_version": 6}, "OCI_RESPONSE"), ({"write_id": "ocid1.vaultsecret.oc1.eu-amsterdam-1.other"}, "OCI_RESPONSE"),
+                 ({"write_error": OSError("boom")}, "OCI_UNAVAILABLE"),
+                 ({"write_error": subprocess.TimeoutExpired("oci", 1)}, "OCI_UNAVAILABLE")]
+        for options, code in cases:
+            with self.subTest(code=code, options=sorted(options)):
+                self.calls = []
+                with self.assertRaisesRegex(oci.ConfigError, code):
+                    self.set_value({}, runner=self.runner({}, **options))
+                self.assertFalse(Path(self.request_path).parent.exists())
+
+    def test_main_reports_only_names_and_version(self):
+        runner = self.runner({"OPENAI_API_KEY": MARKER})
+        original = oci.set_value
+        injected = lambda *args, **kwargs: original(*args, **kwargs, runner=runner,
+                                                    read_value=lambda label: self.NEW_VALUE)
+        with patch.object(oci, "set_value", injected), \
+                patch("sys.stdout") as stdout, patch("sys.stderr") as stderr:
+            code = oci.main(["set-value", "--environment", "dev", "--service", "event-ai", "--class", "secret",
+                             "--secret-id", self.SECRET_ID, "--name", "ANTHROPIC_API_KEY",
+                             "--region", "eu-amsterdam-1", "--profile", "p"])
+        written = "".join(str(c.args[0]) for c in stdout.write.call_args_list + stderr.write.call_args_list)
+        self.assertEqual(code, 0)
+        self.assertIn("READY dev event-ai secret ANTHROPIC_API_KEY added version_number=5", written)
+        self.assertNotIn(MARKER, written)
+        self.assertNotIn(self.NEW_VALUE, written)
