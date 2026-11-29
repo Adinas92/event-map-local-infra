@@ -434,7 +434,7 @@ class OciMigrateNamesTest(OciSetValueTest):
     def test_renames_values_without_exposing_them(self):
         version, (moved, dropped) = self.migrate(
             {"ANTHROPIC_API_KEY": MARKER, "OPENAI_API_KEY": MARKER + "2", "POSTGRES_URL": MARKER + "3"},
-            {"ANTHROPIC_API_KEY": "LLM_API_KEY", "OPENAI_API_KEY": "IMAGE_API_KEY"})
+            {"ANTHROPIC_API_KEY": "LLM_API_KEY", "OPENAI_API_KEY": "IMAGE_API_KEY"})  # pragma: allowlist secret -- synthetic name mapping, no value
 
         self.assertEqual(version, 5)
         self.assertEqual(sorted(moved), ["IMAGE_API_KEY", "LLM_API_KEY"])
@@ -453,8 +453,8 @@ class OciMigrateNamesTest(OciSetValueTest):
 
     def test_rejects_unknown_target_existing_target_and_leftover_legacy_names(self):
         cases = [({"A": "NOT_IN_CATALOG"}, {"A": MARKER}, "CATALOG_BOUNDARY"),
-                 ({"ANTHROPIC_API_KEY": "LLM_API_KEY"}, {"ANTHROPIC_API_KEY": MARKER, "LLM_API_KEY": MARKER}, "TARGET_EXISTS"),
-                 ({"ANTHROPIC_API_KEY": "LLM_API_KEY"}, {"ANTHROPIC_API_KEY": MARKER, "OPENAI_MODEL": MARKER}, "VALUE_SET")]
+                 ({"ANTHROPIC_API_KEY": "LLM_API_KEY"}, {"ANTHROPIC_API_KEY": MARKER, "LLM_API_KEY": MARKER}, "TARGET_EXISTS"),  # pragma: allowlist secret -- synthetic
+                 ({"ANTHROPIC_API_KEY": "LLM_API_KEY"}, {"ANTHROPIC_API_KEY": MARKER, "OPENAI_MODEL": MARKER}, "VALUE_SET")]  # pragma: allowlist secret -- synthetic
         for renames, existing, code in cases:
             with self.subTest(code=code), self.assertRaisesRegex(oci.ConfigError, code):
                 self.migrate(existing, renames)
