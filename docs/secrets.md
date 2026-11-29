@@ -15,7 +15,7 @@ Nazwa pliku jest nazwą ustawienia, np.:
 ```text
 ~/.config/event-map/secrets/
 ├── event-ai/
-│   └── OPENAI_API_KEY
+│   └── ANTHROPIC_API_KEY
 ├── next-to-you/
 │   └── NTY_EVENTMAP_AI_OAUTH_CLIENT_SECRET
 └── playwright/
@@ -28,8 +28,8 @@ Nazwa pliku jest nazwą ustawienia, np.:
 make setup
 make secrets-status
 make secrets-check PROFILE=full-ai
-make secrets-set SERVICE=event-ai NAME=OPENAI_API_KEY
-make secrets-remove SERVICE=event-ai NAME=OPENAI_API_KEY
+make secrets-set SERVICE=event-ai NAME=ANTHROPIC_API_KEY
+make secrets-remove SERVICE=event-ai NAME=ANTHROPIC_API_KEY
 ```
 
 `secrets-list` pokazuje wyłącznie nazwy plików, nigdy wartości.

@@ -67,9 +67,9 @@ lokalnego hosta, a nie sekretem serwerowym. Nie commituj jego wartości.
 ```bash
 make secrets-list
 make secrets-check PROFILE=full-ai
-make secrets-set SERVICE=event-ai NAME=OPENAI_API_KEY
+make secrets-set SERVICE=event-ai NAME=ANTHROPIC_API_KEY
 make secrets-set SERVICE=next-to-you NAME=NTY_EVENTMAP_AI_OAUTH_CLIENT_SECRET
-make secrets-remove SERVICE=event-ai NAME=OPENAI_API_KEY
+make secrets-remove SERVICE=event-ai NAME=ANTHROPIC_API_KEY
 ```
 
 Polecenie `secrets-set` pyta o wartość bez echa. Kontenery dostają tylko katalog
