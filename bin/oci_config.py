@@ -7,6 +7,7 @@ import base64
 import binascii
 from contextlib import contextmanager
 import fcntl
+import getpass
 import hashlib
 import json
 import os
@@ -112,12 +113,7 @@ def descriptor(path, environment, service, catalog=None):
     return doc
 
 
-def fetch_bundle(doc, bundle, profile, auth, runner=subprocess.run):
-    # Provider stdout/stderr remain private to this process, never diagnostics.
-    command = ["oci", "--profile", profile, "--auth", auth, "--region", doc["region"],
-               "--output", "json", "--connection-timeout", "5", "--read-timeout", "10",
-               "--max-retries", "0", "secrets", "secret-bundle", "get",
-               "--secret-id", bundle["secret_id"], "--version-number", str(bundle["version_number"])]
+def oci_environment():
     # Preserve the host's network transport, including managed egress proxies.
     # OCI endpoint/debug overrides and unrelated application values stay excluded.
     environment = {key: value for key, value in os.environ.items()
@@ -125,8 +121,22 @@ def fetch_bundle(doc, bundle, profile, auth, runner=subprocess.run):
                               "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
                               "http_proxy", "https_proxy", "all_proxy", "no_proxy"}}
     environment["OCI_CLI_RC_FILE"] = os.devnull
+    return environment
+
+
+def oci_base(profile, auth, region):
+    return ["oci", "--profile", profile, "--auth", auth, "--region", region,
+            "--output", "json", "--connection-timeout", "5", "--read-timeout", "10",
+            "--max-retries", "0"]
+
+
+def fetch_bundle(doc, bundle, profile, auth, runner=subprocess.run):
+    # Provider stdout/stderr remain private to this process, never diagnostics.
+    command = oci_base(profile, auth, doc["region"]) + [
+        "secrets", "secret-bundle", "get", "--secret-id", bundle["secret_id"],
+        "--version-number", str(bundle["version_number"])]
     try:
-        response = runner(command, capture_output=True, timeout=25, env=environment)
+        response = runner(command, capture_output=True, timeout=25, env=oci_environment())
     except (OSError, subprocess.SubprocessError):
         reject("OCI_UNAVAILABLE")
     if response.returncode:
@@ -243,6 +253,92 @@ def sync(path, root, environment, service, profile, auth, runner=subprocess.run)
         return release
 
 
+def set_value(environment, service, kind, secret_id, name, region, profile, auth,
+              runner=subprocess.run, read_value=None):
+    """Add or replace one allowlisted value in the CURRENT bundle as a new Vault version.
+
+    The value is read without echo and reaches OCI only through a private
+    --from-json file; other values of the bundle are never printed.
+    """
+    _, services = load_catalog()
+    allowed = services.get(service, {})
+    if (environment not in {"local", "dev"} or service not in SERVICES
+            or kind not in {"secret", "parameter", "public"}
+            or (service == "next-to-you-ui") != (kind == "public")):
+        reject("DESCRIPTOR_IDENTITY")
+    if name not in allowed or allowed[name]["class"] != kind:
+        reject("CATALOG_BOUNDARY")
+    if (not isinstance(secret_id, str)
+            or not re.fullmatch(r"ocid1\.vaultsecret\.oc1\.[a-z0-9-]+\.[a-z0-9]+", secret_id)):
+        reject("PINNED_REFERENCE")
+    if not re.fullmatch(r"[a-z]{2}-[a-z0-9-]+-[1-9][0-9]*", region):
+        reject("DESCRIPTOR_IDENTITY")
+    doc = {"environment": environment, "service": service, "region": region}
+    # Pin the CURRENT version and its etag first; the update below uses ifMatch,
+    # so a concurrent writer makes it fail instead of losing that change.
+    try:
+        metadata = runner(oci_base(profile, auth, region) + ["vault", "secret", "get", "--secret-id", secret_id],
+                          capture_output=True, timeout=25, env=oci_environment())
+    except (OSError, subprocess.SubprocessError):
+        reject("OCI_UNAVAILABLE")
+    if metadata.returncode:
+        reject("OCI_READ_FAILED")
+    metadata = decode_json(metadata.stdout, MAX_RESPONSE)
+    secret = metadata.get("data") if isinstance(metadata, dict) else None
+    etag = metadata.get("etag") if isinstance(metadata, dict) else None
+    pinned = secret.get("current-version-number") if isinstance(secret, dict) else None
+    if (not isinstance(secret, dict) or secret.get("id") != secret_id or type(pinned) is not int
+            or pinned < 1 or not isinstance(etag, str) or not etag):
+        reject("OCI_RESPONSE")
+    names = sorted(entry for entry, meta in allowed.items() if meta["class"] == kind)
+    current = {"class": kind, "secret_id": secret_id, "version_number": pinned,
+               "names": names, "required": []}
+    values = fetch_bundle(doc, current, profile, auth, runner)
+    prompt = read_value or (lambda label: getpass.getpass(label))
+    value = prompt(f"{name}: ")
+    if not isinstance(value, str) or not value or "\x00" in value or value != value.strip():
+        reject("VALUE_TYPE")
+    if prompt(f"{name} (powtórz): ") != value:
+        reject("VALUE_MISMATCH")
+    values = dict(values)
+    replaced = name in values
+    values[name] = value
+    payload = json.dumps({"environment": environment, "service": service, "class": kind,
+                          "values": values}, sort_keys=True).encode("utf-8")
+    if len(payload) > MAX_BUNDLE:
+        reject("SIZE_LIMIT")
+    request = {"secretId": secret_id, "ifMatch": etag,
+               "secretContentContent": base64.b64encode(payload).decode("ascii")}
+    workdir = Path(tempfile.mkdtemp(prefix="oci-set-value-"))
+    try:
+        os.chmod(workdir, 0o700)
+        request_file = workdir / "request.json"
+        write_private(request_file, json.dumps(request).encode("utf-8"))
+        command = oci_base(profile, auth, region) + [
+            "vault", "secret", "update-base64", "--from-json", "file://" + str(request_file),
+            "--wait-for-state", "ACTIVE", "--max-wait-seconds", "120", "--wait-interval-seconds", "5"]
+        try:
+            response = runner(command, capture_output=True, timeout=150, env=oci_environment())
+        except (OSError, subprocess.SubprocessError):
+            reject("OCI_UNAVAILABLE")
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+        if workdir.exists():
+            reject("TEMP_CLEANUP_FAILED")
+    if response.returncode == 2:
+        # The update may have succeeded while waiting for ACTIVE timed out.
+        reject("OCI_WRITE_UNCONFIRMED")
+    if response.returncode:
+        reject("OCI_WRITE_FAILED")
+    response = decode_json(response.stdout, MAX_RESPONSE)
+    data = response.get("data") if isinstance(response, dict) else None
+    version = data.get("current-version-number") if isinstance(data, dict) else None
+    if (not isinstance(data, dict) or data.get("id") != secret_id or type(version) is not int
+            or version != pinned + 1):
+        reject("OCI_RESPONSE")
+    return version, replaced
+
+
 def compose(releases, environment, arguments, runner=subprocess.run):
     if len(releases) != 3:
         reject("THREE_RELEASES_REQUIRED")
@@ -307,6 +403,15 @@ def main(argv=None):
     get.add_argument("--service", choices=sorted(SERVICES), required=True)
     get.add_argument("--profile", required=True)
     get.add_argument("--auth", choices=["security_token", "api_key", "instance_principal"], default="security_token")
+    setter = commands.add_parser("set-value")
+    setter.add_argument("--environment", choices=["local", "dev"], required=True)
+    setter.add_argument("--service", choices=sorted(SERVICES), required=True)
+    setter.add_argument("--class", dest="kind", choices=["secret", "parameter", "public"], required=True)
+    setter.add_argument("--secret-id", required=True)
+    setter.add_argument("--name", required=True)
+    setter.add_argument("--region", required=True)
+    setter.add_argument("--profile", required=True)
+    setter.add_argument("--auth", choices=["security_token", "api_key", "instance_principal"], default="security_token")
     launch = commands.add_parser("compose")
     launch.add_argument("--environment", choices=["local", "dev"], required=True)
     launch.add_argument("--release", action="append", required=True)
@@ -316,6 +421,12 @@ def main(argv=None):
         if args.command == "sync":
             release = sync(args.deployment, args.root, args.environment, args.service, args.profile, args.auth)
             print(f"READY {args.environment} {args.service} generation={release}")
+        elif args.command == "set-value":
+            version, replaced = set_value(args.environment, args.service, args.kind, args.secret_id,
+                                          args.name, args.region, args.profile, args.auth)
+            action = "replaced" if replaced else "added"
+            print(f"READY {args.environment} {args.service} {args.kind} {args.name} {action} "
+                  f"version_number={version}")
         else:
             command = args.args[1:] if args.args[:1] == ["--"] else args.args
             if not command:

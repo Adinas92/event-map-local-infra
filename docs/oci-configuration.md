@@ -63,6 +63,31 @@ bazowy musi należeć do operatora i mieć `0700`. Nie wskazuj repo ani symlinka
 Root twórz pod prywatnym, kontrolowanym katalogiem operatora, nie w publicznym
 katalogu współdzielonym. Zawartości plików nie wyświetlaj.
 
+## Dodanie lub zmiana jednej wartości
+
+`set-value` dopisuje albo podmienia jedną dozwoloną nazwę w bieżącej wersji
+bundle i zapisuje wynik jako nową wersję w Vault. Wartość wpisujesz dwa razy
+w ukrytym prompcie. Do OCI trafia ona wyłącznie przez prywatny plik
+`--from-json`, który narzędzie usuwa po wywołaniu. Pozostałe wartości bundle
+nie są wyświetlane. Zapis używa etagu odczytanej wersji (`ifMatch`), więc
+równoległa zmiana bundle kończy się błędem zamiast utraty tej zmiany. Bundle
+z nazwą spoza katalogu jest odrzucany przed zapisem.
+
+```sh
+./bin/secrets oci set-value --environment dev --service event-ai --class secret \
+  --secret-id <OCID bundle event-map-dev-event-ai-secret> \
+  --name ANTHROPIC_API_KEY --region eu-amsterdam-1 \
+  --profile EVENT-MAP-WRITE --auth security_token
+```
+
+Sukces zwraca `READY` z nazwą i nowym `version_number`. Wpisz ten numer do
+deskryptora (`version_number` bundle), dodaj nazwę do `names`, a potem wykonaj
+`sync` i odtworzenie kontenerów. `BLOCKED: OCI_WRITE_UNCONFIRMED` oznacza, że
+zapis mógł się udać, ale nie doczekał stanu `ACTIVE`; przed ponowieniem sprawdź
+w konsoli OCI bieżącą wersję sekretu. `OCI_WRITE_FAILED` obejmuje też konflikt etagu po równoległej zmianie; wtedy uruchom polecenie ponownie. Profil zapisu potrzebuje w compartmencie
+bundle co najmniej `read secret-bundles` i `use secrets` oraz `use keys` dla
+klucza szyfrującego Vault. Profil odczytu fetchera tych praw zapisu nie ma.
+
 ## Odtworzenie kontenerów
 
 ```sh
