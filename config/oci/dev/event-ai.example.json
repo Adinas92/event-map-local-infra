@@ -16,8 +16,8 @@
       ],
       "required": [
         "POSTGRES_URL",
-        "OPENAI_API_KEY",
-        "QDRANT_URL"
+        "QDRANT_URL",
+        "ANTHROPIC_API_KEY"
       ]
     },
     {
@@ -29,7 +29,9 @@
         "NTY_MCP_OAUTH_TOKEN_URL",
         "AI_EVENT_SEARCH_LLM_PROVIDER",
         "ANTHROPIC_MODEL",
-        "AI_EVENT_SEARCH_ANTHROPIC_MODEL"
+        "AI_EVENT_SEARCH_ANTHROPIC_MODEL",
+        "IMAGE_PROVIDER",
+        "OPENAI_IMAGE_MODEL"
       ],
       "required": [
         "NTY_MCP_BASE_URL",
