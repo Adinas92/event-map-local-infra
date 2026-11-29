@@ -33,6 +33,12 @@ make secrets-remove SERVICE=event-ai NAME=OPENAI_API_KEY
 ```
 
 `secrets-list` pokazuje wyłącznie nazwy plików, nigdy wartości.
+
+Claude w event-ai wymaga `ANTHROPIC_API_KEY` z Claude Console (osobne
+rozliczenie per token, limit wydatków ustawiany w Console). Zapisz go przez
+`make secrets-set SERVICE=event-ai NAME=ANTHROPIC_API_KEY` i wybierz providera
+zmiennymi `LLM_PROVIDER=anthropic` lub `AI_EVENT_SEARCH_LLM_PROVIDER=anthropic`
+w `.env`.
 Zmienne z konfiguracji IntelliJ `next-to-you [bootRunDev]` można przechowywać
 pod nazwami z manifestu w katalogu `next-to-you`. Wszystkie nazwy z tego
 profilu są oznaczone jako `optional`; ich status `SET` oznacza zapis na hoście,
