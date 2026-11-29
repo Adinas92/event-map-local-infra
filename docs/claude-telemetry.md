@@ -53,14 +53,14 @@ Kolektor przepuszcza tylko:
 
 Każdy rekord jest zredukowany do listy dozwolonych atrybutów: `session.id`, `prompt.id`, `model`, `query_source`, `agent_id`, `parent_agent_id`, `agent.name`, `skill.name`, `effort`, `speed`, liczby tokenów, `cost_usd`, `duration_ms`, znacznik czasu i wersja klienta (`service.version`). Kolektor usuwa `user.email`, `user.account_uuid`, `organization.id`, `terminal.type` i każdy inny atrybut spoza listy oraz czyści treść zdarzenia. Pozostałe zdarzenia, m.in. `user_prompt` i `tool_result`, są odrzucane.
 
-Plik `claude-usage.jsonl` ma format OTLP JSON, po jednym eksporcie w linii. Rotacja następuje co 50 MB; kolektor trzyma 20 kopii, najwyżej 365 dni. Identyfikatory sesji i agentów są danymi roboczymi: nie wklejaj ich do PR, trackera ani wiki.
+Plik `claude-usage.jsonl` ma format OTLP JSON, po jednym eksporcie w linii. Rotacja następuje co 50 MB; kolektor trzyma 20 kopii, najwyżej 365 dni. `event-map-usage` czyta cały katalog, razem z kopiami po rotacji. `cost_usd` to szacunek klienta, a nie faktura. Identyfikatory sesji i agentów są danymi roboczymi: nie wklejaj ich do PR, trackera ani wiki.
 
-Sub-sesja (narzędzie Agent) ma w zdarzeniach `agent_id` zgodny z `agentId` z wyniku narzędzia oraz `query_source` w postaci `agent:<rodzaj>:<nazwa>`. Główny wątek nie ma `agent_id`. Dzięki temu zużycie sub-sesji nie wlicza się drugi raz do orkiestratora.
+Sub-sesja (narzędzie Agent) ma w zdarzeniach `agent_id` zgodny z `agentId` z wyniku narzędzia oraz `query_source` w postaci `agent:<rodzaj>:<nazwa>`. Główny wątek nie ma `agent_id`. Zagnieżdżona sub-sesja ma dodatkowo `parent_agent_id`. Dzięki temu zużycie sub-sesji nie wlicza się drugi raz do orkiestratora. Nazwy atrybutów i to zachowanie sprawdzono na Claude Code 2.1.332; po aktualizacji klienta powtórz [sprawdzenie](#sprawdzenie) i porównaj atrybuty zdarzenia.
 
 ## Sprawdzenie
 
 1. `make telemetry-up`, następnie krótka sesja `claude -p "Reply with ok"` z ustawieniami klienta.
 2. Po kilku sekundach `make telemetry-status` pokazuje `claude-usage.jsonl`.
-3. `event-map-usage --tasks <repo>/.ai/tasks --telemetry "$EVENT_MAP_TELEMETRY_DIR/claude-usage.jsonl"` pokazuje zdarzenia jako `unassigned`, dopóki stopka zadania ich nie przypisze.
+3. `event-map-usage --tasks <repo>/.ai/tasks --telemetry "$EVENT_MAP_TELEMETRY_DIR"` pokazuje zdarzenia jako `unassigned`, dopóki stopka zadania ich nie przypisze.
 
 Testy kontraktu: `python3 -m unittest tests.test_telemetry -v`. Nie wymagają Dockera i nie dowodzą działania runtime.
