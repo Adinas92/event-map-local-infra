@@ -158,6 +158,18 @@ Usunięcie wolumenów jest chronione jawnym potwierdzeniem:
 make reset CONFIRM=yes
 ```
 
+## Telemetria zużycia Claude Code
+
+Opcjonalny kolektor OpenTelemetry zapisuje lokalnie tokeny i koszt sesji Claude Code per model i sub-sesja, bez promptów i identyfikatorów konta. Działa jako osobny projekt Compose:
+
+```bash
+make telemetry-up
+make telemetry-status
+make telemetry-down
+```
+
+Konfigurację klienta, listę zapisywanych atrybutów i retencję opisuje [docs/claude-telemetry.md](docs/claude-telemetry.md).
+
 ## Repozytoria źródłowe
 
 - https://github.com/Adinas92/event-map-docs
