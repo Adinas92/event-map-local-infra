@@ -10,14 +10,14 @@
       "version_number": 1,
       "names": [
         "POSTGRES_URL",
-        "OPENAI_API_KEY",
+        "IMAGE_API_KEY",
         "QDRANT_URL",
-        "ANTHROPIC_API_KEY"
+        "LLM_API_KEY"
       ],
       "required": [
         "POSTGRES_URL",
         "QDRANT_URL",
-        "ANTHROPIC_API_KEY"
+        "LLM_API_KEY"
       ]
     },
     {
@@ -28,10 +28,10 @@
         "NTY_MCP_BASE_URL",
         "NTY_MCP_OAUTH_TOKEN_URL",
         "AI_EVENT_SEARCH_LLM_PROVIDER",
-        "ANTHROPIC_MODEL",
-        "AI_EVENT_SEARCH_ANTHROPIC_MODEL",
+        "LLM_MODEL",
+        "AI_EVENT_SEARCH_LLM_MODEL",
         "IMAGE_PROVIDER",
-        "OPENAI_IMAGE_MODEL"
+        "IMAGE_MODEL"
       ],
       "required": [
         "NTY_MCP_BASE_URL",
