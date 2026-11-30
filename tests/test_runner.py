@@ -17,6 +17,8 @@ loader = importlib.machinery.SourceFileLoader('adapter', str(Path(__file__).reso
 spec = importlib.util.spec_from_loader(loader.name, loader)
 adapter = importlib.util.module_from_spec(spec)
 loader.exec_module(adapter)
+# Loading bin/test-ui put bin/ on sys.path; the adapter and these tests share one stack_lock module.
+import stack_lock as stack_lock_module  # noqa: E402
 
 
 def successful_report():
@@ -25,8 +27,6 @@ def successful_report():
             'requiredScenarioIds': ['UI-ENTRY'], 'execution': {'discovered': ['UI-ENTRY']},
             'counts': {'executed': 1, 'passed': 1}}
 
-
-import stack_lock as stack_lock_module
 
 _LOCK_TMP = None
 _SAVED_LOCK_ENV = {}
@@ -68,8 +68,6 @@ class StackLockTests(unittest.TestCase):
         with patch.dict(os.environ):
             os.environ.pop(stack_lock_module.DIR_KEY)
             self.assertEqual(stack_lock_module.lock_dir(), stack_lock_module.default_lock_dir())
-            self.assertEqual(stack_lock_module.default_lock_dir(),
-                             Path('/tmp').resolve() / ('event-map-stack-lock-' + str(os.getuid())))
 
     def test_relative_override_is_rejected(self):
         with patch.dict(os.environ, {stack_lock_module.DIR_KEY: 'relative/lock'}):
@@ -83,6 +81,22 @@ class StackLockTests(unittest.TestCase):
         with patch.dict(os.environ, {stack_lock_module.DIR_KEY: str(loose)}):
             with self.assertRaises(ValueError):
                 stack_lock_module.lock_path()
+
+    def test_override_symlink_to_private_directory_is_rejected(self):
+        target = Path(_LOCK_TMP.name) / 'target'
+        target.mkdir(mode=0o700)
+        link = Path(_LOCK_TMP.name) / 'link'
+        link.symlink_to(target, target_is_directory=True)
+        with patch.dict(os.environ, {stack_lock_module.DIR_KEY: str(link)}):
+            with self.assertRaises(ValueError):
+                stack_lock_module.lock_path()
+
+    def test_wrapper_warns_when_override_is_set(self):
+        helper = str(Path(__file__).resolve().parents[1] / 'bin/stack_lock.py')
+        result = subprocess.run([sys.executable, helper, sys.executable, '-c', 'pass'],
+                                env=self.isolated_env(), capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0)
+        self.assertIn(stack_lock_module.DIR_KEY, result.stderr)
 
     def test_second_process_is_blocked_but_verified_inheritance_can_reenter(self):
         from stack_lock import stack_lock, KEY

@@ -190,11 +190,15 @@ Konfigurację klienta, listę zapisywanych atrybutów i retencję opisuje [docs/
 
 Blokada leży w `/tmp/event-map-stack-lock-<uid>/stack.lock`. Opcjonalna zmienna
 `EVENT_MAP_STACK_LOCK_DIR` (ścieżka absolutna) wskazuje inny katalog blokady z tą samą
-walidacją (katalog `0700` użytkownika); służy wyłącznie testom. `make test-runner`
-ustawia ją w `tests/test_runner.py` na prywatny katalog tymczasowy, więc testy nie
-konkurują z blokadą hosta trzymaną przez inny checkout podczas `compose build/up`
-i nie zwalniają jej. Nie ustawiaj tej zmiennej dla prawdziwych operacji na stacku,
-bo wyłącza wzajemne wykluczanie z innymi checkoutami.
+walidacją (katalog `0700` użytkownika, bez symlinku); katalog nadrzędny też musi należeć
+do użytkownika. Zmienna służy wyłącznie testom: `setUpModule` w `tests/test_runner.py`
+ustawia ją na prywatny katalog tymczasowy dla wszystkich testów modułu i ich podprocesów,
+niezależnie od sposobu uruchomienia (`make test-runner` lub `unittest discover`). Testy
+nie konkurują więc z blokadą hosta trzymaną przez inny checkout podczas `compose build/up`
+i nie zwalniają jej. Nowy moduł testów, który wywołuje `bin/compose` lub `stack_lock`,
+musi ustawić tę samą izolację. Nie ustawiaj zmiennej dla prawdziwych operacji na stacku,
+bo wyłącza wzajemne wykluczanie z innymi checkoutami; `bin/stack_lock.py` ostrzega wtedy
+na stderr.
 
 ## Opcjonalna konfiguracja z OCI Vault
 

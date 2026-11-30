@@ -73,6 +73,8 @@ def stack_lock():
 
 
 def main():
+    if os.environ.get(DIR_KEY) is not None:
+        print(f'WARNING: {DIR_KEY} is set; stack lock is not shared with other checkouts.', file=sys.stderr)
     try:
         with stack_lock() as fd:
             return subprocess.run(sys.argv[1:], pass_fds=(fd,)).returncode
