@@ -85,6 +85,10 @@ Nowa wersja zestawu (`synthetic-events-vN`, `synthetic-seed-vN`) zachowuje UUID
 właściciela. Rekordy i punkty każdej wersji należą do tego samego właściciela, więc
 seed nowej wersji ukrywa wydarzenia poprzedniej i usuwa ich punkty z indeksu.
 
+Seed nie bierze blokady stacku z `bin/compose`. Równoległy `make down` albo przebudowa
+przerywa seed błędem, ale nie zostawia połowicznych danych: zapis w bazie to jedna
+transakcja, a indeks jest idempotentny. Uruchom seed ponownie po ustabilizowaniu stacku.
+
 Powtórne uruchomienie jest idempotentne. Przesuwa daty względem nowego dnia i
 aktualizuje te same rekordy oraz punkty indeksu. Wydarzenie usunięte z pliku zestawu
 dostaje status `HIDDEN`, a jego punkty są usuwane z indeksu. Seed nie usuwa wierszy

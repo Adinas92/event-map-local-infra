@@ -69,7 +69,7 @@ test-e2e:
 	@./bin/test-ui --engine "$(CONTAINER_ENGINE)" --e2e-repo "$(E2E_REPO)" --suite "$(SUITE)" --stack-mode "$(STACK_MODE)" --base-url "$(BASE_URL)" $(if $(FIXTURE),--fixture "$(FIXTURE)") $(if $(TEST_TIMEOUT),--test-timeout "$(TEST_TIMEOUT)")
 
 # Projekt: PROJECT albo COMPOSE_PROJECT_NAME z lokalnego .env, domyślnie event-map-local.
-SEED_PROJECT = $(or $(PROJECT),$(shell sed -n 's/^COMPOSE_PROJECT_NAME=//p' .env 2>/dev/null | tail -1),event-map-local)
+SEED_PROJECT = $(or $(PROJECT),$(shell sed -n 's/^COMPOSE_PROJECT_NAME=//p' .env 2>/dev/null | tail -1 | tr -d '"'"'"'"'),event-map-local)
 
 seed-synthetic:
 	@./bin/seed-synthetic-events --engine "$(CONTAINER_ENGINE)" --project "$(SEED_PROJECT)"
