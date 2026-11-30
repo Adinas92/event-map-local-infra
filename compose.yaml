@@ -80,6 +80,7 @@ services:
       LLM_MODEL: ${LLM_MODEL:-claude-haiku-5-5}
       AI_EVENT_SEARCH_LLM_PROVIDER: ${AI_EVENT_SEARCH_LLM_PROVIDER:-anthropic}
       AI_EVENT_SEARCH_LLM_MODEL: ${AI_EVENT_SEARCH_LLM_MODEL:-claude-sonnet-5-5}
+      EVENT_AI_ENVIRONMENT: local
       NTY_INGESTION_BASE_URL: http://next-to-you:8100
       NTY_MCP_BASE_URL: http://next-to-you:8100
       NTY_MCP_OAUTH_TOKEN_URL: ${NTY_MCP_OAUTH_TOKEN_URL:-}

@@ -61,6 +61,35 @@ dla backendu i również nigdy go nie wypisuje.
 Na nowym komputerze `make setup` pokazuje komplet brakujących nazw bez tworzenia
 pustych plików i bez wyświetlania jakiejkolwiek wartości.
 
+## Profil deterministyczny AI (tylko LOCAL)
+
+Przełącznik `EVENT_MAP_AI_MODE=deterministic` (zmienna procesu, argument `make`
+albo linia w `.env` stacku; zmienna ma pierwszeństwo) czytają wspólnie
+`bin/compose`, `bin/secrets` i `make`. Inna niż pusta lub `deterministic` wartość
+kończy się błędem.
+
+- `make secrets-check PROFILE=full-ai` pomija wymaganie `ai-provider` (brak
+  `LLM_API_KEY`) i wypisuje linię `SKIP ai-provider` z powodem. Bez przełącznika
+  nadal jest `MISSING ai-provider`. Wymagania OAuth S2S profilu `full-ai` zostają.
+- `bin/compose` dokłada `compose.deterministic-ai.yaml`: `event-ai` dostaje
+  `LLM_PROVIDER=scripted`, `AI_EVENT_SEARCH_LLM_PROVIDER=scripted`,
+  `EVENT_AI_ENVIRONMENT=local`, `LLM_SCRIPT_PATH=/run/llm-scripts/<LLM_SCRIPT_FILE>`
+  oraz katalog `LLM_SCRIPTS_DIR` (domyślnie `fixtures/llm-scripts/`) zamontowany
+  read-only. `LLM_SCRIPT_FILE` jest wymagane w tym trybie.
+- Razem z `compose.oci.yaml` tryb jest odrzucany, bo nakładka OCI zastępuje
+  środowisko `event-ai` (`!override`) i mogłaby usunąć wybór `scripted`.
+- Ręczne ustawienie `LLM_PROVIDER=scripted` bez przełącznika nie jest wspierane:
+  `secrets-check` nadal wymaga klucza.
+
+`EVENT_AI_ENVIRONMENT`, `LLM_SCRIPT_PATH` i wybór providera to parametry, nie
+sekrety; nie zapisuj ich w katalogu sekretów. Domyślny `compose.yaml` ustawia
+`EVENT_AI_ENVIRONMENT=local` także dla Claude.
+
+Czego tryb nie dowodzi: wynik deterministyczny pokazuje przepływ UI → backend →
+`event-ai` dla wykonanych scenariuszy, ale nie jakość modelu, zgodność promptów
+z Claude ani integrację live. To pokrywa osobny profil z kluczem. Treść skryptów
+(schemat w `event-ai`, scenariusze w `event-map-e2e`) nie należy do tego repo.
+
 ## Pliki OCI
 
 Dla opcjonalnej integracji OCI backend odczytuje profil `LOCAL` i klucz API

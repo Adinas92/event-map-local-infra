@@ -82,6 +82,23 @@ przepływu AI ustaw dodatkowo klucz wybranego providera w `event-ai` oraz parę
 `NTY_EVENTMAP_AI_OAUTH_CLIENT_ID` / `NTY_EVENTMAP_AI_OAUTH_CLIENT_SECRET` w
 `next-to-you`.
 
+### Profil deterministyczny AI (LOCAL)
+
+Bez klucza do dostawcy LLM stack może uruchomić `event-ai` z providerem
+`scripted`, który odpowiada wyłącznie z pliku skryptu. Włącz go jednym
+przełącznikiem, wspólnym dla `make`, `bin/compose` i `bin/secrets`:
+
+```bash
+make secrets-check PROFILE=full-ai EVENT_MAP_AI_MODE=deterministic LLM_SCRIPT_FILE=<plik>.json
+make up EVENT_MAP_AI_MODE=deterministic LLM_SCRIPT_FILE=<plik>.json
+```
+
+Zamiast zmiennej możesz wpisać `EVENT_MAP_AI_MODE=deterministic` do `.env`
+stacku. Plik skryptu leży w `LLM_SCRIPTS_DIR` (domyślnie `fixtures/llm-scripts/`),
+a jego nazwę podaje `LLM_SCRIPT_FILE`. Tryb nie łączy się z `compose.oci.yaml`;
+wrapper odrzuca taką kombinację. Wynik w tym trybie nie dowodzi jakości modelu ani
+integracji z Claude. Szczegóły: [docs/secrets.md](docs/secrets.md).
+
 Lista wszystkich nazw, profili i przeznaczenia jest wersjonowana w
 [`config/secrets-manifest.tsv`](config/secrets-manifest.tsv). Nie commitujemy
 pustych plików sekretów, ponieważ mogłyby nadpisywać bezpieczne wartości domyślne
