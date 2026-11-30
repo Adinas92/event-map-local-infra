@@ -31,3 +31,6 @@ credentials.json
 # Python scanner caches
 __pycache__/
 *.py[cod]
+
+# Katalog syntetycznego seeda (generowany lokalnie)
+.synthetic-seed/

@@ -92,6 +92,7 @@ class InvocationTests(unittest.TestCase):
         patch.object(adapter.sys, 'stdout', new_callable=io.StringIO).start()
         patch.object(adapter.platform, 'platform', return_value='test-platform').start()
         patch.object(adapter, 'ROOT', self.root).start()
+        patch.object(adapter, 'SYNTHETIC_DIR', self.root / '.synthetic-seed').start()
         patch.object(adapter.shutil, 'which', return_value='/engine').start()
         patch.object(adapter, 'command', side_effect=self.command).start()
         patch.object(adapter.subprocess, 'Popen', side_effect=self.popen).start()
@@ -322,6 +323,21 @@ class InvocationTests(unittest.TestCase):
         self.assertIn(f'type=bind,src={datasets},dst=/run/index-state/datasets,readonly', invocation)
         self.assertFalse(any('-attestation.json' in arg for arg in invocation))
         self.assertIn('/run/e2e-fixture.json', invocation)
+
+    def test_synthetic_catalog_directory_is_optional_and_mounted_read_only(self):
+        adapter.run(self.args)
+        invocation = next(c for c in self.calls if c[:2] == ['docker', 'run'])
+        self.assertFalse(any('synthetic-seed' in arg for arg in invocation))
+        self.calls.clear()
+        catalog = self.root / '.synthetic-seed'; catalog.mkdir()
+        adapter.run(self.args)
+        invocation = next(c for c in self.calls if c[:2] == ['docker', 'run'])
+        self.assertIn(f'type=bind,src={catalog},dst=/run/synthetic-seed,readonly', invocation)
+        self.assertIn('E2E_SYNTHETIC_CATALOG=/run/synthetic-seed/catalog.json', invocation)
+        self.calls.clear()
+        catalog.rmdir(); catalog.symlink_to(self.root, target_is_directory=True)
+        self.assertEqual(adapter.run(self.args), 2)
+        self.assertFalse(any(c[:2] == ['docker', 'run'] for c in self.calls))
 
     def test_missing_private_slot_directory_blocks_before_stack_mutation(self):
         self.args.suite = 'business'; self.args.stack_mode = 'start'

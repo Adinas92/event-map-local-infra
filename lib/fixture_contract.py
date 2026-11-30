@@ -134,7 +134,9 @@ def validate_inventory(value: object, base_url: str, allow_expired: bool = False
         start, end = _local_time(event["start"]), _local_time(event["end"])
         _require(end > start)
         starts.append(start)
-        _require(all(event[key] == location[key] for key in ("address", "latitude", "longitude")))
+        # Wydarzenia mogą mieć adres i współrzędne inne niż wspólna lokalizacja fixture.
+        _require(_text(event["address"], 1000))
+        _require(_coordinate(event["latitude"], 90) and _coordinate(event["longitude"], 180))
         _require(event["category"] == category and event["access"] == access)
     _require(len(set(ids)) == 2 and events["primary"]["title"] != events["secondary"]["title"])
     _require(value["datasetSha256"] == dataset_hash(value), "FIXTURE_DATASET_MISMATCH")
