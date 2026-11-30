@@ -197,8 +197,8 @@ niezależnie od sposobu uruchomienia (`make test-runner` lub `unittest discover`
 nie konkurują więc z blokadą hosta trzymaną przez inny checkout podczas `compose build/up`
 i nie zwalniają jej. Nowy moduł testów, który wywołuje `bin/compose` lub `stack_lock`,
 musi ustawić tę samą izolację. Nie ustawiaj zmiennej dla prawdziwych operacji na stacku,
-bo wyłącza wzajemne wykluczanie z innymi checkoutami; `bin/stack_lock.py` ostrzega wtedy
-na stderr.
+bo wyłącza wzajemne wykluczanie z innymi checkoutami; wrapper `bin/stack_lock.py` (używany
+przez `bin/compose`) ostrzega wtedy na stderr, `bin/test-ui` nie ostrzega.
 
 ## Opcjonalna konfiguracja z OCI Vault
 

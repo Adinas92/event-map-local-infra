@@ -85,8 +85,12 @@ class StackLockTests(unittest.TestCase):
     def test_override_symlink_to_private_directory_is_rejected(self):
         target = Path(_LOCK_TMP.name) / 'target'
         target.mkdir(mode=0o700)
+        target.chmod(0o700)
         link = Path(_LOCK_TMP.name) / 'link'
         link.symlink_to(target, target_is_directory=True)
+        with patch.dict(os.environ, {stack_lock_module.DIR_KEY: str(target)}):
+            # Control: the same directory is accepted directly, so only the symlink is rejected.
+            self.assertEqual(stack_lock_module.lock_path(), target / 'stack.lock')
         with patch.dict(os.environ, {stack_lock_module.DIR_KEY: str(link)}):
             with self.assertRaises(ValueError):
                 stack_lock_module.lock_path()
