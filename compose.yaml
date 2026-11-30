@@ -10,7 +10,8 @@ services:
   postgres:
     # Native amd64/arm64 PostGIS 16 / 3.5.7 built from docker/postgis (see docker/postgis/Dockerfile).
     # The official postgis/postgis:16-3.5-alpine image is amd64-only and runs under emulation on Apple Silicon.
-    image: event-map/postgis:16.15-3.5.7-alpine
+    image: localhost/event-map/postgis:16.15-3.5.7-alpine
+    pull_policy: build
     build:
       context: ./docker/postgis
     restart: unless-stopped

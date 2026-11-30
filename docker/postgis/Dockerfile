@@ -3,7 +3,9 @@
 #   path 16-3.5/alpine at commit 2bcd236e3af9ec6e668db51eb37162a79f0eaeaa
 #   (last upstream revision of the 16-3.5 line; upstream publishes it for amd64 only).
 # Only local change: BASE_IMAGE is pinned to the PostgreSQL 16.15 multi-arch index
-# digest, so amd64 and arm64 builds match postgis/postgis:16-3.5-alpine (PG 16.15, PostGIS 3.5.7).
+# digest, so amd64 and arm64 builds use the same PostgreSQL 16.15 and PostGIS 3.5.7 as
+# postgis/postgis:16-3.5-alpine. Library packages (gdal, geos, proj, sfcgal) are not pinned
+# upstream and follow the Alpine 3.24 repository at build time.
 # Upstream note: the original file is generated via "make update" in docker-postgis.
 #
 ARG BASE_IMAGE=postgres:16.15-alpine3.24@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139
