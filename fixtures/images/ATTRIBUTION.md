@@ -1,13 +1,13 @@
 # Zdjęcia syntetycznego zestawu wydarzeń
 
 Zdjęcia pochodzą z Wikimedia Commons i służą wyłącznie lokalnym testom oraz ręcznemu przeglądowi.
-Każdy plik to kopia oryginału zmniejszona do 640 px szerokości lub wysokości i zapisana ponownie jako JPEG
+Każdy plik to kopia oryginału zmniejszona do 640 px szerokości i zapisana ponownie jako JPEG
 (zmiana wprowadzona przez autorów zestawu). Licencje: CC0, public domain, CC BY, CC BY-SA. Dla CC BY i CC BY-SA
 tabela podaje autora, tytuł, link do źródła i link do licencji. Zdjęcia z CC BY-SA zachowują tę licencję.
 Zdjęcia z rządowych zasobów USA (public domain) nie oznaczają poparcia żadnej instytucji.
 
 Zestaw nie zawiera zdjęć z imiennie wskazanymi osobami publicznymi. Na kilku zdjęciach widać jednak
-uczestników wydarzeń z daleka. Przed wydaniem aplikacji zdjęcia trzeba przejść z prawnikiem (zob. analizy prawne
+uczestników wydarzeń z daleka lub od tyłu. Przed wydaniem aplikacji zdjęcia trzeba przejść z prawnikiem (zob. analizy prawne
 w wiki) albo zastąpić własnymi.
 
 | Plik | Tytuł na Commons | Autor | Licencja | Link do licencji | Strona źródłowa |
@@ -21,7 +21,7 @@ w wiki) albo zastąpić własnymi.
 | dance.jpg | Corporate Balloon Drop over Dance Floor.jpg | YTE Events and Balloon Decor | CC BY-SA 4.0 | https://creativecommons.org/licenses/by-sa/4.0 | https://commons.wikimedia.org/wiki/File:Corporate_Balloon_Drop_over_Dance_Floor.jpg |
 | flea-market.jpg | Flea Market in Pensacola, Florida, 2020.jpg | Carol M. Highsmith | Public domain | — | https://commons.wikimedia.org/wiki/File:Flea_Market_in_Pensacola,_Florida,_2020.jpg |
 | food-market.jpg | Reffen Street Food 02.jpg | Sintakso | CC0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en | https://commons.wikimedia.org/wiki/File:Reffen_Street_Food_02.jpg |
-| games-tech.jpg | Console Games at the Intel Kenya Gaming Championship by Nexgen at the iHub Nairobi.jpg | Hilary Murugu | CC BY-SA 4.0 | https://creativecommons.org/licenses/by-sa/4.0 | https://commons.wikimedia.org/wiki/File:Console_Games_at_the_Intel_Kenya_Gaming_Championship_by_Nexgen_at_the_iHub_Nairobi.jpg |
+| games-tech.jpg | Gaming PC-Setup - Astaroth- The Completed System.jpg | Brian Wong | CC BY-SA 2.0 | https://creativecommons.org/licenses/by-sa/2.0 | https://commons.wikimedia.org/wiki/File:Gaming_PC-Setup_-_Astaroth-_The_Completed_System.jpg |
 | jazz-indoor.jpg | Le Caveau de la Huchette.jpg | Richardprins | CC0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en | https://commons.wikimedia.org/wiki/File:Le_Caveau_de_la_Huchette.jpg |
 | jazz-outdoor.jpg | McFly @ Scarborough Open Air Theatre 2025, Post-Twin Atlantic Stage.jpg | Hullian111 | CC BY-SA 4.0 | https://creativecommons.org/licenses/by-sa/4.0 | https://commons.wikimedia.org/wiki/File:McFly_@_Scarborough_Open_Air_Theatre_2025,_Post-Twin_Atlantic_Stage.jpg |
 | kids-workshop.jpg | Board game pieces.jpg | Mshuang2 | CC0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en | https://commons.wikimedia.org/wiki/File:Board_game_pieces.jpg |
