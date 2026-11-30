@@ -188,6 +188,18 @@ Konfigurację klienta, listę zapisywanych atrybutów i retencję opisuje [docs/
 
 `bin/test-ui` i wszystkie operacje `bin/compose` współdzielą lokalną blokadę procesu użytkownika między checkoutami. Blokada obejmuje cały test i cleanup; zajęty stack daje BLOCKED bez czekania i bez uruchomienia równoległej operacji. Zagnieżdżone odczyty Compose dziedziczą zweryfikowany deskryptor blokady. Bezpośrednie polecenia silnika zmieniające współdzielony stack poza tym kontraktem są niedopuszczalne podczas runu. Runner porównuje containerId/imageId/sourceSHA przed i po suicie; wykryta zmiana daje `RUNTIME_CHANGED_DURING_RUN`, nigdy PASS dla starej wersji. To blokada lokalna; nie deklaruje koordynacji operacji z innego hosta.
 
+Blokada leży w `/tmp/event-map-stack-lock-<uid>/stack.lock`. Opcjonalna zmienna
+`EVENT_MAP_STACK_LOCK_DIR` (ścieżka absolutna) wskazuje inny katalog blokady z tą samą
+walidacją (katalog `0700` użytkownika, bez symlinku); katalog nadrzędny też musi należeć
+do użytkownika. Zmienna służy wyłącznie testom: `setUpModule` w `tests/test_runner.py`
+ustawia ją na prywatny katalog tymczasowy dla wszystkich testów modułu i ich podprocesów,
+niezależnie od sposobu uruchomienia (`make test-runner` lub `unittest discover`). Testy
+nie konkurują więc z blokadą hosta trzymaną przez inny checkout podczas `compose build/up`
+i nie zwalniają jej. Nowy moduł testów, który wywołuje `bin/compose` lub `stack_lock`,
+musi ustawić tę samą izolację. Nie ustawiaj zmiennej dla prawdziwych operacji na stacku,
+bo wyłącza wzajemne wykluczanie z innymi checkoutami; wrapper `bin/stack_lock.py` (używany
+przez `bin/compose`) ostrzega wtedy na stderr, `bin/test-ui` nie ostrzega.
+
 ## Opcjonalna konfiguracja z OCI Vault
 
 Przypięte wersje konfiguracji LOCAL i DEV można pobierać przez `bin/secrets oci`.

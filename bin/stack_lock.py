@@ -10,10 +10,25 @@ import sys
 import tempfile
 
 KEY = 'EVENT_MAP_STACK_LOCK_FD'
+# Tests point this at a private directory so they never contend with the host lock held by other checkouts.
+DIR_KEY = 'EVENT_MAP_STACK_LOCK_DIR'
+
+
+def default_lock_dir():
+    return Path('/tmp').resolve() / ('event-map-stack-lock-' + str(os.getuid()))
+
+
+def lock_dir():
+    override = os.environ.get(DIR_KEY)
+    if override is None:
+        return default_lock_dir()
+    if not os.path.isabs(override):
+        raise ValueError('stack lock directory override must be absolute')
+    return Path(override)
 
 
 def lock_path():
-    root = Path('/tmp').resolve() / ('event-map-stack-lock-' + str(os.getuid()))
+    root = lock_dir()
     root.mkdir(mode=0o700, exist_ok=True)
     info = root.lstat()
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:
@@ -58,6 +73,8 @@ def stack_lock():
 
 
 def main():
+    if os.environ.get(DIR_KEY) is not None:
+        print(f'WARNING: {DIR_KEY} is set; stack lock is not shared with other checkouts.', file=sys.stderr)
     try:
         with stack_lock() as fd:
             return subprocess.run(sys.argv[1:], pass_fds=(fd,)).returncode
