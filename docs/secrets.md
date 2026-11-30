@@ -64,9 +64,10 @@ pustych plików i bez wyświetlania jakiejkolwiek wartości.
 ## Profil deterministyczny AI (tylko LOCAL)
 
 Przełącznik `EVENT_MAP_AI_MODE=deterministic` (zmienna procesu, argument `make`
-albo linia w `.env` stacku; zmienna ma pierwszeństwo) czytają wspólnie
+albo linia w `.env` stacku; niepusta zmienna procesu ma pierwszeństwo przed `.env`) czytają wspólnie
 `bin/compose`, `bin/secrets` i `make`. Inna niż pusta lub `deterministic` wartość
-kończy się błędem.
+kończy się błędem. Pusta `EVENT_MAP_AI_MODE=` nie wyłącza trybu ustawionego w `.env`;
+wartość `live` nie istnieje. Aby wymusić Claude, usuń linię z `.env` (lub zakomentuj ją).
 
 - `make secrets-check PROFILE=full-ai` pomija wymaganie `ai-provider` (brak
   `LLM_API_KEY`) i wypisuje linię `SKIP ai-provider` z powodem. Bez przełącznika

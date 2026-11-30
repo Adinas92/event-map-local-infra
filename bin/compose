@@ -38,10 +38,10 @@ if [[ "${mode_status}" == 0 ]]; then
     exit 2
   fi
   if (( last_file >= 0 )); then
-    args=("${args[@]:0:last_file+1}" -f "${overlay}" "${args[@]:last_file+1}")
+    args=("${args[@]:0:last_file+1}" -f "${overlay}" ${args[@]+"${args[@]:last_file+1}"})
   else
     [[ -z "${COMPOSE_FILE:-}" ]] || { echo 'BLOCKED: tryb deterministyczny nie wspiera COMPOSE_FILE bez jawnego -f.' >&2; exit 2; }
-    args=(-f "${repo_dir}/compose.yaml" -f "${overlay}" "${args[@]}")
+    args=(-f "${repo_dir}/compose.yaml" -f "${overlay}" ${args[@]+"${args[@]}"})
   fi
 fi
-exec python3 "${repo_dir}/bin/stack_lock.py" "$engine" compose "${args[@]}"
+exec python3 "${repo_dir}/bin/stack_lock.py" "$engine" compose ${args[@]+"${args[@]}"}

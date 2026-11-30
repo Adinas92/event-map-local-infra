@@ -94,7 +94,7 @@ make up EVENT_MAP_AI_MODE=deterministic LLM_SCRIPT_FILE=<plik>.json
 ```
 
 Zamiast zmiennej możesz wpisać `EVENT_MAP_AI_MODE=deterministic` do `.env`
-stacku. Plik skryptu leży w `LLM_SCRIPTS_DIR` (domyślnie `fixtures/llm-scripts/`),
+stacku (niepusta zmienna procesu ma pierwszeństwo przed `.env`; aby wrócić do Claude, usuń tę linię z `.env`). Plik skryptu leży w `LLM_SCRIPTS_DIR` (domyślnie `fixtures/llm-scripts/`),
 a jego nazwę podaje `LLM_SCRIPT_FILE`. Tryb nie łączy się z `compose.oci.yaml`;
 wrapper odrzuca taką kombinację. Wynik w tym trybie nie dowodzi jakości modelu ani
 integracji z Claude. Szczegóły: [docs/secrets.md](docs/secrets.md).

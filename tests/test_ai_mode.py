@@ -133,6 +133,20 @@ class ComposeWrapperTest(IsolatedEnv):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(lines, ["compose", "-f", self.base, "-f", self.overlay, "up", "-d"])
 
+    def test_no_arguments_in_both_modes_and_under_system_bash(self):
+        for extra_env, expected in ((None, ["compose"]),
+                                    ({"EVENT_MAP_AI_MODE": "deterministic"}, ["compose", "-f", self.base, "-f", self.overlay])):
+            for command in ([self.compose], ["/bin/bash", self.compose]):
+                with self.subTest(env=extra_env, command=command):
+                    result = self.run_tool(command, extra_env)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stdout.splitlines(), expected)
+
+    def test_overlay_as_last_argument_before_empty_tail(self):
+        result, lines = self.args("-f", self.base, extra_env={"EVENT_MAP_AI_MODE": "deterministic"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(lines, ["compose", "-f", self.base, "-f", self.overlay])
+
     def test_switch_places_overlay_after_explicit_files(self):
         self.env_file.write_text("EVENT_MAP_AI_MODE=deterministic\n")
         result, lines = self.args("-p", "isolated", "-f", self.base, "--profile", "test", "ps")
