@@ -101,6 +101,7 @@ modelu ponownie. Healthcheck uwzględnia do 10 minut na ten pierwszy rozruch.
 ```bash
 make up          # build i start całego stacku
 make infra-up    # tylko zależności infrastrukturalne
+make postgis-image  # zbuduj natywny obraz PostGIS (arm64/amd64); używany też przez Testcontainers w next-to-you
 make logs        # zbiorcze logi z ograniczonym backlogiem
 make logs SERVICE=event-ai
 make status

@@ -15,7 +15,7 @@ TELEMETRY_UID ?= $(shell id -u)
 TELEMETRY_GID ?= $(shell id -g)
 export EVENT_MAP_TELEMETRY_DIR TELEMETRY_UID TELEMETRY_GID
 
-.PHONY: telemetry-up telemetry-down telemetry-status telemetry-logs setup secrets-init secrets-list secrets-status secrets-check secrets-set secrets-remove config build up infra-up down reset logs status test-e2e test-e2e-mocked test-runner seed-synthetic
+.PHONY: telemetry-up telemetry-down telemetry-status telemetry-logs setup secrets-init secrets-list secrets-status secrets-check secrets-set secrets-remove config build up postgis-image infra-up down reset logs status test-e2e test-e2e-mocked test-runner seed-synthetic
 
 setup:
 	@test -f .env || cp .env.example .env
@@ -48,6 +48,9 @@ build: secrets-init
 
 up: secrets-init
 	@$(COMPOSE) up -d --build
+
+postgis-image: secrets-init
+	@$(COMPOSE) build postgres
 
 infra-up: secrets-init
 	@$(COMPOSE) up -d postgres qdrant redis mailhog
