@@ -33,6 +33,10 @@ EVENT_KEYS = {'key', 'title', 'description', 'categories', 'access', 'price', 'c
               'latitude', 'longitude', 'outdoor', 'schedule', 'scenarios'}
 IMAGE_URL = '/images/event-placeholder.svg'
 MAX_EVENT_MINUTES = 7 * 24 * 60
+# Rodzina wersji zestawu: rekordy i punkty każdej wersji należą do tego samego właściciela,
+# więc nowa wersja ukrywa i usuwa wydarzenia poprzedniej zamiast je dublować.
+SOURCE_FAMILY = 'synthetic-seed-v%'
+DATASET_FAMILY_PREFIX = 'synthetic-events-v'
 
 
 class DatasetError(ValueError):
@@ -78,7 +82,8 @@ def _validate_event(event, dataset):
     for field in ('title', 'description'):
         value = event[field]
         require(isinstance(value, dict) and set(value) == {'pl', 'en'}
-                and all(isinstance(v, str) and 3 <= len(v) <= 500 for v in value.values()), 'EVENT_TEXT')
+                and all(isinstance(v, str) and 3 <= len(v) <= (100 if field == 'title' else 500)
+                    for v in value.values()), 'EVENT_TEXT')
     require(isinstance(event['categories'], list) and event['categories']
             and set(event['categories']) <= CATEGORIES
             and len(set(event['categories'])) == len(event['categories']), 'EVENT_CATEGORIES')
@@ -90,7 +95,7 @@ def _validate_event(event, dataset):
     else:
         require(price is None, 'EVENT_PRICE')
     require(event['city'] in dataset['cities'], 'EVENT_CITY')
-    require(all(isinstance(event[k], str) and 3 <= len(event[k]) <= 200 for k in ('venue', 'address')),
+    require(all(isinstance(event[k], str) and 3 <= len(event[k]) <= 150 for k in ('venue', 'address')),
             'EVENT_PLACE')
     require(all(isinstance(event[k], (int, float)) and not isinstance(event[k], bool)
                 for k in ('latitude', 'longitude')), 'EVENT_COORDINATES')
@@ -245,7 +250,7 @@ def build_sql(dataset, plan):
         # Cudzy rekord o tym samym UUID blokuje cały seed przed pierwszą zmianą.
         "DO $$ BEGIN",
         f"  IF EXISTS (SELECT 1 FROM events WHERE uuid IN ({event_ids}) AND (user_uuid <> {owner_uuid} "
-        f"OR source IS DISTINCT FROM {q(source)})) THEN RAISE EXCEPTION 'SYNTHETIC_OWNERSHIP_CONFLICT'; END IF;",
+        f"OR source IS NULL OR source NOT LIKE {q(SOURCE_FAMILY)})) THEN RAISE EXCEPTION 'SYNTHETIC_OWNERSHIP_CONFLICT'; END IF;",
         f"  IF EXISTS (SELECT 1 FROM geo_point WHERE uuid IN ({geo_ids}) AND user_uuid <> {owner_uuid}) "
         "THEN RAISE EXCEPTION 'SYNTHETIC_OWNERSHIP_CONFLICT'; END IF;",
         f"  IF EXISTS (SELECT 1 FROM users WHERE uuid = {owner_uuid} AND email <> {q(owner['email'])}) "
@@ -266,12 +271,13 @@ def build_sql(dataset, plan):
         lines.extend(_event_sql(event, owner_uuid, source))
     lines.append(
         f"UPDATE events SET status = 'HIDDEN', updated_at = now() WHERE user_uuid = {owner_uuid} "
-        f"AND source = {q(source)} AND uuid NOT IN ({event_ids}) AND status <> 'HIDDEN';")
+        f"AND source LIKE {q(SOURCE_FAMILY)} AND uuid NOT IN ({event_ids}) AND status <> 'HIDDEN';")
     lines.append(
         "SELECT json_build_object('published', count(*) FILTER (WHERE status = 'PUBLISHED' "
         f"AND uuid IN ({event_ids})), 'distinct', count(DISTINCT uuid), 'rows', count(*), "
         "'hidden', count(*) FILTER (WHERE status = 'HIDDEN'))::text "
         f"FROM events WHERE user_uuid = {owner_uuid} AND source = {q(source)};")
+    # Wydarzenia innych wersji zestawu ukryte powyżej nie liczą się do 'rows'.
     return '\n'.join(lines) + '\n'
 
 

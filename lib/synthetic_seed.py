@@ -45,9 +45,9 @@ class SeedError(Exception):
     """Bezpieczny kod błędu; bez surowego stderr narzędzi."""
 
 
-def tool(args, *, payload=None, timeout=60):
+def tool(args, *, payload=None, timeout=60, env=None):
     try:
-        result = subprocess.run(args, input=payload, text=True, stdout=subprocess.PIPE,
+        result = subprocess.run(args, input=payload, text=True, stdout=subprocess.PIPE, env=env,
                                 stderr=subprocess.DEVNULL, timeout=timeout, check=False)
     except (OSError, subprocess.TimeoutExpired):
         raise SeedError('ENGINE_OR_TOOL_UNAVAILABLE') from None
@@ -57,8 +57,10 @@ def tool(args, *, payload=None, timeout=60):
 
 
 def container(engine, project, service, health):
-    os.environ['CONTAINER_ENGINE'] = engine
-    ident = tool([str(ROOT / 'bin/compose'), '-p', project, '-f', str(ROOT / 'compose.yaml'), 'ps', '-q', service])
+    # Tylko odczyt etykiet Compose: bez wrappera bin/compose, którego blokada stacku
+    # jest wspólna dla całego hosta i nie chroni danych tego projektu.
+    ident = tool([engine, 'ps', '-q', '--filter', f'label=com.docker.compose.project={project}',
+                  '--filter', f'label=com.docker.compose.service={service}'])
     if not re.fullmatch(r'[a-f0-9]{12,64}', ident):
         raise SeedError(f'{service.upper().replace("-", "_")}_CONTAINER_UNAVAILABLE')
     template = '{{.State.Status}}' + (' {{.State.Health.Status}}' if health else '')
@@ -109,7 +111,7 @@ def retired_ids(engine, pg, dataset, plan):
     """UUID własnych wydarzeń spoza bieżącego zestawu: ukryte w DB, punkty usuwane z indeksu."""
     current = {e['uuid'] for e in plan['events']}
     rows = psql(engine, pg, f"SELECT uuid FROM events WHERE user_uuid = {se.sql_literal(dataset['owner']['uuid'])}"
-                            f"::uuid AND source = {se.sql_literal(dataset['source'])};").splitlines()
+                            f"::uuid AND source LIKE {se.sql_literal(se.SOURCE_FAMILY)};").splitlines()
     return sorted(set(r.strip() for r in rows if r.strip()) - current)
 
 
@@ -168,8 +170,13 @@ def parse(argv):
 
 def main(argv=None):
     args = parse(argv)
-    lock_path = Path(tempfile.gettempdir()) / f'event-map-synthetic-seed-{args.project}.lock'
-    with open(lock_path, 'a') as lock:
+    lock_dir = ROOT / '.synthetic-seed'
+    lock_dir.mkdir(exist_ok=True)
+    if lock_dir.is_symlink():
+        print(json.dumps({'status': 'BLOCKED', 'reason': 'LOCK_DIRECTORY_INVALID'}))
+        return 2
+    fd = os.open(lock_dir / f'seed-{args.project}.lock', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, 'r+') as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:

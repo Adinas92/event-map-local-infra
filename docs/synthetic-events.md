@@ -60,9 +60,9 @@ Stos musi działać, a `next-to-you` musi być healthy, bo dopiero wtedy Liquiba
 utworzył schemat:
 
 ```sh
-make seed-synthetic
+make seed-synthetic            # projekt z COMPOSE_PROJECT_NAME w .env albo PROJECT=...
 # albo inny projekt Compose:
-./bin/seed-synthetic-events --project event-map-em120
+./bin/seed-synthetic-events --project event-map-demo
 ./bin/seed-synthetic-events --dry-run   # tylko plan i daty, bez zapisu
 ```
 
@@ -80,6 +80,10 @@ Kolejność działań:
    i nie dotyka cudzych. Błąd indeksu kończy komendę kodem 2.
 4. Kontrola: liczba opublikowanych rekordów równa liczbie wydarzeń, bez duplikatów UUID.
 5. Zapis katalogu `.synthetic-seed/catalog.json` (`--catalog-out` zmienia ścieżkę).
+
+Nowa wersja zestawu (`synthetic-events-vN`, `synthetic-seed-vN`) zachowuje UUID
+właściciela. Rekordy i punkty każdej wersji należą do tego samego właściciela, więc
+seed nowej wersji ukrywa wydarzenia poprzedniej i usuwa ich punkty z indeksu.
 
 Powtórne uruchomienie jest idempotentne. Przesuwa daty względem nowego dnia i
 aktualizuje te same rekordy oraz punkty indeksu. Wydarzenie usunięte z pliku zestawu

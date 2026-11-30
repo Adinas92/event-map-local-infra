@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from stack_lock import stack_lock, inherited_fd
 
 ROOT = Path(__file__).resolve().parents[1]
+SYNTHETIC_DIR = ROOT / '.synthetic-seed'
 SERVICES = ('postgres', 'qdrant', 'redis', 'mailhog', 'event-ai', 'next-to-you', 'next-to-you-ui')
 HEALTH = {'postgres', 'redis', 'event-ai', 'next-to-you', 'next-to-you-ui'}
 IMAGE = 'mcr.microsoft.com/playwright:v1.60.0-noble'
@@ -174,6 +175,12 @@ def run(args):
                         or stat.S_IMODE(directory.stat().st_mode) != 0o700
                         or directory.stat().st_uid != os.getuid()):
                     raise Blocked('INDEX_ATTESTATION_DIRECTORY_INVALID')
+        # Optional synthetic catalog from bin/seed-synthetic-events. The directory (not the
+        # file) is mounted read-only, so a reseed's atomic replacement stays visible.
+        synthetic = SYNTHETIC_DIR
+        if synthetic.is_symlink() or (synthetic.exists() and not synthetic.is_dir()):
+            raise Blocked('SYNTHETIC_CATALOG_DIRECTORY_INVALID')
+        synthetic = synthetic if synthetic.is_dir() else None
         locks = Path(args.lock_dir).absolute()
         if locks.is_symlink():
             raise Blocked('LOCK_DIRECTORY_INVALID')
@@ -181,7 +188,7 @@ def run(args):
         if stat.S_IMODE(locks.stat().st_mode) != 0o700 or locks.stat().st_uid != os.getuid():
             raise Blocked('LOCK_DIRECTORY_INVALID')
         # Podman relabels only the private snapshot/lock directory, never the source repo.
-        for path in (workspace, fixture, attestation_dir, locks, ROOT):
+        for path in (workspace, fixture, attestation_dir, synthetic, locks, ROOT):
             if path and (',' in str(path) or '\n' in str(path)):
                 raise Blocked('UNSUPPORTED_MOUNT_PATH')
         try:
@@ -244,6 +251,9 @@ def run(args):
                       '--mount', f'type=bind,src={ROOT / "bin/ui-proxy.mjs"},dst=/opt/event-map/ui-proxy.mjs,readonly']
         if args.engine == 'podman':
             invocation += ['--userns=keep-id']
+        if synthetic:
+            invocation += ['--env', 'E2E_SYNTHETIC_CATALOG=/run/synthetic-seed/catalog.json',
+                           '--mount', f'type=bind,src={synthetic},dst=/run/synthetic-seed,readonly']
         if fixture:
             invocation += ['--mount', f'type=bind,src={fixture},dst=/run/e2e-fixture.json,readonly',
                            '--mount', f'type=bind,src={attestation_dir},dst=/run/index-state/datasets,readonly']

@@ -134,7 +134,7 @@ def validate_inventory(value: object, base_url: str, allow_expired: bool = False
         start, end = _local_time(event["start"]), _local_time(event["end"])
         _require(end > start)
         starts.append(start)
-        # Fixture v3 pozwala na współrzędne wydarzeń rozłączne z lokalizacją fixture.
+        # Wydarzenia mogą mieć adres i współrzędne inne niż wspólna lokalizacja fixture.
         _require(_text(event["address"], 1000))
         _require(_coordinate(event["latitude"], 90) and _coordinate(event["longitude"], 180))
         _require(event["category"] == category and event["access"] == access)

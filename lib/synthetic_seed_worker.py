@@ -16,6 +16,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 MAX_CHUNKS = 64
+DATASET_FAMILY_PREFIX = 'synthetic-events-v'
 _base = sys.modules['fixture_index_worker']
 WorkerError, NoDatabase = _base.WorkerError, _base.NoDatabase
 
@@ -47,7 +48,9 @@ class SyntheticStore:
         for record in records:
             payload = record.payload or {}
             marker = payload.get('synthetic_seed') or {}
-            if payload.get('event_id') != event_id or marker.get('datasetId') != self.marker['datasetId']:
+            # Każda wersja zestawu jest własnością seeda; obce punkty blokują zapis.
+            if (payload.get('event_id') != event_id
+                    or not str(marker.get('datasetId', '')).startswith(DATASET_FAMILY_PREFIX)):
                 raise WorkerError('POINT_OWNERSHIP_CONFLICT')
         return {str(record.id) for record in records}
 

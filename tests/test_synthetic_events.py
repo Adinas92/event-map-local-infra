@@ -104,6 +104,13 @@ class ScheduleTest(unittest.TestCase):
                                       datetime(2027, 3, 27).date(), WARSAW)
         self.assertEqual(se.local_iso(start), '2027-03-28T03:30')
 
+    def test_autumn_ambiguous_start_uses_first_occurrence(self):
+        # 2026-10-25 02:30 występuje dwa razy; fold=0 to pierwsza (CEST, UTC+2).
+        start, end = se.schedule_window({'dayOffset': 1, 'time': '02:30', 'durationMinutes': 60},
+                                        datetime(2026, 10, 24).date(), WARSAW)
+        self.assertEqual(start.utcoffset().total_seconds(), 7200)
+        self.assertEqual(se.local_iso(end), '2026-10-25T02:30')
+
     def test_multiday_event(self):
         start, end = se.schedule_window({'dayOffset': 10, 'time': '12:00', 'durationMinutes': 3240},
                                         datetime(2026, 11, 30).date(), WARSAW)
@@ -147,6 +154,21 @@ class SqlPlanTest(unittest.TestCase):
         normalize = lambda s: re.sub(dates, "'DATE'", s)
         self.assertEqual(normalize(se.build_sql(self.dataset, self.plan)),
                          normalize(se.build_sql(self.dataset, later)))
+
+    def test_previous_dataset_versions_are_hidden_not_duplicated(self):
+        sql = se.build_sql(self.dataset, self.plan)
+        self.assertIn("source LIKE 'synthetic-seed-v%' AND uuid NOT IN", sql)
+        self.assertIn("source NOT LIKE 'synthetic-seed-v%'", sql)
+
+    def test_dataset_text_fits_database_columns(self):
+        broken = copy.deepcopy(self.dataset)
+        broken['events'][0]['title']['pl'] = 'x' * 101
+        with self.assertRaisesRegex(se.DatasetError, 'EVENT_TEXT'):
+            se.validate_dataset(broken)
+        broken = copy.deepcopy(self.dataset)
+        broken['events'][0]['address'] = 'x' * 151
+        with self.assertRaisesRegex(se.DatasetError, 'EVENT_PLACE'):
+            se.validate_dataset(broken)
 
     def test_literal_escaping(self):
         self.assertEqual(se.sql_literal("O'Neil"), "'O''Neil'")
@@ -232,6 +254,53 @@ class WorkerIdempotencyTest(unittest.TestCase):
         self.run_index(client, event_id, '2026-12-01', 4)
         self.run_index(client, event_id, '2026-12-01', 0)
         self.assertEqual(set(client.points), {event_id})
+
+    def test_points_of_previous_dataset_version_are_owned(self):
+        client = FakeQdrant()
+        event_id = 'dddddddd-dddd-5ddd-8ddd-dddddddddd99'
+        client.points[event_id] = {'event_id': event_id, 'synthetic_seed': {'datasetId': 'synthetic-events-v0'}}
+        store = self.worker.SyntheticStore(client, 'events', {'datasetId': 'synthetic-events-v1', 'datasetSha256': 'x'})
+        self.assertEqual(store.delete(self.worker.candidate_ids(event_id), event_id), {event_id})
+        self.assertEqual(client.points, {})
+
+    def test_execute_indexes_plan_and_removes_retired_points(self):
+        client = FakeQdrant()
+        retired = 'eeeeeeee-eeee-5eee-8eee-eeeeeeeeee99'
+        client.points[retired] = {'event_id': retired, 'synthetic_seed': {'datasetId': 'synthetic-events-v1'}}
+
+        class Service:
+            def __init__(self, database, store, embeddings):
+                self.store = store
+                self.chunking_service = types.SimpleNamespace(should_chunk_event=lambda t, d: False)
+            _build_bilingual_title = staticmethod(lambda event: event.name)
+            _build_bilingual_description = staticmethod(lambda event: '')
+            def index_event(self, event_id, event):
+                self.store.upsert(event_id, [0.5], {'event_id': event_id, 'date': event.event_date.isoformat()})
+
+        embeddings = types.SimpleNamespace(get_dimension=lambda: 1, model_name='fake-model')
+        settings = types.SimpleNamespace(qdrant_collection_events='events', embeddings_model='m', qdrant_vector_size=1)
+        base = sys.modules['fixture_index_worker']
+        base.connect_existing_collection = lambda: (client, settings)
+        base.projection_target = lambda _settings: {'qdrantTarget': 'http://qdrant:6333', 'collection': 'events'}
+        fakes = {'app.adapters.embeddings': types.SimpleNamespace(SentenceTransformerAdapter=lambda model_name: embeddings),
+                 'app.core.usecase.event_service': types.SimpleNamespace(EventService=Service),
+                 'app.core.domain': types.SimpleNamespace(Event=lambda **kw: types.SimpleNamespace(**kw),
+                                                         EventSource=types.SimpleNamespace(MANUAL='manual'))}
+        saved = {k: sys.modules.get(k) for k in fakes}
+        sys.modules.update(fakes)
+        try:
+            dataset = se.load_dataset()
+            request = dict(se.index_request(dataset, se.build_plan(dataset, utc(2026, 11, 30, 8))), retiredIds=[retired])
+            result = self.worker.execute(request)
+            again = self.worker.execute(request)
+        finally:
+            for key, value in saved.items():
+                sys.modules.pop(key, None) if value is None else sys.modules.__setitem__(key, value)
+        self.assertEqual(result['events'], len(dataset['events']))
+        self.assertEqual(result['stalePointsRemoved'], 1)
+        self.assertEqual(again['stalePointsRemoved'], 0)
+        self.assertEqual(len(client.points), len(dataset['events']))
+        self.assertTrue(all(p['synthetic_seed']['datasetId'] == 'synthetic-events-v1' for p in client.points.values()))
 
     def test_foreign_point_blocks_write(self):
         client = FakeQdrant()
