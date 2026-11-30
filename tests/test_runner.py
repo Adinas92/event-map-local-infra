@@ -26,21 +26,78 @@ def successful_report():
             'counts': {'executed': 1, 'passed': 1}}
 
 
+import stack_lock as stack_lock_module
+
+_LOCK_TMP = None
+_SAVED_LOCK_ENV = {}
+
+
+def setUpModule():
+    # Every test in this module, including adapter invocations, uses a private lock directory.
+    # The host lock may be held by another checkout running Compose; tests must not contend with it.
+    global _LOCK_TMP
+    _LOCK_TMP = tempfile.TemporaryDirectory(prefix='event-map-test-lock-')
+    for key in (stack_lock_module.DIR_KEY, stack_lock_module.KEY):
+        _SAVED_LOCK_ENV[key] = os.environ.pop(key, None)
+    os.environ[stack_lock_module.DIR_KEY] = str(Path(_LOCK_TMP.name) / 'stack-lock')
+
+
+def tearDownModule():
+    for key, value in _SAVED_LOCK_ENV.items():
+        if value is None:
+            os.environ.pop(key, None)
+        else:
+            os.environ[key] = value
+    _LOCK_TMP.cleanup()
+
+
 class StackLockTests(unittest.TestCase):
+    def isolated_env(self, **extra):
+        return {'PATH': '/usr/bin:/bin', stack_lock_module.DIR_KEY: os.environ[stack_lock_module.DIR_KEY], **extra}
+
+    def test_tests_use_isolated_lock_not_host_lock(self):
+        path = stack_lock_module.lock_path()
+        host = stack_lock_module.default_lock_dir() / 'stack.lock'
+        self.assertNotEqual(path, host)
+        self.assertNotEqual(path.parent, stack_lock_module.default_lock_dir())
+        self.assertTrue(path.is_relative_to(Path(_LOCK_TMP.name)))
+        self.assertEqual(adapter.stack_lock.__module__, 'stack_lock')
+        self.assertEqual(sys.modules['stack_lock'].lock_path(), path)
+
+    def test_default_lock_path_is_host_lock_without_override(self):
+        with patch.dict(os.environ):
+            os.environ.pop(stack_lock_module.DIR_KEY)
+            self.assertEqual(stack_lock_module.lock_dir(), stack_lock_module.default_lock_dir())
+            self.assertEqual(stack_lock_module.default_lock_dir(),
+                             Path('/tmp').resolve() / ('event-map-stack-lock-' + str(os.getuid())))
+
+    def test_relative_override_is_rejected(self):
+        with patch.dict(os.environ, {stack_lock_module.DIR_KEY: 'relative/lock'}):
+            with self.assertRaises(ValueError):
+                stack_lock_module.lock_path()
+
+    def test_override_directory_with_wrong_mode_is_rejected(self):
+        loose = Path(_LOCK_TMP.name) / 'loose'
+        loose.mkdir(mode=0o755)
+        loose.chmod(0o755)
+        with patch.dict(os.environ, {stack_lock_module.DIR_KEY: str(loose)}):
+            with self.assertRaises(ValueError):
+                stack_lock_module.lock_path()
+
     def test_second_process_is_blocked_but_verified_inheritance_can_reenter(self):
         from stack_lock import stack_lock, KEY
         helper = str(Path(__file__).resolve().parents[1] / 'bin/stack_lock.py')
         with stack_lock() as fd:
             # No inherited fd or key: this is an independent stack operation.
             independent = subprocess.run([sys.executable, helper, sys.executable, '-c', 'pass'],
-                                         env={'PATH': '/usr/bin:/bin'}, capture_output=True)
+                                         env=self.isolated_env(), capture_output=True)
             self.assertEqual(independent.returncode, 2)
             inherited = subprocess.run([sys.executable, helper, sys.executable, '-c', 'pass'],
-                                       env={'PATH': '/usr/bin:/bin', KEY: str(fd)},
+                                       env=self.isolated_env(**{KEY: str(fd)}),
                                        pass_fds=(fd,), capture_output=True)
             self.assertEqual(inherited.returncode, 0)
         after = subprocess.run([sys.executable, helper, sys.executable, '-c', 'pass'],
-                               env={'PATH': '/usr/bin:/bin'}, capture_output=True)
+                               env=self.isolated_env(), capture_output=True)
         self.assertEqual(after.returncode, 0)
 
 
