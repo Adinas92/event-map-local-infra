@@ -76,7 +76,7 @@ wartość `live` nie istnieje. Aby wymusić Claude, usuń linię z `.env` (lub z
   `LLM_PROVIDER=scripted`, `AI_EVENT_SEARCH_LLM_PROVIDER=scripted`,
   `EVENT_AI_ENVIRONMENT=local`, `LLM_SCRIPT_PATH=/run/llm-scripts/<LLM_SCRIPT_FILE>`
   oraz katalog `LLM_SCRIPTS_DIR` (domyślnie `fixtures/llm-scripts/`) zamontowany
-  read-only. `LLM_SCRIPT_FILE` jest wymagane w tym trybie.
+  read-only. `LLM_SCRIPT_FILE` jest wymagane w tym trybie dla każdej komendy Compose (także `make down`, `logs`, `status`). Gdy przełącznik stoi w `.env` stacku, trzymaj tam również `LLM_SCRIPT_FILE`.
 - Razem z `compose.oci.yaml` tryb jest odrzucany, bo nakładka OCI zastępuje
   środowisko `event-ai` (`!override`) i mogłaby usunąć wybór `scripted`.
 - Ręczne ustawienie `LLM_PROVIDER=scripted` bez przełącznika nie jest wspierane:
