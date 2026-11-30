@@ -134,6 +134,16 @@ class SchemaGuardTest(unittest.TestCase):
                  {'table_name': 'unrelated', 'column_name': 'z', 'is_nullable': 'NO', 'column_default': None, 'is_identity': 'NO'}]
         self.assertEqual(seed.schema_problems(self.rows() + extra), [])
 
+    def test_generated_columns_are_ignored(self):
+        extra = [{'table_name': 'events', 'column_name': 'g', 'is_nullable': 'NO', 'column_default': None,
+                  'is_identity': 'NO', 'is_generated': 'ALWAYS'}]
+        self.assertEqual(seed.schema_problems(self.rows() + extra), [])
+
+    def test_mismatch_reason_names_the_columns(self):
+        rows = [r for r in self.rows() if not (r['table_name'] == 'events' and r['column_name'] == 'venue')]
+        with self.assertRaisesRegex(seed.SeedError, 'events.venue missing'):
+            seed.check_schema_rows(rows)
+
     def test_seed_sql_writes_only_declared_columns(self):
         dataset = se.load_dataset()
         sql = se.build_sql(dataset, se.build_plan(dataset, utc(2026, 11, 30, 8)))

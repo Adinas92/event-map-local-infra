@@ -85,8 +85,9 @@ def schema_problems(rows):
     for row in rows:
         table, column = row['table_name'], row['column_name']
         present.add((table, column))
+        generated = row.get('is_generated') == 'ALWAYS' or row.get('identity_generation') == 'ALWAYS'
         if (table in mandatory and row['is_nullable'] == 'NO' and row['column_default'] is None
-                and row['is_identity'] != 'YES'):
+                and row['is_identity'] != 'YES' and not generated):
             mandatory[table].add(column)
     problems = []
     for table, columns in REQUIRED_COLUMNS.items():
@@ -95,16 +96,22 @@ def schema_problems(rows):
     return problems
 
 
+def check_schema_rows(rows):
+    problems = schema_problems(rows)
+    if problems:
+        # Nazwy tabel i kolumn nie są wrażliwe; operator widzi, co poprawić w seedzie.
+        raise SeedError('SCHEMA_MISMATCH: ' + '; '.join(problems[:5]))
+
+
 def check_schema(engine, pg):
     lines = psql(engine, pg, "SELECT row_to_json(c) FROM (SELECT table_name, column_name, is_nullable, "
-                             "column_default, is_identity FROM information_schema.columns "
+                             "column_default, is_identity, is_generated FROM information_schema.columns "
                              "WHERE table_schema = 'public') c;").splitlines()
     try:
         rows = [json.loads(line) for line in lines if line.strip()]
     except ValueError:
         raise SeedError('SCHEMA_UNREADABLE') from None
-    if schema_problems(rows):
-        raise SeedError('SCHEMA_MISMATCH')
+    check_schema_rows(rows)
 
 
 def worker_source():

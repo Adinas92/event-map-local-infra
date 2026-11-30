@@ -30,10 +30,10 @@ Każde wydarzenie ma pole `image` i dopasowane zdjęcie z [`fixtures/images`](..
 `/images/seed/<image>.jpg`, a `compose.yaml` montuje katalog w kontenerze UI
 read-only pod tą ścieżką. Po zmianie montowania odtwórz kontener `next-to-you-ui` (`make up`).
 
-Zdjęcia pochodzą z Wikimedia Commons (CC0, public domain, CC BY, CC BY-SA). Źródło, autor
-i licencja każdego pliku są w [`ATTRIBUTION.md`](../fixtures/images/ATTRIBUTION.md). Zestaw
-służy tylko lokalnym testom. Przed wydaniem aplikacji zdjęcia z rozpoznawalnymi osobami
-i pliki CC BY / CC BY-SA trzeba przejść z prawnikiem albo zastąpić własnymi. Test pilnuje, że
+Zdjęcia pochodzą z Wikimedia Commons (CC0, public domain, CC BY, CC BY-SA), zmniejszone do 640 px.
+Źródło, autor, licencja i jej link dla każdego pliku są w [`ATTRIBUTION.md`](../fixtures/images/ATTRIBUTION.md). Zestaw
+służy tylko lokalnym testom i nie zawiera zdjęć z imiennie wskazanymi osobami. Przed wydaniem aplikacji
+zdjęcia (w tym pliki CC BY / CC BY-SA) trzeba przejść z prawnikiem albo zastąpić własnymi. Test pilnuje, że
 każde wydarzenie wskazuje istniejący plik, każdy plik ma wpis atrybucji, a nieużywane pliki
 nie są dostarczane. Zdjęcie dla nowego rodzaju wydarzenia dodaje się razem z wpisem
 w `ATTRIBUTION.md`.
