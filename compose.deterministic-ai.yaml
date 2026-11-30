@@ -1,0 +1,19 @@
+# Nakładka profilu deterministycznego AI (ADR 0024). Dołącza ją wyłącznie bin/compose,
+# gdy EVENT_MAP_AI_MODE=deterministic. Nie łączy się z compose.oci.yaml (odrzuca to wrapper).
+# Tylko LOCAL: event-ai odpowiada ze skryptu, bez klucza i bez ruchu do dostawcy LLM.
+# Wynik tego trybu nie dowodzi jakości modelu ani integracji z Claude.
+services:
+  event-ai:
+    environment:
+      LLM_PROVIDER: scripted
+      AI_EVENT_SEARCH_LLM_PROVIDER: scripted
+      EVENT_AI_ENVIRONMENT: local
+      # Plik skryptu leży w LLM_SCRIPTS_DIR na hoście; dostarcza go event-map-e2e.
+      LLM_SCRIPT_PATH: /run/llm-scripts/${LLM_SCRIPT_FILE:?Ustaw LLM_SCRIPT_FILE (nazwa pliku w LLM_SCRIPTS_DIR)}
+    volumes:
+      - type: bind
+        source: ${LLM_SCRIPTS_DIR:-./fixtures/llm-scripts}
+        target: /run/llm-scripts
+        read_only: true
+        bind:
+          create_host_path: false
