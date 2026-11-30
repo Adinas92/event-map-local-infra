@@ -1,0 +1,184 @@
+"""Wykonanie seeda syntetycznych wydarzeń na lokalnym stacku Compose.
+
+Kolejność: kontrola celu i schematu, jedna transakcja w Postgres `next_to_you`,
+indeks Qdrant przez worker w kontenerze event-ai, kontrola braku duplikatów,
+zapis katalogu dla e2e. Błąd indeksu kończy komendę błędem.
+"""
+import argparse
+import fcntl
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+import synthetic_events as se
+
+ROOT = se.ROOT
+DEFAULT_CATALOG = ROOT / '.synthetic-seed/catalog.json'
+PROJECT_PATTERN = r'event-map-[a-z0-9][a-z0-9-]{0,40}'
+REQUIRED_COLUMNS = {
+    'events': {'id', 'uuid', 'name', 'event_image_url', 'event_image_filename', 'description_pl', 'created_at',
+               'updated_at', 'user_uuid', 'geo_point_uuid', 'start_date', 'end_date', 'venue', 'source', 'status',
+               'origin_type', 'source_type', 'source_event_id', 'event_location_address', 'event_location_city',
+               'event_location_country_code', 'event_location_latitude', 'event_location_longitude',
+               'event_location_confidence', 'event_timezone', 'event_time_precision', 'event_time_uncertain',
+               'pricing_access_type', 'pricing_min_price', 'pricing_max_price', 'pricing_currency',
+               'event_marker_image_url', 'event_marker_image_filename'},
+    'geo_point': {'id', 'uuid', 'created_at', 'updated_at', 'user_uuid', 'city_id', 'volatility', 'draggable', 'lat',
+                  'lng', 'image_name', 'image_url', 'image_height', 'image_width', 'bubble_type',
+                  'bubble_data_title', 'bubble_data_description', 'bubble_data_image_url', 'icon_action_jumping',
+                  'icon_action_slide', 'label', 'street', 'location_geog'},
+    'event_categories': {'event_id', 'category'},
+    'event_translations': {'event_id', 'language_code', 'name', 'description'},
+    'event_source_tags': {'event_id', 'tag'},
+    'cities': {'id', 'slug', 'created_at'},
+    'city_translations': {'city_id', 'language_code', 'name'},
+    'users': {'id', 'uuid', 'user_name', 'full_name', 'email', 'email_verified', 'provider'},
+}
+
+
+class SeedError(Exception):
+    """Bezpieczny kod błędu; bez surowego stderr narzędzi."""
+
+
+def tool(args, *, payload=None, timeout=60):
+    try:
+        result = subprocess.run(args, input=payload, text=True, stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, timeout=timeout, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        raise SeedError('ENGINE_OR_TOOL_UNAVAILABLE') from None
+    if result.returncode:
+        raise SeedError('ENGINE_OR_TOOL_NONZERO')
+    return result.stdout.strip()
+
+
+def container(engine, project, service, health):
+    os.environ['CONTAINER_ENGINE'] = engine
+    ident = tool([str(ROOT / 'bin/compose'), '-p', project, '-f', str(ROOT / 'compose.yaml'), 'ps', '-q', service])
+    if not re.fullmatch(r'[a-f0-9]{12,64}', ident):
+        raise SeedError(f'{service.upper().replace("-", "_")}_CONTAINER_UNAVAILABLE')
+    template = '{{.State.Status}}' + (' {{.State.Health.Status}}' if health else '')
+    if tool([engine, 'inspect', '--format', template, ident]).split() != ['running'] + (['healthy'] if health else []):
+        raise SeedError(f'{service.upper().replace("-", "_")}_NOT_READY')
+    return ident
+
+
+def psql(engine, pg, sql, timeout=120):
+    return tool([engine, 'exec', '-i', pg, 'psql', '-U', 'postgres', '-d', 'next_to_you', '-X', '-q', '-A', '-t',
+                 '-v', 'ON_ERROR_STOP=1', '--single-transaction', '-f', '-'], payload=sql, timeout=timeout)
+
+
+def check_schema(engine, pg):
+    rows = psql(engine, pg, "SELECT table_name || '.' || column_name FROM information_schema.columns "
+                            "WHERE table_schema = 'public';").splitlines()
+    present = {tuple(row.split('.', 1)) for row in rows if '.' in row}
+    for table, columns in REQUIRED_COLUMNS.items():
+        if not all((table, column) in present for column in columns):
+            raise SeedError('SCHEMA_MISMATCH')
+
+
+def worker_source():
+    contract = (ROOT / 'lib/fixture_contract.py').read_text()
+    base = (ROOT / 'lib/fixture_index_worker.py').read_text()
+    code = (ROOT / 'lib/synthetic_seed_worker.py').read_text()
+    return ('import types,sys\n'
+            '_c=types.ModuleType("fixture_contract");sys.modules["fixture_contract"]=_c\n'
+            f'exec(compile({contract!r},"fixture_contract","exec"),_c.__dict__)\n'
+            '_b=types.ModuleType("fixture_index_worker");sys.modules["fixture_index_worker"]=_b\n'
+            f'exec(compile({base!r},"fixture_index_worker","exec"),_b.__dict__)\n' + code)
+
+
+def index(engine, ai, request, seconds):
+    raw = tool([engine, 'exec', '-i', ai, 'python', '-c', worker_source()],
+               payload=json.dumps(dict(request, maxSeconds=seconds), ensure_ascii=False), timeout=seconds + 30)
+    try:
+        response = json.loads(raw)
+    except ValueError:
+        raise SeedError('WORKER_RESULT_UNAVAILABLE') from None
+    if not isinstance(response, dict) or response.get('status') != 'INDEXED':
+        reason = response.get('reason') if isinstance(response, dict) else None
+        raise SeedError(reason if isinstance(reason, str) and re.fullmatch(r'[A-Z_]+', reason) else 'INDEX_FAILED')
+    return response
+
+
+def retired_ids(engine, pg, dataset, plan):
+    """UUID własnych wydarzeń spoza bieżącego zestawu: ukryte w DB, punkty usuwane z indeksu."""
+    current = {e['uuid'] for e in plan['events']}
+    rows = psql(engine, pg, f"SELECT uuid FROM events WHERE user_uuid = {se.sql_literal(dataset['owner']['uuid'])}"
+                            f"::uuid AND source = {se.sql_literal(dataset['source'])};").splitlines()
+    return sorted(set(r.strip() for r in rows if r.strip()) - current)
+
+
+def write_catalog(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp = tempfile.mkstemp(dir=path.parent, prefix='.catalog-')
+    with os.fdopen(fd, 'w', encoding='utf-8') as handle:
+        json.dump(value, handle, ensure_ascii=False, indent=2)
+        handle.write('\n')
+    os.replace(temp, path)
+
+
+def seed(args, now=None):
+    if not re.fullmatch(PROJECT_PATTERN, args.project):
+        raise SeedError('PROJECT_INVALID')
+    dataset = se.load_dataset(args.dataset)
+    plan = se.build_plan(dataset, now or datetime.now(timezone.utc))
+    cat = se.catalog(dataset, plan)
+    if args.dry_run:
+        return {'status': 'PLANNED', 'events': len(plan['events']), 'runDay': plan['runDay'],
+                'validUntil': cat['validUntil']}, cat
+    pg = container(args.engine, args.project, 'postgres', True)
+    ai = container(args.engine, args.project, 'event-ai', True)
+    container(args.engine, args.project, 'qdrant', False)
+    # Liquibase backendu musi już działać, żeby schemat był kompletny.
+    container(args.engine, args.project, 'next-to-you', True)
+    check_schema(args.engine, pg)
+    retired = retired_ids(args.engine, pg, dataset, plan)
+    counts = json.loads(psql(args.engine, pg, se.build_sql(dataset, plan)).splitlines()[-1])
+    expected = len(plan['events'])
+    if counts['published'] != expected or counts['distinct'] != counts['rows']:
+        raise SeedError('DATABASE_VERIFICATION_FAILED')
+    request = dict(se.index_request(dataset, plan), retiredIds=retired)
+    indexed = index(args.engine, ai, request, args.worker_timeout)
+    if indexed['events'] != expected:
+        raise SeedError('INDEX_VERIFICATION_FAILED')
+    write_catalog(Path(args.catalog_out), cat)
+    return {'status': 'SEEDED', 'events': expected, 'retired': len(retired), 'runDay': plan['runDay'],
+            'validUntil': cat['validUntil'], 'qdrantPoints': indexed['points'],
+            'stalePointsRemoved': indexed['stalePointsRemoved'], 'catalog': str(args.catalog_out)}, cat
+
+
+def parse(argv):
+    parser = argparse.ArgumentParser(description='Ładuje albo odświeża syntetyczny zestaw wydarzeń w lokalnym stacku.')
+    parser.add_argument('--engine', choices=['docker', 'podman'], default=os.environ.get('CONTAINER_ENGINE', 'docker'))
+    parser.add_argument('--project', default=os.environ.get('COMPOSE_PROJECT_NAME', 'event-map-local'))
+    parser.add_argument('--dataset', default=str(se.DATASET_PATH))
+    parser.add_argument('--catalog-out', default=str(DEFAULT_CATALOG))
+    parser.add_argument('--worker-timeout', type=int, default=600)
+    parser.add_argument('--dry-run', action='store_true')
+    args = parser.parse_args(argv)
+    if not 1 <= args.worker_timeout <= 900:
+        parser.error('--worker-timeout 1–900')
+    return args
+
+
+def main(argv=None):
+    args = parse(argv)
+    lock_path = Path(tempfile.gettempdir()) / f'event-map-synthetic-seed-{args.project}.lock'
+    with open(lock_path, 'a') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            print(json.dumps({'status': 'BLOCKED', 'reason': 'SEED_ALREADY_RUNNING'}))
+            return 2
+        try:
+            result, _ = seed(args)
+        except (SeedError, se.DatasetError) as error:
+            print(json.dumps({'status': 'BLOCKED', 'reason': str(error)}))
+            return 2
+    print(json.dumps(result, ensure_ascii=False))
+    return 0

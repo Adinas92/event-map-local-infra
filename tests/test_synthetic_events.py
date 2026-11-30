@@ -1,0 +1,272 @@
+"""Testy syntetycznego zestawu: kontrakt danych, daty względne, plan SQL i idempotencja indeksu."""
+import copy
+import json
+import os
+import sys
+import types
+import unittest
+from argparse import Namespace
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
+import synthetic_events as se
+import synthetic_seed as seed
+
+WARSAW = ZoneInfo('Europe/Warsaw')
+
+
+def utc(*parts):
+    return datetime(*parts, tzinfo=timezone.utc)
+
+
+class DatasetContractTest(unittest.TestCase):
+    def setUp(self):
+        self.dataset = se.load_dataset()
+
+    def test_size_and_synthetic_owner(self):
+        self.assertTrue(40 <= len(self.dataset['events']) <= 60)
+        self.assertTrue(self.dataset['owner']['email'].endswith('.invalid'))
+        raw = se.DATASET_PATH.read_text(encoding='utf-8')
+        self.assertNotIn('@gmail', raw)
+        texts = ' '.join(json.dumps([e['title'], e['description'], e['address']], ensure_ascii=False)
+                         for e in self.dataset['events'])
+        self.assertNotRegex(texts, r'\d{3}[ -]?\d{3}[ -]?\d{3}|@')
+
+    def test_dates_are_relative_only(self):
+        raw = se.DATASET_PATH.read_text(encoding='utf-8')
+        self.assertNotRegex(raw, r'\d{4}-\d{2}-\d{2}')
+
+    def test_coordinates_disjoint_from_each_other(self):
+        points = {(e['latitude'], e['longitude']) for e in self.dataset['events']}
+        self.assertEqual(len(points), len(self.dataset['events']))
+
+    def test_areas_match_documented_subsets(self):
+        areas = self.dataset['areas']
+        inside = lambda name: [e['key'] for e in self.dataset['events'] if se.in_area(e, areas[name])]
+        self.assertEqual(inside('emptyArea'), [])
+        self.assertEqual(len(inside('pragaCluster')), 3)
+        self.assertGreater(len(inside('centerDense')), 5)
+        self.assertNotIn(self.dataset['emptyCity']['slug'], {e['city'] for e in self.dataset['events']})
+
+    def test_ai_variants(self):
+        count = lambda s: sum(s in e['scenarios'] for e in self.dataset['events'])
+        self.assertGreaterEqual(count('ai-free-jazz-saturday-warsaw'), 5)
+        self.assertEqual(count('ai-free-jazz-saturday-krakow'), 3)
+        self.assertLessEqual(count('ai-free-jazz-saturday-gdansk'), 2)
+
+    def test_contract_rejects_broken_coverage(self):
+        broken = copy.deepcopy(self.dataset)
+        broken['events'][0]['latitude'] = 52.115
+        broken['events'][0]['longitude'] = 21.05
+        with self.assertRaisesRegex(se.DatasetError, 'COVERAGE_EMPTY_AREA'):
+            se.validate_dataset(broken)
+        duplicate = copy.deepcopy(self.dataset)
+        duplicate['events'][1]['key'] = duplicate['events'][0]['key']
+        with self.assertRaisesRegex(se.DatasetError, 'EVENT_KEY_DUPLICATE'):
+            se.validate_dataset(duplicate)
+        absolute = copy.deepcopy(self.dataset)
+        absolute['events'][0]['schedule'] = {'date': '2026-12-01', 'time': '10:00', 'durationMinutes': 60}
+        with self.assertRaisesRegex(se.DatasetError, 'SCHEDULE_SHAPE'):
+            se.validate_dataset(absolute)
+
+
+class ScheduleTest(unittest.TestCase):
+    def test_run_day_uses_warsaw_midnight_not_utc(self):
+        self.assertEqual(se.run_day(utc(2026, 11, 30, 22, 59), WARSAW).isoformat(), '2026-11-30')
+        self.assertEqual(se.run_day(utc(2026, 11, 30, 23, 1), WARSAW).isoformat(), '2026-12-01')
+
+    def test_day_offset_and_weekday_strictly_after_run_day(self):
+        saturday = datetime(2026, 12, 5).date()
+        self.assertEqual(se.start_date({'weekday': 6}, saturday).isoformat(), '2026-12-12')
+        self.assertEqual(se.start_date({'weekday': 6}, datetime(2026, 12, 4).date()).isoformat(), '2026-12-05')
+        self.assertEqual(se.start_date({'dayOffset': 1}, saturday).isoformat(), '2026-12-06')
+
+    def test_window_across_midnight(self):
+        start, end = se.schedule_window({'dayOffset': 1, 'time': '23:00', 'durationMinutes': 300},
+                                        datetime(2026, 11, 30).date(), WARSAW)
+        self.assertEqual((se.local_iso(start), se.local_iso(end)), ('2026-12-01T23:00', '2026-12-02T04:00'))
+
+    def test_spring_dst_keeps_absolute_duration(self):
+        # 2027-03-28 02:00 CET -> 03:00 CEST; pięć godzin trwania kończy się o 05:00 czasu zegarowego.
+        start, end = se.schedule_window({'dayOffset': 1, 'time': '23:00', 'durationMinutes': 300},
+                                        datetime(2027, 3, 26).date(), WARSAW)
+        self.assertEqual((se.local_iso(start), se.local_iso(end)), ('2027-03-27T23:00', '2027-03-28T05:00'))
+
+    def test_autumn_dst_keeps_absolute_duration(self):
+        start, end = se.schedule_window({'dayOffset': 1, 'time': '23:00', 'durationMinutes': 300},
+                                        datetime(2026, 10, 23).date(), WARSAW)
+        self.assertEqual((se.local_iso(start), se.local_iso(end)), ('2026-10-24T23:00', '2026-10-25T03:00'))
+
+    def test_nonexistent_local_start_moves_forward(self):
+        start, _ = se.schedule_window({'dayOffset': 1, 'time': '02:30', 'durationMinutes': 60},
+                                      datetime(2027, 3, 27).date(), WARSAW)
+        self.assertEqual(se.local_iso(start), '2027-03-28T03:30')
+
+    def test_multiday_event(self):
+        start, end = se.schedule_window({'dayOffset': 10, 'time': '12:00', 'durationMinutes': 3240},
+                                        datetime(2026, 11, 30).date(), WARSAW)
+        self.assertEqual((se.local_iso(start), se.local_iso(end)), ('2026-12-10T12:00', '2026-12-12T18:00'))
+
+    def test_plan_future_and_stable_content(self):
+        dataset = se.load_dataset()
+        for now in (utc(2026, 11, 30, 23, 30), utc(2027, 3, 27, 12), utc(2027, 10, 30, 22, 59)):
+            plan = se.build_plan(dataset, now)
+            self.assertTrue(all(e['start'] > now and e['end'] > e['start'] for e in plan['events']))
+        first = se.catalog(dataset, se.build_plan(dataset, utc(2026, 11, 30, 8)))
+        later = se.catalog(dataset, se.build_plan(dataset, utc(2026, 12, 9, 8)))
+        strip = lambda c: {k: {f: v for f, v in e.items() if f not in {'start', 'end'}} for k, e in c['events'].items()}
+        self.assertEqual(strip(first), strip(later))
+        self.assertNotEqual(first['events']['bieg-parkowy']['start'], later['events']['bieg-parkowy']['start'])
+
+
+class SqlPlanTest(unittest.TestCase):
+    def setUp(self):
+        self.dataset = se.load_dataset()
+        self.plan = se.build_plan(self.dataset, utc(2026, 11, 30, 8))
+
+    def test_uuids_deterministic(self):
+        again = se.build_plan(self.dataset, utc(2026, 12, 20, 8))
+        self.assertEqual([e['uuid'] for e in self.plan['events']], [e['uuid'] for e in again['events']])
+        self.assertEqual(len({e['uuid'] for e in self.plan['events']}), len(self.plan['events']))
+
+    def test_sql_is_upsert_without_duplicates(self):
+        sql = se.build_sql(self.dataset, self.plan)
+        self.assertIn('SYNTHETIC_OWNERSHIP_CONFLICT', sql)
+        self.assertEqual(sql.count('INSERT INTO events ('), len(self.plan['events']))
+        self.assertEqual(sql.count('WHERE NOT EXISTS (SELECT 1 FROM events WHERE uuid ='), len(self.plan['events']))
+        self.assertEqual(sql.count('UPDATE events SET name ='), len(self.plan['events']))
+        self.assertNotRegex(sql, r'DELETE FROM (events|geo_point|users|cities)\b')
+        self.assertIn("SET status = 'HIDDEN'", sql)
+
+    def test_sql_differs_only_by_dates_between_runs(self):
+        later = se.build_plan(self.dataset, utc(2026, 12, 20, 8))
+        dates = r"'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}'"
+        import re
+        normalize = lambda s: re.sub(dates, "'DATE'", s)
+        self.assertEqual(normalize(se.build_sql(self.dataset, self.plan)),
+                         normalize(se.build_sql(self.dataset, later)))
+
+    def test_literal_escaping(self):
+        self.assertEqual(se.sql_literal("O'Neil"), "'O''Neil'")
+        self.assertEqual(se.sql_literal(None), 'NULL')
+        with self.assertRaises(se.DatasetError):
+            se.sql_literal('a\x00b')
+
+    def test_catalog_maps_scenarios_to_keys(self):
+        cat = se.catalog(self.dataset, self.plan)
+        self.assertEqual(len(cat['events']), len(self.dataset['events']))
+        self.assertEqual(cat['areas']['emptyArea']['eventKeys'], [])
+        self.assertEqual(len(cat['areas']['pragaCluster']['eventKeys']), 3)
+        self.assertEqual(len(cat['scenarios']['ai-free-jazz-saturday-krakow']['eventKeys']), 3)
+        self.assertTrue(all(e['latitude'] != '52.2319' for e in cat['events'].values()))
+
+
+class FakePoint:
+    def __init__(self, ident, payload):
+        self.id, self.payload = ident, payload
+
+
+class FakeQdrant:
+    def __init__(self):
+        self.points = {}
+
+    def retrieve(self, collection_name, ids, with_payload, with_vectors):
+        return [FakePoint(i, self.points[i]) for i in ids if i in self.points]
+
+    def upsert(self, collection_name, wait, points):
+        for point in points:
+            self.points[str(point.id)] = point.payload
+
+    def delete(self, collection_name, points_selector, wait):
+        for ident in points_selector:
+            self.points.pop(ident, None)
+
+
+class WorkerIdempotencyTest(unittest.TestCase):
+    """Worker z fałszywym Qdrant i fałszywym EventService: drugie uruchomienie nie dubluje punktów."""
+
+    def setUp(self):
+        models = types.ModuleType('qdrant_client.models')
+        models.PointStruct = lambda id, vector, payload: types.SimpleNamespace(id=id, vector=vector, payload=payload)
+        chunking = types.ModuleType('app.core.usecase.chunking_service')
+        chunking.build_chunk_point_id = lambda event_id, index: f'{event_id[:-2]}{index:02d}'
+        base = types.ModuleType('fixture_index_worker')
+        base.WorkerError = type('WorkerError', (Exception,), {})
+        base.NoDatabase = object
+        self.modules = {'qdrant_client': types.ModuleType('qdrant_client'), 'qdrant_client.models': models,
+                        'app.core.usecase.chunking_service': chunking, 'fixture_index_worker': base}
+        self.saved = {k: sys.modules.get(k) for k in self.modules}
+        sys.modules.update(self.modules)
+        source = (Path(se.ROOT) / 'lib/synthetic_seed_worker.py').read_text().replace('\nmain()\n', '\n')
+        self.worker = types.ModuleType('synthetic_seed_worker')
+        exec(compile(source, 'synthetic_seed_worker', 'exec'), self.worker.__dict__)
+
+    def tearDown(self):
+        for key, value in self.saved.items():
+            if value is None:
+                sys.modules.pop(key, None)
+            else:
+                sys.modules[key] = value
+
+    def run_index(self, client, event_id, date, chunks):
+        marker = {'datasetId': 'synthetic-events-v1', 'datasetSha256': 'x'}
+        store = self.worker.SyntheticStore(client, 'events', marker)
+        plan = {event_id} if chunks == 0 else {f'{event_id[:-2]}{i:02d}' for i in range(chunks)}
+        store.delete(set(self.worker.candidate_ids(event_id)) - plan, event_id)
+        for point in sorted(plan):
+            store.upsert(point, [0.1, 0.2], {'event_id': event_id, 'date': date})
+
+    def test_second_run_updates_in_place(self):
+        client = FakeQdrant()
+        event_id = 'aaaaaaaa-aaaa-5aaa-8aaa-aaaaaaaaaa99'
+        self.run_index(client, event_id, '2026-12-01', 3)
+        self.run_index(client, event_id, '2026-12-08', 3)
+        self.assertEqual(len(client.points), 3)
+        self.assertTrue(all(p['date'] == '2026-12-08' for p in client.points.values()))
+
+    def test_fewer_chunks_removes_stale_points(self):
+        client = FakeQdrant()
+        event_id = 'bbbbbbbb-bbbb-5bbb-8bbb-bbbbbbbbbb99'
+        self.run_index(client, event_id, '2026-12-01', 4)
+        self.run_index(client, event_id, '2026-12-01', 0)
+        self.assertEqual(set(client.points), {event_id})
+
+    def test_foreign_point_blocks_write(self):
+        client = FakeQdrant()
+        event_id = 'cccccccc-cccc-5ccc-8ccc-cccccccccc99'
+        client.points[event_id] = {'event_id': event_id}
+        with self.assertRaises(sys.modules['fixture_index_worker'].WorkerError):
+            self.run_index(client, event_id, '2026-12-01', 0)
+
+
+@unittest.skipUnless(os.environ.get('SYNTHETIC_SEED_LIVE_PROJECT'), 'wymaga działającego lokalnego stacku')
+class LiveSeedIdempotencyTest(unittest.TestCase):
+    """Dwa kolejne seedy na lokalnym stacku: ta sama liczba rekordów i punktów, nowe daty."""
+
+    def test_reseed_is_idempotent(self):
+        project = os.environ['SYNTHETIC_SEED_LIVE_PROJECT']
+        engine = os.environ.get('CONTAINER_ENGINE', 'docker')
+        out = Path(os.environ.get('SYNTHETIC_SEED_LIVE_CATALOG', '/tmp/event-map-synthetic-live/catalog.json'))
+        args = Namespace(project=project, engine=engine, dataset=str(se.DATASET_PATH), catalog_out=str(out),
+                         worker_timeout=600, dry_run=False)
+        shifted = datetime.now(timezone.utc) + timedelta(days=7)
+        first, earlier = seed.seed(args, now=shifted)
+        second, cat = seed.seed(args)
+        self.assertNotEqual(earlier['events']['bieg-parkowy']['start'], cat['events']['bieg-parkowy']['start'])
+        self.assertEqual(first['events'], second['events'])
+        self.assertEqual(first['qdrantPoints'], second['qdrantPoints'])
+        pg = seed.container(engine, project, 'postgres', True)
+        rows = seed.psql(engine, pg, "SELECT count(*), count(DISTINCT uuid) FROM events "
+                                     "WHERE source = 'synthetic-seed-v1';").split('|')
+        self.assertEqual(int(rows[0]), int(rows[1]))
+        self.assertEqual(int(rows[0]), len(cat['events']))
+        self.assertEqual(json.loads(out.read_text())['runDay'], cat['runDay'])
+        start = seed.psql(engine, pg, "SELECT to_char(start_date, 'YYYY-MM-DD\"T\"HH24:MI') FROM events "
+                                      "WHERE source = 'synthetic-seed-v1' AND source_event_id = 'bieg-parkowy';")
+        self.assertEqual(start, cat['events']['bieg-parkowy']['start'])
+
+
+if __name__ == '__main__':
+    unittest.main()

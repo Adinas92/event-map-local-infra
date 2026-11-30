@@ -28,8 +28,8 @@ validUntil: termin UTC
 Każde wydarzenie ma dokładnie `id,title,description,start,end,address,latitude,
 longitude,category,access`. Dwa różne kanoniczne UUID muszą pochodzić z własnych kart
 UI. Tytuły zaczynają się od namespace i spacji, opisy zawierają namespace.
-`primary` ma `MUSIC/FREE`, `secondary` `THEATER/PAID`; lokalizacja odpowiada wspólnej
-lokalizacji fixture. Współrzędne są ciągami liczbowymi. Daty wydarzeń muszą być
+`primary` ma `MUSIC/FREE`, `secondary` `THEATER/PAID`. Adres i współrzędne wydarzeń
+mogą różnić się od wspólnej lokalizacji fixture (fixture v3). Współrzędne są ciągami liczbowymi. Daty wydarzeń muszą być
 przyszłe i późniejsze niż dzień końca ważności fixture w strefie produktu.
 
 Hash zachowuje kolejność kluczy oryginalnego JSON; nie sortuje ich ani nie zamienia

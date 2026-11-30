@@ -152,6 +152,13 @@ dokładny plan punktów/chunków. Nie wykonuje się automatycznie z testami; pot
 indeksacji nie zastępuje weryfikacji przez UI. Kontrakt, ograniczenia i cleanup opisuje
 [procedura własnego indeksu fixture](docs/fixture-index.md).
 
+Stały syntetyczny zestaw około 50 wydarzeń do ręcznych testów i e2e ładuje
+`make seed-synthetic` (albo `./bin/seed-synthetic-events --project <projekt>`).
+Treść jest wersjonowana, a daty przesuwają się w przyszłość przy każdym uruchomieniu.
+Seed jest idempotentny w bazie i w Qdrant i zapisuje katalog
+`.synthetic-seed/catalog.json` dla e2e. Szczegóły i mapa scenariuszy:
+[syntetyczny zestaw wydarzeń](docs/synthetic-events.md).
+
 Usunięcie wolumenów jest chronione jawnym potwierdzeniem:
 
 ```bash

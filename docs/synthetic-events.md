@@ -1,0 +1,108 @@
+# Syntetyczny zestaw wydarzeń
+
+`bin/seed-synthetic-events` ładuje albo odświeża wersjonowany zestaw około 50
+syntetycznych wydarzeń w lokalnym stacku. Zestaw służy do ręcznych testów oraz do
+przypadków e2e wyszukiwania zwykłego (lista, mapa, filtry) i AI Search. Działa
+wyłącznie na lokalnym projekcie Compose. Nie obsługuje DEV ani produkcji.
+
+## Dane
+
+Plik [`fixtures/synthetic-events.json`](../fixtures/synthetic-events.json) zawiera
+stałą treść: tytuły i opisy PL/EN, kategorie backendu, FREE/PAID/UNKNOWN, ceny, miasto,
+adres, współrzędne, plener albo wnętrze. Daty są względne:
+
+- `dayOffset` — liczba dni po dniu uruchomienia (co najmniej 1),
+- `weekday` — najbliższy dzień tygodnia ISO (1 = poniedziałek, 6 = sobota) ściśle po
+  dniu uruchomienia,
+- `time` — lokalna godzina startu, `durationMinutes` — czas trwania.
+
+Dzień uruchomienia liczony jest w strefie `Europe/Warsaw`, a nie w UTC. Koniec
+liczony jest w czasie bezwzględnym, więc wydarzenie przez zmianę czasu kończy się
+o właściwej godzinie zegarowej. Start w nieistniejącej godzinie (wiosenna luka)
+przesuwa się na pierwszą istniejącą chwilę.
+
+Dane są syntetyczne: adresy `ul. Syntetyczna N` albo publiczne nazwy miejsc, właściciel
+`synthetic-seed@event-map.invalid` bez hasła i bez roli, więc nie może się zalogować.
+
+## Mapa scenariuszy
+
+Każde wydarzenie ma listę `scenarios`. Plik definiuje też obszary mapy i puste miasto:
+
+| Element | Zawartość | Przypadek testowy |
+| --- | --- | --- |
+| `ai-free-jazz-saturday-warsaw` | 6 darmowych koncertów jazzowych w najbliższą sobotę w Warszawie, 4 w plenerze | AI: „darmowy jazz w Warszawie w sobotę, najlepiej na świeżym powietrzu”, wariant 5+ (pięć kart) |
+| `ai-free-jazz-saturday-krakow` | 3 takie koncerty w Krakowie | wariant 3 trafień |
+| `ai-free-jazz-saturday-gdansk` | 1 taki koncert w Gdańsku | wariant 0–2 trafień i dogrywka |
+| `ai-near-miss` | płatny jazz w sobotę, darmowy jazz w niedzielę, darmowy rock w sobotę | ranking: nie spełniają jednego warunku |
+| `filter-category` | co najmniej jedno wydarzenie w Warszawie dla music, art, sport, food, tech, social | filtry kategorii |
+| `filter-access` | FREE, PAID i UNKNOWN (brak ceny) | filtr płatności |
+| `filter-date` | w ciągu tygodnia, miesiąca i dalej (45 i 60 dni) | filtr daty |
+| `edge-multiday`, `edge-midnight` | wydarzenia wielodniowe i przez północ | prezentacja dat |
+| `edge-category-outside-filters` | kategorie bez filtra UI (np. CABARET, CARS) | widoczne bez filtra kategorii |
+| `list-map-consistency` | wszystkie wydarzenia w Warszawie | dłuższa lista zgodna z pinami |
+| `areas.pragaCluster` | dokładnie 3 wydarzenia | zawężenie obszaru mapy |
+| `areas.centerDense` | 8 wydarzeń | limit pięciu pinów |
+| `areas.emptyArea` | Las Kabacki, 0 wydarzeń | pusty obszar i komunikat pustej lokalizacji |
+| `emptyCity` | Berlin, dostępny w wyborze miasta UI, 0 wydarzeń | pusta lokalizacja |
+
+Wybór miasta w Discovery oferuje dziś tylko Warszawę i miasta zagraniczne, więc
+wydarzenia z Krakowa, Gdańska i Wrocławia są osiągalne przez AI Search, a nie przez
+wybór miasta. Współrzędne wszystkich wydarzeń są rozłączne. Testy w
+`tests/test_synthetic_events.py` pilnują tych podzbiorów.
+
+Gdy seed uruchamia się w sobotę, „w sobotę” w zapytaniu AI może oznaczać dzisiejszy
+dzień, a zestaw ma wydarzenia sobotnie dopiero za tydzień. Przypadek AI z sobotą
+uruchamiaj więc w inne dni albo zapisz to ograniczenie w wyniku.
+
+## Polecenie
+
+Stos musi działać, a `next-to-you` musi być healthy, bo dopiero wtedy Liquibase
+utworzył schemat:
+
+```sh
+make seed-synthetic
+# albo inny projekt Compose:
+./bin/seed-synthetic-events --project event-map-em120
+./bin/seed-synthetic-events --dry-run   # tylko plan i daty, bez zapisu
+```
+
+Kolejność działań:
+
+1. Kontrola projektu (`event-map-*`), kontenerów `postgres`, `event-ai`, `qdrant`
+   i `next-to-you` oraz wymaganych kolumn schematu. Brak daje `BLOCKED` z kodem.
+2. Jedna transakcja w bazie `next_to_you`: właściciel, miasta, wydarzenia, punkty
+   mapy, kategorie, tłumaczenia. UUID są deterministyczne (UUID5 z identyfikatora
+   zestawu i klucza wydarzenia). Istniejący rekord jest aktualizowany, nowy wstawiany.
+   Rekord o tym UUID należący do kogoś innego blokuje cały seed.
+3. Indeks Qdrant przez worker w kontenerze `event-ai`, tym samym
+   `EventService.index_event` i modelem embeddingów co produkt. Punkty dostają
+   marker `synthetic_seed`; worker usuwa własne punkty spoza bieżącego planu chunków
+   i nie dotyka cudzych. Błąd indeksu kończy komendę kodem 2.
+4. Kontrola: liczba opublikowanych rekordów równa liczbie wydarzeń, bez duplikatów UUID.
+5. Zapis katalogu `.synthetic-seed/catalog.json` (`--catalog-out` zmienia ścieżkę).
+
+Powtórne uruchomienie jest idempotentne. Przesuwa daty względem nowego dnia i
+aktualizuje te same rekordy oraz punkty indeksu. Wydarzenie usunięte z pliku zestawu
+dostaje status `HIDDEN`, a jego punkty są usuwane z indeksu. Seed nie usuwa wierszy
+z bazy, więc polubienia lub obserwacje kont testowych pozostają spójne.
+
+Wynik `SEEDED` to JSON z liczbą wydarzeń, punktów, dniem uruchomienia i `validUntil`
+(start najwcześniejszego wydarzenia). Po tej chwili uruchom seed ponownie.
+
+## Katalog dla e2e
+
+Katalog mapuje klucze wydarzeń na UUID, tytuły, bieżące daty, obszary i scenariusze.
+E2E czyta go z `E2E_SYNTHETIC_CATALOG` przez `src/synthetic-catalog.ts` i odrzuca
+katalog z innego dnia (`SYNTHETIC_CATALOG_STALE`). Specy nie zawierają stałych dat
+ani tytułów zestawu.
+
+## Ograniczenia
+
+- Seed zapisuje bezpośrednio do bazy backendu tylko w lokalnym stacku. To świadomy
+  wyjątek od własności zapisu `next-to-you`. Zmiana schematu wymaga aktualizacji
+  `REQUIRED_COLUMNS` i SQL w `lib/synthetic_events.py`; kontrola schematu zatrzymuje
+  seed przed zapisem.
+- Gdy powstanie docelowy pipeline projekcji wyszukiwania, seed trzeba będzie na niego
+  przenieść.
+- AI Search przez czat wymaga klucza LLM i konfiguracji OAuth; sam indeks i
+  wyszukiwanie wektorowe działają bez nich.

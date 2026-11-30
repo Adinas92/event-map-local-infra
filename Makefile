@@ -15,7 +15,7 @@ TELEMETRY_UID ?= $(shell id -u)
 TELEMETRY_GID ?= $(shell id -g)
 export EVENT_MAP_TELEMETRY_DIR TELEMETRY_UID TELEMETRY_GID
 
-.PHONY: telemetry-up telemetry-down telemetry-status telemetry-logs setup secrets-init secrets-list secrets-status secrets-check secrets-set secrets-remove config build up infra-up down reset logs status test-e2e test-e2e-mocked test-runner
+.PHONY: telemetry-up telemetry-down telemetry-status telemetry-logs setup secrets-init secrets-list secrets-status secrets-check secrets-set secrets-remove config build up infra-up down reset logs status test-e2e test-e2e-mocked test-runner seed-synthetic
 
 setup:
 	@test -f .env || cp .env.example .env
@@ -67,6 +67,9 @@ status:
 
 test-e2e:
 	@./bin/test-ui --engine "$(CONTAINER_ENGINE)" --e2e-repo "$(E2E_REPO)" --suite "$(SUITE)" --stack-mode "$(STACK_MODE)" --base-url "$(BASE_URL)" $(if $(FIXTURE),--fixture "$(FIXTURE)") $(if $(TEST_TIMEOUT),--test-timeout "$(TEST_TIMEOUT)")
+
+seed-synthetic:
+	@./bin/seed-synthetic-events --engine "$(CONTAINER_ENGINE)" $(if $(PROJECT),--project "$(PROJECT)")
 
 test-runner:
 	@python3 -m unittest discover -s tests -v

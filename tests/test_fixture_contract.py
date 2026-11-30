@@ -159,9 +159,20 @@ class InventoryTests(unittest.TestCase):
         validate_inventory(value, BASE_URL, now=NOW)
         self.assertEqual("-90.000", value["location"]["latitude"])
 
-    def test_location_and_role_properties_must_match(self):
-        for key, bad in (("address", "elsewhere"), ("latitude", "52.23190"), ("longitude", "21.00670"),
-                         ("category", "THEATER"), ("access", "PAID")):
+    def test_event_coordinates_may_differ_from_location(self):
+        value = inventory()
+        value["events"]["primary"].update(address="ul. Syntetyczna 1, Warsaw", latitude="52.2359", longitude="21.0067")
+        value["events"]["secondary"].update(latitude="52.2319", longitude="21.0127")
+        value["datasetSha256"] = dataset_hash(value)
+        validate_inventory(value, BASE_URL, now=NOW)
+        for key, bad in (("address", ""), ("latitude", "91"), ("longitude", "21,0")):
+            value = inventory()
+            value["events"]["primary"][key] = bad
+            value["datasetSha256"] = dataset_hash(value)
+            self.assert_invalid(value)
+
+    def test_role_properties_must_match(self):
+        for key, bad in (("category", "THEATER"), ("access", "PAID")):
             value = inventory()
             value["events"]["primary"][key] = bad
             self.assert_invalid(value)
