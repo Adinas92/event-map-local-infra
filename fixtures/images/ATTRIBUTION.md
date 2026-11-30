@@ -12,10 +12,11 @@ autora, tytuł, link do źródła i link do licencji. Dla domeny publicznej kolu
 statusu (szablon Commons), a link prowadzi do jego opisu. Zdjęcia z CC BY-SA zachowują tę licencję.
 Zdjęcia z zasobów rządu USA nie oznaczają poparcia żadnej instytucji.
 
-Na kilku zdjęciach widać uczestników wydarzeń z daleka lub od tyłu. Do sprawdzenia przed użyciem
-na DEV według reguły: tytuł źródła `jazz-outdoor.jpg` wskazuje zespół z nazwy (zespołu nie widać
-na zdjęciu); `off-road.jpg` (US Army) i `cinema.jpg` (U.S. Embassy) mają autora instytucjonalnego,
-a podgląd nie pokazuje flag ani symboli.
+Na kilku zdjęciach widać uczestników wydarzeń z daleka lub od tyłu. Ocena według reguły z 2026-11-30
+(podgląd i metadane): `jazz-outdoor.jpg` ma w tytule źródła nazwę zespołu, ale zespołu nie widać
+na zdjęciu; `off-road.jpg` (US Army) i `cinema.jpg` (U.S. Embassy) mają autora instytucjonalnego,
+a podgląd nie pokazuje flag ani symboli; `volleyball.jpg` to ujęcie hali z daleka, bez rozpoznawalnych
+osób i czytelnych symboli. Pozostałe pliki wymagają takiego przeglądu przed użyciem zestawu na DEV.
 
 | Plik | Tytuł na Commons | Autor | Licencja | Link do licencji | Strona źródłowa |
 | --- | --- | --- | --- | --- | --- |
