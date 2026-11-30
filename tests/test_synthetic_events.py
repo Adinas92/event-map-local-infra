@@ -72,6 +72,79 @@ class DatasetContractTest(unittest.TestCase):
             se.validate_dataset(absolute)
 
 
+class ImageTest(unittest.TestCase):
+    def setUp(self):
+        self.dataset = se.load_dataset()
+
+    def test_every_event_has_existing_image_with_attribution(self):
+        files = se.image_files()
+        self.assertTrue(all(e['image'] in files for e in self.dataset['events']))
+        attribution = (se.IMAGES_DIR / 'ATTRIBUTION.md').read_text(encoding='utf-8')
+        for name in files:
+            self.assertIn(f'| {name}.jpg |', attribution)
+        self.assertTrue(all(p.stat().st_size <= se.MAX_IMAGE_BYTES for p in files.values()))
+
+    def test_unused_images_are_not_shipped(self):
+        used = {e['image'] for e in self.dataset['events']}
+        self.assertEqual(used, set(se.image_files()))
+
+    def test_images_are_jpeg(self):
+        for path in se.image_files().values():
+            self.assertEqual(path.read_bytes()[:3], b'\xff\xd8\xff', path.name)
+
+    def test_missing_image_is_rejected(self):
+        broken = copy.deepcopy(self.dataset)
+        broken['events'][0]['image'] = 'no-such-image'
+        with self.assertRaisesRegex(se.DatasetError, 'EVENT_IMAGE_MISSING'):
+            se.validate_dataset(broken)
+
+    def test_sql_uses_seed_images_not_placeholder(self):
+        plan = se.build_plan(self.dataset, utc(2026, 11, 30, 8))
+        sql = se.build_sql(self.dataset, plan)
+        self.assertNotIn('event-placeholder', sql)
+        first = plan['events'][0]['source']
+        self.assertIn(f"'/images/seed/{first['image']}.jpg'", sql)
+        self.assertIn(f"'{first['image']}.jpg'", sql)
+
+
+class SchemaGuardTest(unittest.TestCase):
+    def rows(self):
+        out = []
+        for table, columns in seed.REQUIRED_COLUMNS.items():
+            out += [{'table_name': table, 'column_name': c, 'is_nullable': 'NO', 'column_default': None,
+                     'is_identity': 'NO'} for c in columns]
+        return out
+
+    def test_matching_schema_has_no_problems(self):
+        self.assertEqual(seed.schema_problems(self.rows()), [])
+
+    def test_missing_column_is_reported(self):
+        rows = [r for r in self.rows() if not (r['table_name'] == 'events' and r['column_name'] == 'venue')]
+        self.assertEqual(seed.schema_problems(rows), ['events.venue missing'])
+
+    def test_new_mandatory_column_without_default_is_reported(self):
+        rows = self.rows() + [{'table_name': 'events', 'column_name': 'organizer_id', 'is_nullable': 'NO',
+                               'column_default': None, 'is_identity': 'NO'}]
+        self.assertEqual(seed.schema_problems(rows), ['events.organizer_id not set by seed'])
+
+    def test_new_column_with_default_nullable_or_identity_is_fine(self):
+        extra = [{'table_name': 'events', 'column_name': 'a', 'is_nullable': 'NO', 'column_default': "'x'::text", 'is_identity': 'NO'},
+                 {'table_name': 'events', 'column_name': 'b', 'is_nullable': 'YES', 'column_default': None, 'is_identity': 'NO'},
+                 {'table_name': 'event_translations', 'column_name': 'id', 'is_nullable': 'NO', 'column_default': None, 'is_identity': 'YES'},
+                 {'table_name': 'unrelated', 'column_name': 'z', 'is_nullable': 'NO', 'column_default': None, 'is_identity': 'NO'}]
+        self.assertEqual(seed.schema_problems(self.rows() + extra), [])
+
+    def test_seed_sql_writes_only_declared_columns(self):
+        dataset = se.load_dataset()
+        sql = se.build_sql(dataset, se.build_plan(dataset, utc(2026, 11, 30, 8)))
+        import re
+        for table, columns in (('events', seed.REQUIRED_COLUMNS['events']), ('geo_point', seed.REQUIRED_COLUMNS['geo_point'])):
+            written = set()
+            for match in re.finditer(rf'INSERT INTO {table} \(([^)]*)\)', sql):
+                written |= {c.strip() for c in match.group(1).split(',')}
+            self.assertTrue(written <= columns, written - columns)
+
+
 class ScheduleTest(unittest.TestCase):
     def test_run_day_uses_warsaw_midnight_not_utc(self):
         self.assertEqual(se.run_day(utc(2026, 11, 30, 22, 59), WARSAW).isoformat(), '2026-11-30')

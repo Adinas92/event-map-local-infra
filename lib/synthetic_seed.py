@@ -74,13 +74,37 @@ def psql(engine, pg, sql, timeout=120):
                  '-v', 'ON_ERROR_STOP=1', '--single-transaction', '-f', '-'], payload=sql, timeout=timeout)
 
 
-def check_schema(engine, pg):
-    rows = psql(engine, pg, "SELECT table_name || '.' || column_name FROM information_schema.columns "
-                            "WHERE table_schema = 'public';").splitlines()
-    present = {tuple(row.split('.', 1)) for row in rows if '.' in row}
+def schema_problems(rows):
+    """Porównuje schemat bazy z kolumnami, które seed ustawia.
+
+    Brakująca kolumna seeda albo nowa kolumna NOT NULL bez wartości domyślnej i bez
+    generatora, której seed nie ustawia, uniemożliwia poprawny INSERT, więc seed
+    zatrzymuje się przed zapisem zamiast ujawniać to jako błąd SQL.
+    """
+    present, mandatory = set(), {table: set() for table in REQUIRED_COLUMNS}
+    for row in rows:
+        table, column = row['table_name'], row['column_name']
+        present.add((table, column))
+        if (table in mandatory and row['is_nullable'] == 'NO' and row['column_default'] is None
+                and row['is_identity'] != 'YES'):
+            mandatory[table].add(column)
+    problems = []
     for table, columns in REQUIRED_COLUMNS.items():
-        if not all((table, column) in present for column in columns):
-            raise SeedError('SCHEMA_MISMATCH')
+        problems += [f'{table}.{column} missing' for column in sorted(columns) if (table, column) not in present]
+        problems += [f'{table}.{column} not set by seed' for column in sorted(mandatory[table] - columns)]
+    return problems
+
+
+def check_schema(engine, pg):
+    lines = psql(engine, pg, "SELECT row_to_json(c) FROM (SELECT table_name, column_name, is_nullable, "
+                             "column_default, is_identity FROM information_schema.columns "
+                             "WHERE table_schema = 'public') c;").splitlines()
+    try:
+        rows = [json.loads(line) for line in lines if line.strip()]
+    except ValueError:
+        raise SeedError('SCHEMA_UNREADABLE') from None
+    if schema_problems(rows):
+        raise SeedError('SCHEMA_MISMATCH')
 
 
 def worker_source():

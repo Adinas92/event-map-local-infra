@@ -21,6 +21,23 @@ liczony jest w czasie bezwzględnym, więc wydarzenie przez zmianę czasu kończ
 o właściwej godzinie zegarowej. Start w nieistniejącej godzinie (wiosenna luka)
 przesuwa się na pierwszą istniejącą chwilę.
 
+## Zdjęcia
+
+Każde wydarzenie ma pole `image` i dopasowane zdjęcie z [`fixtures/images`](../fixtures/images):
+24 pliki JPEG (640 px) dla rodzajów wydarzeń, np. `jazz-outdoor`, `theatre`, `food-market`,
+`running`. Wydarzenia tego samego rodzaju dzielą plik, a koncerty jazzowe mają dwa warianty
+(plener i wnętrze). Seed ustawia `event_image_url` i obrazy punktu mapy na
+`/images/seed/<image>.jpg`, a `compose.yaml` montuje katalog w kontenerze UI
+read-only pod tą ścieżką. Po zmianie montowania odtwórz kontener `next-to-you-ui` (`make up`).
+
+Zdjęcia pochodzą z Wikimedia Commons (CC0, public domain, CC BY, CC BY-SA). Źródło, autor
+i licencja każdego pliku są w [`ATTRIBUTION.md`](../fixtures/images/ATTRIBUTION.md). Zestaw
+służy tylko lokalnym testom. Przed wydaniem aplikacji zdjęcia z rozpoznawalnymi osobami
+i pliki CC BY / CC BY-SA trzeba przejść z prawnikiem albo zastąpić własnymi. Test pilnuje, że
+każde wydarzenie wskazuje istniejący plik, każdy plik ma wpis atrybucji, a nieużywane pliki
+nie są dostarczane. Zdjęcie dla nowego rodzaju wydarzenia dodaje się razem z wpisem
+w `ATTRIBUTION.md`.
+
 Dane są syntetyczne: adresy `ul. Syntetyczna N` albo publiczne nazwy miejsc, właściciel
 `synthetic-seed@event-map.invalid` bez hasła i bez roli, więc nie może się zalogować.
 
@@ -109,7 +126,8 @@ ani tytułów zestawu.
 - Seed zapisuje bezpośrednio do bazy backendu tylko w lokalnym stacku. To świadomy
   wyjątek od własności zapisu `next-to-you`. Zmiana schematu wymaga aktualizacji
   `REQUIRED_COLUMNS` i SQL w `lib/synthetic_events.py`; kontrola schematu zatrzymuje
-  seed przed zapisem.
+  seed przed zapisem, także gdy backend doda nową kolumnę `NOT NULL` bez wartości domyślnej,
+  której seed nie ustawia.
 - Gdy powstanie docelowy pipeline projekcji wyszukiwania, seed trzeba będzie na niego
   przenieść.
 - AI Search przez czat wymaga klucza LLM i konfiguracji OAuth; sam indeks i

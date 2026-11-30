@@ -13,6 +13,9 @@ from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 DATASET_PATH = ROOT / 'fixtures/synthetic-events.json'
+IMAGES_DIR = ROOT / 'fixtures/images'
+# Ścieżka pod którą UI serwuje zdjęcia zestawu (montowanie w compose.yaml).
+IMAGE_URL_PREFIX = '/images/seed/'
 SEED_NAMESPACE = uuid.UUID('6f6b2d3e-6a43-5c1a-9d1e-120000000120')
 CATEGORIES = {
     'PAINT', 'CITY_TRIP', 'MUSIC', 'CHILDREN_EDUCATION', 'CABARET', 'CLUBBING', 'THEATER', 'CINEMA',
@@ -29,9 +32,9 @@ UI_CATEGORY_FILTERS = {
     'social': {'OTHER'},
 }
 ACCESS = {'FREE', 'PAID', 'UNKNOWN'}
-EVENT_KEYS = {'key', 'title', 'description', 'categories', 'access', 'price', 'city', 'venue', 'address',
+EVENT_KEYS = {'key', 'image', 'title', 'description', 'categories', 'access', 'price', 'city', 'venue', 'address',
               'latitude', 'longitude', 'outdoor', 'schedule', 'scenarios'}
-IMAGE_URL = '/images/event-placeholder.svg'
+MAX_IMAGE_BYTES = 600 * 1024
 MAX_EVENT_MINUTES = 7 * 24 * 60
 # Rodzina wersji zestawu: rekordy i punkty każdej wersji należą do tego samego właściciela,
 # więc nowa wersja ukrywa i usuwa wydarzenia poprzedniej zamiast je dublować.
@@ -46,6 +49,14 @@ class DatasetError(ValueError):
 def require(condition, code):
     if not condition:
         raise DatasetError(code)
+
+
+def image_files(directory=IMAGES_DIR):
+    return {p.stem: p for p in Path(directory).glob('*.jpg')}
+
+
+def image_url(item):
+    return f"{IMAGE_URL_PREFIX}{item['image']}.jpg"
 
 
 def load_dataset(path=DATASET_PATH):
@@ -101,6 +112,7 @@ def _validate_event(event, dataset):
                 for k in ('latitude', 'longitude')), 'EVENT_COORDINATES')
     require(-90 <= event['latitude'] <= 90 and -180 <= event['longitude'] <= 180, 'EVENT_COORDINATES')
     require(isinstance(event['outdoor'], bool), 'EVENT_OUTDOOR')
+    require(isinstance(event['image'], str) and re.fullmatch(r'[a-z0-9]+(-[a-z0-9]+)*', event['image']), 'EVENT_IMAGE')
     _validate_schedule(event['schedule'])
     require(isinstance(event['scenarios'], list) and set(event['scenarios']) <= set(dataset['scenarios']),
             'EVENT_SCENARIOS')
@@ -135,8 +147,18 @@ def validate_dataset(dataset):
     require(len(set(points)) == len(points), 'EVENT_COORDINATES_NOT_DISJOINT')
     titles = [e['title']['pl'] for e in events]
     require(len(set(titles)) == len(titles), 'EVENT_TITLE_DUPLICATE')
+    _validate_images(dataset)
     _validate_coverage(dataset)
     return dataset
+
+
+def _validate_images(dataset, directory=IMAGES_DIR):
+    """Każde wydarzenie wskazuje istniejący plik; każdy plik ma wpis atrybucji."""
+    files = image_files(directory)
+    require(all(e['image'] in files for e in dataset['events']), 'EVENT_IMAGE_MISSING')
+    require(all(p.stat().st_size <= MAX_IMAGE_BYTES for p in files.values()), 'IMAGE_TOO_LARGE')
+    attribution = (Path(directory) / 'ATTRIBUTION.md').read_text(encoding='utf-8')
+    require(all(f'| {name}.jpg |' in attribution for name in files), 'IMAGE_ATTRIBUTION_MISSING')
 
 
 def _validate_coverage(dataset):
@@ -290,19 +312,20 @@ def _event_sql(event, owner_uuid, source):
     desc_pl, desc_en = item['description']['pl'], item['description']['en']
     start, end = q(local_iso(event['start'])), q(local_iso(event['end']))
     price = item['price'] or {}
+    image = image_url(item)
     geog = f"ST_SetSRID(ST_MakePoint({lng}, {lat}), 4326)::geography"
     city_id = f"(SELECT id FROM cities WHERE slug = {city})"
     event_id = f"(SELECT id FROM events WHERE uuid = {uid})"
     geo_values = {
         'user_uuid': owner_uuid, 'city_id': city_id, 'volatility': 'FALSE', 'draggable': 'FALSE',
-        'lat': lat, 'lng': lng, 'image_name': "''", 'image_url': q(IMAGE_URL), 'image_height': '40',
+        'lat': lat, 'lng': lng, 'image_name': q(f"{item['image']}.jpg"), 'image_url': q(image), 'image_height': '40',
         'image_width': '40', 'bubble_type': "'speech'", 'bubble_data_title': q(title_pl),
-        'bubble_data_description': q(desc_pl), 'bubble_data_image_url': q(IMAGE_URL),
+        'bubble_data_description': q(desc_pl), 'bubble_data_image_url': q(image),
         'icon_action_jumping': 'FALSE', 'icon_action_slide': 'FALSE', 'label': q(item['address']),
         'street': q(item['address']), 'location_geog': geog,
     }
     event_values = {
-        'name': q(title_pl), 'event_image_url': q(IMAGE_URL), 'event_image_filename': "''",
+        'name': q(title_pl), 'event_image_url': q(image), 'event_image_filename': q(f"{item['image']}.jpg"),
         'description_pl': q(desc_pl), 'user_uuid': owner_uuid, 'geo_point_uuid': gid, 'start_date': start,
         'end_date': end, 'venue': q(item['venue']), 'source': q(source), 'status': "'PUBLISHED'",
         'origin_type': "'MANUAL'", 'source_type': "'MANUAL'", 'source_event_id': q(item['key']),
@@ -311,8 +334,8 @@ def _event_sql(event, owner_uuid, source):
         'event_location_confidence': '1', 'event_timezone': "'Europe/Warsaw'", 'event_time_precision': "'EXACT'",
         'event_time_uncertain': 'FALSE', 'pricing_access_type': q(item['access']),
         'pricing_min_price': q(price.get('min')), 'pricing_max_price': q(price.get('max')),
-        'pricing_currency': q(price.get('currency')), 'event_marker_image_url': q(IMAGE_URL),
-        'event_marker_image_filename': "''",
+        'pricing_currency': q(price.get('currency')), 'event_marker_image_url': q(image),
+        'event_marker_image_filename': q(f"{item['image']}.jpg"),
     }
 
     def update(table, values, key):
@@ -367,7 +390,8 @@ def catalog(dataset, plan):
             'description': item['description']['pl'], 'categories': item['categories'], 'access': item['access'],
             'city': item['city'], 'address': item['address'], 'venue': item['venue'],
             'latitude': f"{item['latitude']:.4f}", 'longitude': f"{item['longitude']:.4f}",
-            'outdoor': item['outdoor'], 'start': local_iso(e['start']), 'end': local_iso(e['end']),
+            'outdoor': item['outdoor'], 'image': item['image'], 'imageUrl': image_url(item),
+            'start': local_iso(e['start']), 'end': local_iso(e['end']),
             'scenarios': item['scenarios'],
         }
     area_members = {name: sorted(k for k, v in zip(events, plan['events']) if in_area(v['source'], area))

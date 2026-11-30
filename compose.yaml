@@ -177,6 +177,8 @@ services:
       - "${NEXT_TO_YOU_UI_PORT:-4200}:80"
     volumes:
       - ./config/next-to-you-ui/nginx.conf:/etc/nginx/nginx.conf:ro
+      # Zdjęcia syntetycznego zestawu wydarzeń (make seed-synthetic) pod /images/seed/.
+      - ./fixtures/images:/usr/share/nginx/html/images/seed:ro
     depends_on:
       next-to-you:
         condition: service_healthy
