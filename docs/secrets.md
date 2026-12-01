@@ -127,7 +127,7 @@ do magazynu sekretów.
 
 `make up` (oraz `make config-sync` i `make test-e2e`) pobiera albo weryfikuje
 przypiętą generację LOCAL z OCI Vault i kopiuje do tego katalogu wyłącznie nazwy
-wspólne z DEV z [`config/oci-local-projection.json`](../config/oci-local-projection.json):
+z [`config/oci-local-projection.json`](../config/oci-local-projection.json):
 `event-ai/LLM_API_KEY`, `event-ai/IMAGE_API_KEY`,
 `next-to-you/oauth_google_client_id`, `next-to-you/oauth_google_client_secret`
 i `next-to-you-ui/CARTO_BASEMAPS_API_KEY`. Pozostałe pliki (klienci oauth-local,

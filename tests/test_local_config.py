@@ -233,8 +233,40 @@ class LocalConfigTest(unittest.TestCase):
         directory.mkdir(parents=True, mode=0o700)
         self.secrets.chmod(0o700)
         (directory / "oauth_google_client_secret").write_text(f"{MARKER}-oauth_google_client_secret-1")
+        (directory / "oauth_google_client_secret").chmod(0o644)
         changed, _ = self.ensure()
         self.assertNotIn("next-to-you", changed)
+        self.assertEqual(stat.S_IMODE((directory / "oauth_google_client_secret").stat().st_mode), 0o600)
+
+    def test_symlinked_target_or_registry_is_refused(self):
+        self.ensure()
+        target = self.secrets / "event-ai/LLM_API_KEY"
+        target.unlink()
+        target.symlink_to(self.base / "elsewhere")
+        with self.assertRaisesRegex(lc.ConfigError, "PROJECTION_TARGET_UNSAFE"):
+            self.ensure()
+        target.unlink()
+        registry = self.secrets / lc.REGISTRY
+        registry.chmod(0o644)
+        with self.assertRaisesRegex(lc.ConfigError, "REGISTRY_UNSAFE"):
+            self.ensure()
+
+    def test_catalog_change_points_to_descriptor_refresh(self):
+        path = self.descriptors / "local-event-ai.json"
+        doc = json.loads(path.read_text())
+        doc["catalog_sha256"] = "0" * 64
+        path.write_text(json.dumps(doc))
+        with self.assertRaisesRegex(lc.ConfigError, "CATALOG_VERSION .*provision-local --target-secret-id"):
+            self.ensure()
+
+    def test_repair_command_uses_descriptor_region(self):
+        path = self.descriptors / "local-event-ai.json"
+        doc = json.loads(path.read_text())
+        doc["region"] = "eu-frankfurt-1"
+        path.write_text(json.dumps(doc))
+        self.vault.fail = True
+        with self.assertRaisesRegex(lc.ConfigError, "--region eu-frankfurt-1"):
+            self.ensure()
 
     def test_name_removed_from_bundle_removes_only_projected_file(self):
         self.ensure()
@@ -264,6 +296,12 @@ class LocalConfigTest(unittest.TestCase):
         self.assertEqual(errors, ["LLM_PROVIDER: jedynym dostawcą jest anthropic",
                                   "EVENT_AI_PATH: katalog nie istnieje"])
         self.assertEqual(warnings, ["LEGACY_FLAG: nieznana w .env.example"])
+
+    def test_env_check_expands_home_in_paths(self):
+        env = self.base / ".env"
+        env.write_text("EVENT_AI_PATH=~\n")
+        errors, _ = lc.env_check(env, REPO / ".env.example", repo=self.base)
+        self.assertEqual(errors, [])
 
     def test_env_example_has_no_active_compose_default_overrides(self):
         active = [line.split("=")[0] for line in (REPO / ".env.example").read_text().splitlines()
@@ -312,6 +350,87 @@ class LocalConfigTest(unittest.TestCase):
         self.assertNotIn(MARKER, descriptor.read_text())
 
 
+class ProvisionMergeTest(unittest.TestCase):
+    """Istniejący bundle LOCAL: dopisanie wspólnych nazw z DEV bez utraty wartości LOCAL."""
+
+    DEV = "ocid1.vaultsecret.oc1.eu-amsterdam-1.devsource"
+    LOCAL = "ocid1.vaultsecret.oc1.eu-amsterdam-1.localtarget"
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.base = Path(temporary.name)
+        self.bundles = {self.DEV: ("dev", 8, {"LLM_API_KEY": MARKER, "IMAGE_API_KEY": MARKER + "-image",
+                                              "POSTGRES_URL": "postgresql://synthetic.invalid/dev"}),
+                        self.LOCAL: ("local", 2, {"POSTGRES_URL": "postgresql://synthetic.invalid/local",
+                                                  "QDRANT_URL": "http://synthetic.invalid:6333"})}
+        self.updates = []
+
+    def runner(self, command, **kwargs):
+        sid = command[command.index("--secret-id") + 1] if "--secret-id" in command else None
+        if "update-base64" in command:
+            request = json.loads(Path(command[command.index("--from-json") + 1][7:]).read_text())
+            payload = json.loads(base64.b64decode(request["secretContentContent"]))
+            self.updates.append(payload)
+            environment, version, _ = self.bundles[self.LOCAL]
+            self.bundles[self.LOCAL] = (environment, version + 1, payload["values"])
+            return subprocess.CompletedProcess(command, 0, json.dumps(
+                {"data": {"id": self.LOCAL, "current-version-number": version + 1}}).encode(), b"")
+        environment, version, values = self.bundles[sid]
+        if "secret-bundle" not in command:
+            return subprocess.CompletedProcess(command, 0, json.dumps(
+                {"etag": "synthetic-etag", "data": {"id": sid, "current-version-number": version}}).encode(), b"")
+        payload = {"environment": environment, "service": "event-ai", "class": "secret", "values": values}
+        data = {"secret-id": sid, "version-number": version, "secret-bundle-content": {
+            "content-type": "BASE64", "content": base64.b64encode(json.dumps(payload).encode()).decode()}}
+        return subprocess.CompletedProcess(command, 0, json.dumps({"data": data}).encode(), b"")
+
+    def provision(self, source):
+        return lc.provision_local("event-ai", "secret", source, None, None, None, "eu-amsterdam-1",
+                                  "synthetic-profile", "security_token", self.base / "out",
+                                  target_secret_id=self.LOCAL, runner=self.runner)
+
+    def test_merge_keeps_local_values_and_pins_new_version(self):
+        secret, version, copied = self.provision(self.DEV)
+        self.assertEqual((secret, version, copied), (self.LOCAL, 3, ["IMAGE_API_KEY", "LLM_API_KEY"]))
+        values = self.updates[0]["values"]
+        self.assertEqual(values["POSTGRES_URL"], "postgresql://synthetic.invalid/local")
+        self.assertEqual(values["LLM_API_KEY"], MARKER)
+        doc = oci.descriptor(self.base / "out/local-event-ai.json", "local", "event-ai")
+        self.assertEqual(doc["bundles"][0]["names"], ["IMAGE_API_KEY", "LLM_API_KEY", "POSTGRES_URL", "QDRANT_URL"])
+        self.assertEqual(doc["bundles"][0]["version_number"], 3)
+        self.assertNotIn(MARKER, (self.base / "out/local-event-ai.json").read_text())
+
+    def test_equal_values_create_no_new_version(self):
+        self.provision(self.DEV)
+        self.provision(self.DEV)
+        self.assertEqual(len(self.updates), 1)
+
+    def test_source_without_required_name_is_refused_before_write(self):
+        environment, version, values = self.bundles[self.DEV]
+        self.bundles[self.DEV] = (environment, version, {"IMAGE_API_KEY": MARKER})
+        with self.assertRaisesRegex(lc.ConfigError, "REQUIRED_MISSING"):
+            self.provision(self.DEV)
+        self.assertEqual(self.updates, [])
+
+    def test_failed_create_reports_write_codes(self):
+        for code, expected in [(2, "OCI_WRITE_UNCONFIRMED"), (1, "OCI_WRITE_FAILED")]:
+            failing = lambda command, **kwargs: subprocess.CompletedProcess(command, code, b"", b"")
+            with self.assertRaisesRegex(lc.ConfigError, expected):
+                lc.create_bundle("event-ai", "secret", {"LLM_API_KEY": MARKER}, "ocid1.compartment.oc1..synthetic",
+                                 "ocid1.vault.oc1.eu-amsterdam-1.synthetic", "ocid1.key.oc1.eu-amsterdam-1.synthetic",
+                                 "eu-amsterdam-1", "synthetic-profile", "security_token", failing)
+
+    def test_pin_only_without_source_does_not_write(self):
+        with self.assertRaisesRegex(lc.ConfigError, "REQUIRED_MISSING"):
+            self.provision(None)
+        self.provision(self.DEV)
+        secret, version, copied = self.provision(None)
+        self.assertEqual((version, copied, len(self.updates)), (3, [], 1))
+        doc = oci.descriptor(self.base / "out/local-event-ai.json", "local", "event-ai")
+        self.assertEqual(doc["bundles"][0]["required"], ["LLM_API_KEY"])
+
+
 class LocalUpTest(unittest.TestCase):
     """bin/local-up z atrapami compose, local_config i seeda: kolejność i przełączniki."""
 
@@ -323,13 +442,14 @@ class LocalUpTest(unittest.TestCase):
         shutil.copy(REPO / "bin/local-up", self.repo / "bin/local-up")
         self.log = self.repo / "calls.log"
         self.stub("compose", 'echo "compose $*" >> "$LOG"')
-        self.stub("seed-synthetic-events", 'echo "seed $*" >> "$LOG"')
+        self.stub("seed-synthetic-events", 'echo "seed $*" >> "$LOG"; exit ${STUB_SEED_RC:-0}')
+        self.stub("secrets", 'echo "secrets $*" >> "$LOG"; exit ${STUB_CHECK_RC:-0}')
         (self.repo / "bin/local_config.py").write_text(
             "import os, sys\n"
             "open(os.environ['LOG'], 'a').write('config ' + ' '.join(sys.argv[1:]) + '\\n')\n"
             "if sys.argv[1] == 'ensure':\n"
             "    if os.environ.get('STUB_FAIL'):\n"
-            "        print('BLOCKED: OCI_READ_FAILED', file=sys.stderr); sys.exit(1)\n"
+            "        print('BLOCKED: OCI_READ_FAILED', file=sys.stderr); sys.exit(int(os.environ['STUB_FAIL']))\n"
             "    print('READY local event-ai synced generation=x')\n"
             "    print('CHANGED ' + os.environ.get('STUB_CHANGED', '-'))\n")
         (self.repo / ".env").write_text("COMPOSE_PROJECT_NAME=event-map-synthetic\n")
@@ -340,7 +460,8 @@ class LocalUpTest(unittest.TestCase):
         path.chmod(0o755)
 
     def run_up(self, *args, **env):
-        environment = {k: v for k, v in os.environ.items() if not k.startswith(("CONFIG_", "SEED", "PROJECT"))}
+        environment = {k: v for k, v in os.environ.items()
+                       if not k.startswith(("CONFIG_", "SEED", "PROJECT", "COMPOSE_PROJECT_NAME", "EVENT_MAP_STACK_LOCK"))}
         environment.update({"LOG": str(self.log), "EVENT_MAP_SECRETS_DIR": str(self.repo / "secrets"), **env})
         result = subprocess.run([str(self.repo / "bin/local-up"), *args], cwd=self.repo, env=environment,
                                 capture_output=True, text=True, timeout=30)
@@ -354,6 +475,7 @@ class LocalUpTest(unittest.TestCase):
         self.assertTrue(calls[1].startswith("config ensure --secrets-root"))
         self.assertIn("--fallback none", calls[1])
         self.assertEqual(calls[2:], [
+            "secrets check full-ai",
             "compose up -d --build",
             "compose up -d --no-deps --force-recreate event-ai next-to-you",
             "compose up -d --wait --wait-timeout 900",
@@ -372,6 +494,42 @@ class LocalUpTest(unittest.TestCase):
         self.assertFalse(any(c.startswith("compose") for c in calls))
         self.assertIn("CONFIG_FALLBACK=last-valid", result.stderr)
         self.assertIn("CONFIG_SOURCE=local", result.stderr)
+
+    def test_projection_conflict_does_not_suggest_oci_fallback(self):
+        result, calls = self.run_up(STUB_FAIL="3")
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn("CONFIG_FALLBACK", result.stderr)
+        self.assertFalse(any(c.startswith("compose") for c in calls))
+
+    def test_missing_required_secrets_stop_before_compose(self):
+        result, calls = self.run_up(STUB_CHECK_RC="1", CONFIG_SOURCE="local")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("brak wymaganych sekretów", result.stderr)
+        self.assertFalse(any(c.startswith("compose") for c in calls))
+
+    def test_seed_failure_fails_make_up(self):
+        result, calls = self.run_up(STUB_SEED_RC="2")
+        self.assertEqual(result.returncode, 2)
+        self.assertTrue(calls[-1].startswith("seed"))
+
+    def test_seed_uses_process_compose_project_before_env_file(self):
+        _, calls = self.run_up(COMPOSE_PROJECT_NAME="event-map-process")
+        self.assertEqual(calls[-1], "seed --engine docker --project event-map-process")
+        _, calls = self.run_up(COMPOSE_PROJECT_NAME="event-map-process", PROJECT="event-map-explicit")
+        self.assertEqual(calls[-1], "seed --engine docker --project event-map-explicit")
+
+    def test_busy_stack_lock_blocks_run(self):
+        import fcntl
+        shutil.copy(REPO / "bin/stack_lock.py", self.repo / "bin/stack_lock.py")
+        lock_dir = self.repo / "lock"
+        lock_dir.mkdir(mode=0o700)
+        fd = os.open(lock_dir / "stack.lock", os.O_CREAT | os.O_RDWR, 0o600)
+        self.addCleanup(os.close, fd)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        result, calls = self.run_up(EVENT_MAP_STACK_LOCK_DIR=str(lock_dir))
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("busy", result.stderr)
+        self.assertEqual(calls, [])
 
     def test_fallback_and_overwrite_flags_are_passed(self):
         _, calls = self.run_up(CONFIG_FALLBACK="last-valid", CONFIG_OVERWRITE="1", SEED="0")

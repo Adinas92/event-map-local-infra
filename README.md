@@ -50,9 +50,9 @@ pokazuje pełną tabelę oczekiwanych nazw jako `SET` albo `MISSING`.
 
 1. kontrolę `.env` (nieistniejące ścieżki `*_PATH`, dostawca LLM inny niż `anthropic`),
 2. pobranie albo weryfikację przypiętej konfiguracji LOCAL z OCI Vault dla `event-ai`,
-   `next-to-you` i `next-to-you-ui` oraz skopiowanie wspólnych z DEV wartości
-   (`LLM_API_KEY`, `IMAGE_API_KEY`, Google OAuth, `CARTO_BASEMAPS_API_KEY`) do
-   lokalnego katalogu sekretów,
+   `next-to-you` i `next-to-you-ui` oraz skopiowanie do lokalnego katalogu sekretów
+   wartości wspólnych z DEV (`LLM_API_KEY`, `IMAGE_API_KEY`, Google OAuth) i
+   lokalnego klucza `CARTO_BASEMAPS_API_KEY`,
 3. start stacku, odtworzenie serwisów ze zmienioną konfiguracją i oczekiwanie na healthchecki,
 4. seed około 50 syntetycznych wydarzeń z datami od jutra (`make seed-synthetic`).
 

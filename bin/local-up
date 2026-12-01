@@ -25,7 +25,8 @@ auth="${EVENT_MAP_OCI_AUTH:-security_token}"
 source_mode="${CONFIG_SOURCE:-oci}"
 fallback="${CONFIG_FALLBACK:-none}"
 seed="${SEED:-1}"
-project="${PROJECT:-$(sed -n 's/^COMPOSE_PROJECT_NAME=//p' .env 2>/dev/null | tail -1 | tr -d "\"'")}"
+# Ten sam projekt co Compose: PROJECT > zmienna procesu COMPOSE_PROJECT_NAME > .env > domyślny.
+project="${PROJECT:-${COMPOSE_PROJECT_NAME:-$(sed -n 's/^COMPOSE_PROJECT_NAME=//p' .env 2>/dev/null | tail -1 | tr -d "\"'")}}"
 project="${project:-event-map-local}"
 compose=(./bin/compose)
 [[ -n "${PROJECT:-}" ]] && compose+=(-p "${PROJECT}")
@@ -41,7 +42,12 @@ case "${source_mode}" in
     echo "Konfiguracja LOCAL z OCI (profil ${profile})..."
     output="$(python3 bin/local_config.py ensure --secrets-root "${EVENT_MAP_SECRETS_DIR}" \
       --descriptors "${descriptors}" --oci-root "${oci_root}" --profile "${profile}" --auth "${auth}" "${flags[@]}")" || {
-      echo 'Stack nie został uruchomiony. Tryb awaryjny (jawnie): make up CONFIG_FALLBACK=last-valid albo make up CONFIG_SOURCE=local.' >&2
+      status=$?
+      echo 'Stack nie został uruchomiony.' >&2
+      # Kod 3 to konflikt projekcji: tryb awaryjny OCI go nie rozwiązuje.
+      if [[ "${status}" != 3 ]]; then
+        echo 'Tryb awaryjny (jawnie): make up CONFIG_FALLBACK=last-valid albo make up CONFIG_SOURCE=local.' >&2
+      fi
       exit 1
     }
     printf '%s\n' "${output}" | grep -v '^CHANGED '
@@ -57,6 +63,12 @@ esac
 if (( config_only )); then
   exit 0
 fi
+
+# Bez wymaganych sekretów (klucz LLM, klienci oauth-local) stack nie startuje po cichu.
+./bin/secrets check full-ai || {
+  echo 'Stack nie został uruchomiony: brak wymaganych sekretów. Uzupełnij bundle LOCAL albo make secrets-set; bez klucza LLM: EVENT_MAP_AI_MODE=deterministic.' >&2
+  exit 1
+}
 
 "${compose[@]}" up -d --build
 if (( ${#changed[@]} )); then

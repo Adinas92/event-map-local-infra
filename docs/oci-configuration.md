@@ -2,7 +2,7 @@
 
 Integracja deploy/start dla LOCAL i DEV. Nie zmienia hostingu i nie potwierdza
 migracji istniejącego środowiska. Na LOCAL `make up` domyślnie pobiera konfigurację
-i kopiuje wspólne z DEV wartości do lokalnego katalogu sekretów (sekcja
+i kopiuje nazwy z listy projekcji do lokalnego katalogu sekretów (sekcja
 [LOCAL przy `make up`](#local-przy-make-up)). Pełna nakładka `compose.oci.yaml`
 pozostaje jawnym trybem. Pełna procedura IAM, migracji i odbioru jest w
 [wiki konfiguracji OCI](https://github.com/Adinas92/event-map-docs/blob/main/docs/runbook/oci-konfiguracja.md).
@@ -50,32 +50,60 @@ Tryb awaryjny jest zawsze jawny:
 - `make up CONFIG_SOURCE=local` pomija OCI i używa wyłącznie lokalnego katalogu
   sekretów (`make secrets-set`).
 
-`make config-sync` wykonuje sam krok konfiguracji; `make test-e2e` wykonuje go przed
+Zmiana `config/oci-config-catalog.json` w repo unieważnia descriptory i generacje
+(`CATALOG_VERSION`; tryb awaryjny też jej nie obejdzie). Naprawa nie zmienia Vault:
+ponowne przypięcie każdej klasy przez `provision-local --target-secret-id`
+(sekcja niżej). Plik zmieniony ręcznie (`PROJECTION_CONFLICT`) wymaga
+`CONFIG_OVERWRITE=1` albo `make secrets-remove`.
+
+Po kroku konfiguracji `make up` wykonuje `bin/secrets check full-ai`. Brak klucza
+LLM albo klientów `oauth-local` zatrzymuje start także w trybie
+`CONFIG_SOURCE=local`; bez klucza LLM służy `EVENT_MAP_AI_MODE=deterministic`.
+
+`make config-sync` wykonuje sam krok konfiguracji (bez kontroli `full-ai`); `make test-e2e` wykonuje go przed
 testami. `bin/test-ui` uruchamiany bezpośrednio go nie wykonuje i używa bieżącego
 katalogu sekretów.
 
-### Jednorazowe założenie bundle LOCAL
+### Przygotowanie bundle LOCAL i descriptorów
 
-Bundle LOCAL zawiera tylko wartości wspólne z DEV. `provision-local` czyta bieżącą
-wersję bundle DEV, wybiera nazwy z listy projekcji należące do danej klasy,
-zakłada sekret `event-map-local-<serwis>-<klasa>` (albo aktualizuje istniejący
-przez `--target-secret-id`) i zapisuje albo uzupełnia descriptor LOCAL. Wartości
-trafiają do OCI wyłącznie przez prywatny plik `--from-json`; wynik zawiera nazwy,
-OCID i numer wersji. To mutacja Vault: wykonuje ją operator z profilem z prawem
-zapisu (`use secrets`, `use keys`, `manage secret-family` w compartmencie LOCAL).
+Bundle LOCAL (`event-map-local-<serwis>-<klasa>`) mogą zawierać także wartości
+pełnej nakładki LOCAL; `make up` kopiuje z generacji wyłącznie nazwy z listy
+projekcji. Wartości wspólne (klucze LLM i obrazów, klient Google) mają być równe
+DEV, a `CARTO_BASEMAPS_API_KEY` jest osobnym kluczem ograniczonym do `localhost`.
+
+`provision-local` przygotowuje jedną klasę bundle i zapisuje albo uzupełnia
+descriptor LOCAL. Descriptor wymienia wszystkie nazwy bundle, bo pobranie odrzuca
+nazwy spoza descriptora.
+
+- `--target-secret-id` bez `--source-secret-id`: tylko przypina bieżącą wersję
+  istniejącego bundle (odczyt).
+- Nazwa wymagana z listy projekcji (`LLM_API_KEY` dla `event-ai/secret`) musi być
+  w bundle; jej brak to `REQUIRED_MISSING` przed jakimkolwiek zapisem.
+- `--source-secret-id` (bundle DEV) z `--target-secret-id`: dopisuje do bundle LOCAL
+  wspólne nazwy z listy projekcji jako nową wersję (`ifMatch`), zachowując pozostałe
+  wartości LOCAL. Gdy wartości są już równe, nie tworzy wersji.
+- `--source-secret-id` z `--compartment-id`, `--vault-id`, `--key-id`: zakłada nowy
+  bundle wyłącznie ze wspólnymi wartościami.
+
+Wartości trafiają do OCI wyłącznie przez prywatny plik `--from-json`; wynik zawiera
+nazwy skopiowane, OCID i numer wersji. Zapis to mutacja Vault: wykonuje ją operator
+profilem z prawem zapisu w compartmencie LOCAL (`use secrets`, `use keys`, przy
+zakładaniu `manage secret-family`).
 
 ```sh
 ./bin/secrets local provision-local --service event-ai --class secret \
   --source-secret-id <OCID event-map-dev-event-ai-secret> \
-  --compartment-id <OCID compartmentu LOCAL> --vault-id <OCID vault> --key-id <OCID klucza LOCAL> \
-  --profile EVENT-MAP-WRITE --descriptors ~/.config/event-map/oci-descriptors
+  --target-secret-id <OCID event-map-local-event-ai-secret> \
+  --profile EVENT-MAP-SETUP --descriptors ~/.config/event-map/oci-descriptors
+./bin/secrets local provision-local --service next-to-you --class parameter \
+  --target-secret-id <OCID event-map-local-next-to-you-parameter> \
+  --profile EVENT-MAP-SETUP --descriptors ~/.config/event-map/oci-descriptors
 ```
 
-Powtórz dla `next-to-you` (`secret` i `parameter`, gdy identyfikator klienta Google
-jest parametrem) oraz `next-to-you-ui` (`public`). Ponowne uruchomienie dla
-istniejącego bundle wymaga `--target-secret-id`; nowa wersja trafia do descriptora,
-a następny `make up` pobiera ją automatycznie. Rotacja wartości wspólnej: nowa wersja
-bundle DEV, potem `provision-local --target-secret-id` dla LOCAL.
+Przypnij każdą istniejącą klasę: `event-ai` (`secret`, `parameter`), `next-to-you`
+(`secret`, `parameter`), `next-to-you-ui` (`public`). Nowa wersja trafia do
+descriptora, a następny `make up` pobiera ją automatycznie. Rotacja wartości
+wspólnej: nowa wersja bundle DEV, potem `provision-local` ze źródłem DEV dla LOCAL.
 
 ## Katalog i przypięcie
 

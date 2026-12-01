@@ -129,6 +129,9 @@ def project(secrets_root, releases, overwrite=False, catalog=None):
                 raw = source.read_bytes()
                 new = digest(raw)
                 if current == new:
+                    # Przejęty plik ręczny dostaje te same uprawnienia co kopia (AC-7).
+                    if destination.lstat().st_uid != os.getuid():
+                        reject("PROJECTION_TARGET_UNSAFE")
                     plan.append((service, name, "keep", destination, None, new))
                 elif current is None or recorded.get(name) == current or overwrite:
                     plan.append((service, name, "write", destination, raw, new))
@@ -142,6 +145,8 @@ def project(secrets_root, releases, overwrite=False, catalog=None):
     changed = set()
     for service, name, action, destination, raw, new in plan:
         values = registry["services"].setdefault(service, {}).setdefault("values", {})
+        if action == "keep" and stat.S_IMODE(destination.lstat().st_mode) != 0o600:
+            os.chmod(destination, 0o600)
         if action == "write":
             write_atomic(destination, raw)
             changed.add(service)
@@ -163,8 +168,17 @@ def hint(code, profile, region):
                 " i ponów make up")
     if code == "DESCRIPTOR_MISSING":
         return "brak descriptora LOCAL. Załóż bundle i descriptor: ./bin/secrets local provision-local (docs/oci-configuration.md)"
+    if code == "CATALOG_VERSION":
+        return ("katalog nazw w repo zmienił się. Odśwież descriptory bez zmiany Vault: ./bin/secrets local "
+                "provision-local --target-secret-id <OCID bundle LOCAL> dla każdej klasy (docs/oci-configuration.md)")
     if code.startswith("PROJECTION_CONFLICT"):
         return "lokalny plik różni się od OCI. Nadpisz: make up CONFIG_OVERWRITE=1 albo usuń: make secrets-remove"
+    if code == "OCI_WRITE_UNCONFIRMED":
+        return "zapis mógł się udać. Sprawdź w OCI, czy sekret istnieje, i ponów z --target-secret-id"
+    if code == "OCI_WRITE_FAILED":
+        return "zapis odrzucony (uprawnienia, istniejąca nazwa albo równoległa zmiana). Dla istniejącego bundle użyj --target-secret-id"
+    if code == "REQUIRED_MISSING":
+        return "bundle nie zawiera wymaganej nazwy z listy projekcji; uzupełnij bundle DEV albo LOCAL"
     return "zob. docs/oci-configuration.md"
 
 
@@ -196,13 +210,21 @@ def ensure_service(service, descriptors, oci_root, profile, auth, fallback, cata
         return release, "fallback"
 
 
+def descriptor_region(path):
+    try:
+        region = oci.load_json(path).get("region")
+    except (OSError, ConfigError, AttributeError):
+        return DEFAULT_REGION
+    return region if isinstance(region, str) and re.fullmatch(r"[a-z]{2}-[a-z0-9-]+-[1-9][0-9]*", region) else DEFAULT_REGION
+
+
 def ensure(secrets_root, descriptors, oci_root, profile, auth, fallback="none", overwrite=False,
            runner=subprocess.run, out=sys.stdout):
     catalog = oci.load_catalog()
     load_projection(catalog)
     releases = {}
     for service in SERVICES:
-        region = DEFAULT_REGION
+        region = descriptor_region(Path(descriptors) / f"local-{service}.json")
         try:
             release, state = ensure_service(service, descriptors, oci_root, profile, auth, fallback, catalog, runner)
         except ConfigError as error:
@@ -235,7 +257,7 @@ def env_check(env_file, example_file, repo=REPO):
         if not match:
             continue
         name, value = match.group(1), match.group(2).split("#", 1)[0].strip().strip("'\"")
-        if name.endswith("_PATH") and value and not (Path(repo) / value).expanduser().is_dir():
+        if name.endswith("_PATH") and value and not (Path(repo) / Path(value).expanduser()).is_dir():
             errors.append(f"{name}: katalog nie istnieje")
         elif name in ENV_PROVIDERS and value and value != "anthropic":
             errors.append(f"{name}: jedynym dostawcą jest anthropic")
@@ -246,49 +268,78 @@ def env_check(env_file, example_file, repo=REPO):
 
 def provision_local(service, kind, source_secret_id, compartment_id, vault_id, key_id, region, profile, auth,
                     descriptors, target_secret_id=None, runner=subprocess.run):
-    """Kopiuje wspólne wartości bieżącej wersji bundle DEV do bundle LOCAL i zapisuje descriptor LOCAL."""
+    """Przygotowuje bundle LOCAL jednej klasy i zapisuje jego descriptor LOCAL.
+
+    Z ``source_secret_id`` (bieżący bundle DEV) kopiuje wspólne nazwy z listy projekcji:
+    do istniejącego bundle ``target_secret_id`` dopisuje je jako nową wersję (pozostałe
+    wartości LOCAL zostają), a bez niego zakłada nowy bundle. Gdy wartości już są
+    równe, nie tworzy wersji. Bez źródła tylko przypina bieżącą wersję ``target_secret_id``.
+    Descriptor wymienia wszystkie nazwy bundle, bo pobranie odrzuca nazwy spoza niego.
+    Zwraca (OCID, wersja, skopiowane nazwy).
+    """
     catalog = oci.load_catalog()
     _, services = catalog
     allow = load_projection(catalog)[service]
     names = [name for name in allow["names"] if services[service][name]["class"] == kind]
     class_names = sorted(name for name, meta in services[service].items() if meta["class"] == kind)
-    if not names:
-        reject("NOTHING_TO_PROVISION")
-    for value in (source_secret_id, target_secret_id or source_secret_id):
-        if not re.fullmatch(r"ocid1\.vaultsecret\.oc1\.[a-z0-9-]+\.[a-z0-9]+", value or ""):
+    for value in [item for item in (source_secret_id, target_secret_id) if item is not None]:
+        if not re.fullmatch(r"ocid1\.vaultsecret\.oc1\.[a-z0-9-]+\.[a-z0-9]+", value):
             reject("PINNED_REFERENCE")
+    if source_secret_id is None and target_secret_id is None:
+        reject("PINNED_REFERENCE")
     if not re.fullmatch(r"[a-z]{2}-[a-z0-9-]+-[1-9][0-9]*", region):
         reject("DESCRIPTOR_IDENTITY")
-    version = current_version(source_secret_id, region, profile, auth, runner)
-    source = {"class": kind, "secret_id": source_secret_id, "version_number": version, "names": class_names,
-              "required": []}
-    values = oci.fetch_bundle({"environment": "dev", "service": service, "region": region}, source, profile, auth, runner)
-    shared = {name: values[name] for name in names if name in values}
-    if not shared:
-        reject("NOTHING_TO_PROVISION")
-    if target_secret_id:
-        def replace(current):
-            current.clear()
-            current.update(shared)
-        secret_id = target_secret_id
-        version, _ = oci.bundle_update("local", service, kind, secret_id, region, profile, auth, replace, runner)
-    else:
+    shared = {}
+    if source_secret_id is not None:
+        if not names:
+            reject("NOTHING_TO_PROVISION")
+        values = read_bundle("dev", service, kind, source_secret_id, class_names, region, profile, auth, runner)
+        shared = {name: values[name] for name in names if name in values}
+        if not shared:
+            reject("NOTHING_TO_PROVISION")
+    class_required = {name for name in allow["required"] if services[service][name]["class"] == kind}
+    if source_secret_id is not None and not class_required <= set(shared):
+        reject("REQUIRED_MISSING")
+    if target_secret_id is None:
         secret_id = create_bundle(service, kind, shared, compartment_id, vault_id, key_id, region, profile, auth, runner)
-        version = current_version(secret_id, region, profile, auth, runner)
+        version, present = current_version(secret_id, region, profile, auth, runner), sorted(shared)
+    else:
+        secret_id = target_secret_id
+        current = read_bundle("local", service, kind, secret_id, class_names, region, profile, auth, runner)
+        if shared and any(current.get(name) != value for name, value in shared.items()):
+            def merge(values):
+                values.update(shared)
+                return sorted(values)
+            version, present = oci.bundle_update("local", service, kind, secret_id, region, profile, auth, merge, runner)
+        else:
+            version, present = current_version(secret_id, region, profile, auth, runner), sorted(current)
+    if not class_required <= set(present):
+        reject("REQUIRED_MISSING")
     write_descriptor(Path(descriptors), service, region, catalog,
                      {"class": kind, "secret_id": secret_id, "version_number": version,
-                      "names": sorted(shared), "required": sorted(set(allow["required"]) & set(shared))})
+                      "names": present, "required": sorted(set(allow["required"]) & set(present))})
     return secret_id, version, sorted(shared)
 
 
-def oci_json(command, runner, timeout=25):
+def read_bundle(environment, service, kind, secret_id, class_names, region, profile, auth, runner):
+    """Wartości bieżącej wersji bundle (tylko w pamięci procesu)."""
+    version = current_version(secret_id, region, profile, auth, runner)
+    bundle = {"class": kind, "secret_id": secret_id, "version_number": version, "names": class_names, "required": []}
+    return oci.fetch_bundle({"environment": environment, "service": service, "region": region}, bundle,
+                            profile, auth, runner)
+
+
+def oci_json(command, runner, timeout=25, write=False):
     try:
         response = runner(command, capture_output=True, timeout=timeout, env=oci.oci_environment(),
                           stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
         reject("OCI_UNAVAILABLE")
+    if write and response.returncode == 2:
+        # Sekret mógł powstać, a nie doczekał stanu ACTIVE.
+        reject("OCI_WRITE_UNCONFIRMED")
     if response.returncode:
-        reject("OCI_READ_FAILED")
+        reject("OCI_WRITE_FAILED" if write else "OCI_READ_FAILED")
     data = oci.decode_json(response.stdout, oci.MAX_RESPONSE)
     if not isinstance(data, dict) or not isinstance(data.get("data"), dict):
         reject("OCI_RESPONSE")
@@ -323,7 +374,7 @@ def create_bundle(service, kind, values, compartment_id, vault_id, key_id, regio
         data = oci_json(oci.oci_base(profile, auth, region) + [
             "vault", "secret", "create-base64", "--from-json", "file://" + str(request_file),
             "--wait-for-state", "ACTIVE", "--max-wait-seconds", "120", "--wait-interval-seconds", "5"],
-            runner, timeout=150)
+            runner, timeout=150, write=True)
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
     secret_id = data.get("id")
@@ -366,7 +417,7 @@ def main(argv=None):
     provision = commands.add_parser("provision-local")
     provision.add_argument("--service", choices=SERVICES, required=True)
     provision.add_argument("--class", dest="kind", choices=["secret", "parameter", "public"], required=True)
-    provision.add_argument("--source-secret-id", required=True)
+    provision.add_argument("--source-secret-id")
     provision.add_argument("--target-secret-id")
     provision.add_argument("--compartment-id")
     provision.add_argument("--vault-id")
@@ -391,11 +442,16 @@ def main(argv=None):
             secret_id, version, names = provision_local(
                 args.service, args.kind, args.source_secret_id, args.compartment_id, args.vault_id, args.key_id,
                 args.region, args.profile, args.auth, args.descriptors, args.target_secret_id)
-            print(f"READY local {args.service} {args.kind} names={','.join(names)} "
+            print(f"READY local {args.service} {args.kind} copied={','.join(names) or '-'} "
                   f"secret_id={secret_id} version_number={version}")
         return 0
     except ConfigError as error:
-        print("BLOCKED: " + str(error), file=sys.stderr)
+        code = str(error)
+        if args.command == "provision-local" and " " not in code:
+            code = f"{code}; {hint(code, args.profile, args.region)}"
+        print("BLOCKED: " + code, file=sys.stderr)
+        if code.startswith("PROJECTION_CONFLICT"):
+            return 3
     except Exception:
         # Tekst wyjątków OS, parsera i providera może zawierać wartości.
         print("BLOCKED: CONFIG_OPERATION_FAILED", file=sys.stderr)
