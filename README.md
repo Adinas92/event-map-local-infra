@@ -97,7 +97,10 @@ make smoke-oauth
 ```
 
 `make smoke-oauth` pobiera token obu klientów, wywołuje `event-ai` i MCP
-`next-to-you` oraz sprawdza odrzucenie tokenu z obcym podpisem. Wypisuje tylko
+`next-to-you` oraz sprawdza odrzucenie tokenu z obcym podpisem. Dla R15
+(`SearchProjectionCommand`, ADR 0008) pobiera token klienta `next-to-you` ze scope
+`event-data.search-project` i sprawdza, że endpoint `event-ai` przyjmuje go (komenda
+z celowo błędnym digestem kończy się `422`), a token R2 bez tego scope dostaje `403`. Wypisuje tylko
 PASS/FAIL i kody HTTP. Po `make secrets-set` lub `make secrets-remove` klienta
 OAuth uruchom `make secrets-init` i zrestartuj `next-to-you` albo `event-ai`. Brak klucza lub
 rejestru pokazuje healthcheck `oauth-local` (nazwy pozycji, bez wartości), a

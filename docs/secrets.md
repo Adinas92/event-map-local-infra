@@ -139,6 +139,11 @@ pochodną plików klientów serwisów (`next-to-you/NTY_EVENTMAP_AI_OAUTH_*`,
 audience i scope, bez sekretu w jawnej postaci. Klientów można ustawić tak
 samo jak w DEV albo zostawić wartości wygenerowane przez `make secrets-init`.
 
+Klient `next-to-you` ma dwa scope: `ai:event-search` (R2) i `event-data.search-project`
+(R15, `SearchProjectionCommand` z ADR 0008). Serwis prosi o każdy osobno, więc
+jeden token niesie jeden scope. Po aktualizacji repo uruchom `make secrets-init`,
+żeby odświeżyć `clients.json` o nowy scope.
+
 - Po zmianie pliku klienta uruchom `make secrets-init` i zrestartuj serwis,
   który go używa (`next-to-you` albo `event-ai` czytają poświadczenia przy
   starcie); `oauth-local` czyta rejestr przy każdym żądaniu.
