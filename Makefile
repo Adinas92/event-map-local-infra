@@ -8,6 +8,8 @@ SUITE ?=entry
 STACK_MODE ?=start
 BASE_URL ?=http://127.0.0.1:4200
 export CONTAINER_ENGINE
+# Przełączniki make up (bin/local-up): źródło konfiguracji, tryb awaryjny, nadpisanie, seed.
+export CONFIG_SOURCE CONFIG_FALLBACK CONFIG_OVERWRITE SEED
 # Separate project: `.env` sets COMPOSE_PROJECT_NAME for the application stack.
 TELEMETRY_COMPOSE := $(CONTAINER_ENGINE) compose -p event-map-telemetry -f compose.telemetry.yaml
 EVENT_MAP_TELEMETRY_DIR ?= $(HOME)/.local/share/event-map/telemetry
@@ -15,7 +17,7 @@ TELEMETRY_UID ?= $(shell id -u)
 TELEMETRY_GID ?= $(shell id -g)
 export EVENT_MAP_TELEMETRY_DIR TELEMETRY_UID TELEMETRY_GID
 
-.PHONY: telemetry-up telemetry-down telemetry-status telemetry-logs setup secrets-init secrets-list secrets-status secrets-check secrets-set secrets-remove config build up postgis-image infra-up down reset logs status test-e2e test-e2e-mocked test-runner seed-synthetic smoke-oauth
+.PHONY: telemetry-up telemetry-down telemetry-status telemetry-logs setup config-sync secrets-init secrets-list secrets-status secrets-check secrets-set secrets-remove config build up postgis-image infra-up down reset logs status test-e2e test-e2e-mocked test-runner seed-synthetic smoke-oauth
 
 setup:
 	@test -f .env || cp .env.example .env
@@ -46,8 +48,13 @@ config: secrets-init
 build: secrets-init
 	@$(COMPOSE) build
 
+# Konfiguracja LOCAL z OCI, start, odtworzenie zmienionych serwisów, healthchecki, seed (SEED=0 pomija).
 up: secrets-init
-	@$(COMPOSE) up -d --build
+	@./bin/local-up
+
+# Tylko pobranie/weryfikacja konfiguracji LOCAL z OCI i projekcja do katalogu sekretów.
+config-sync: secrets-init
+	@./bin/local-up --config-only
 
 postgis-image: secrets-init
 	@$(COMPOSE) build postgres
@@ -68,7 +75,7 @@ logs:
 status:
 	@$(COMPOSE) ps
 
-test-e2e: secrets-init
+test-e2e: config-sync
 	@./bin/test-ui --engine "$(CONTAINER_ENGINE)" --e2e-repo "$(E2E_REPO)" --suite "$(SUITE)" --stack-mode "$(STACK_MODE)" --base-url "$(BASE_URL)" $(if $(FIXTURE),--fixture "$(FIXTURE)") $(if $(TEST_TIMEOUT),--test-timeout "$(TEST_TIMEOUT)")
 
 # Projekt: PROJECT albo COMPOSE_PROJECT_NAME z lokalnego .env, domyślnie event-map-local.

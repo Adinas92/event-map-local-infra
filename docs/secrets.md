@@ -125,9 +125,26 @@ do magazynu sekretów.
 
 ## Pobieranie z OCI
 
-Istniejący helper udostępnia opt-in `bin/secrets oci sync|compose`.
-[Procedura OCI](oci-configuration.md) używa oddzielnych generacji i przypiętych
-wersji. Nie nadpisuje istniejącego katalogu sekretów lokalnego stacku.
+`make up` (oraz `make config-sync` i `make test-e2e`) pobiera albo weryfikuje
+przypiętą generację LOCAL z OCI Vault i kopiuje do tego katalogu wyłącznie nazwy
+z [`config/oci-local-projection.json`](../config/oci-local-projection.json):
+`event-ai/LLM_API_KEY`, `event-ai/IMAGE_API_KEY`,
+`next-to-you/oauth_google_client_id`, `next-to-you/oauth_google_client_secret`
+i `next-to-you-ui/CARTO_BASEMAPS_API_KEY`. Pozostałe pliki (klienci oauth-local,
+`APP_AUTH_TOKEN_SECRET`, profil OCI zdjęć) zostają lokalne i nie są nadpisywane.
+
+Plik `.oci-projection.json` w katalogu sekretów (`0600`) zapisuje dla każdej nazwy
+id generacji i skrót SHA-256 skopiowanej wartości, bez samej wartości. Gdy plik
+w katalogu różni się od ostatniej kopii i od nowej wartości, czyli zmieniono go
+ręcznie, `make up` zatrzymuje się z nazwą pliku; nadpisanie wymaga
+`CONFIG_OVERWRITE=1`. Plik o identycznej wartości jest przejmowany bez zmian.
+Wartości istnieją więc w dwóch miejscach: w generacji OCI i w tym katalogu. Usuń je
+z obu (`make secrets-remove` i stare generacje według [procedury OCI](oci-configuration.md))
+przy wycofaniu poświadczenia.
+
+`CONFIG_SOURCE=local` pomija OCI: wtedy katalog uzupełnia się ręcznie przez
+`make secrets-set`. Pełny wariant nakładki `compose.oci.yaml` (`bin/secrets oci compose`)
+pozostaje osobnym, jawnym trybem dla celu Compose typu DEV.
 
 ## Wystawca OAuth LOCAL
 
