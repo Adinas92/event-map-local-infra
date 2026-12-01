@@ -10,6 +10,12 @@ if [[ "$engine" == podman ]]; then
 fi
 command -v "$engine" >/dev/null || { echo 'BLOCKED: selected container engine unavailable.' >&2; exit 2; }
 cd "${repo_dir}"
+# Publiczny klucz mapy z projekcji OCI (make up). Pierwszeństwo: zmienna procesu > OCI > .env.
+carto_file="${EVENT_MAP_SECRETS_DIR}/next-to-you-ui/CARTO_BASEMAPS_API_KEY"
+if [[ -z "${CARTO_BASEMAPS_API_KEY:-}" && -f "${carto_file}" && ! -L "${carto_file}" ]]; then
+  CARTO_BASEMAPS_API_KEY="$(<"${carto_file}")"
+  export CARTO_BASEMAPS_API_KEY
+fi
 
 # shellcheck source=bin/ai-mode.sh
 source "${repo_dir}/bin/ai-mode.sh"

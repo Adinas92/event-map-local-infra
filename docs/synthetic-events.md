@@ -73,8 +73,12 @@ uruchamiaj więc w inne dni albo zapisz to ograniczenie w wyniku.
 
 ## Polecenie
 
-Stos musi działać, a `next-to-you` musi być healthy, bo dopiero wtedy Liquibase
-utworzył schemat:
+`make up` uruchamia seed automatycznie po healthcheckach stacku, więc daty co
+dzień przesuwają się od dnia startu. `make up SEED=0` go pomija. Błąd seeda kończy
+`make up` kodem seeda, a działający stack pozostaje uruchomiony.
+
+Ręcznie: stos musi działać, a `next-to-you` musi być healthy, bo dopiero wtedy
+Liquibase utworzył schemat:
 
 ```sh
 make seed-synthetic            # projekt z COMPOSE_PROJECT_NAME w .env albo PROJECT=...

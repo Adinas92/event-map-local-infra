@@ -1,9 +1,81 @@
 # Konfiguracja aplikacji z OCI Vault
 
-To opt-in integracja deploy/start dla LOCAL i DEV. Nie zmienia hostingu i nie
-potwierdza migracji istniejącego środowiska. Nie uruchamia się przy `make up`.
-Pełna procedura IAM, migracji i odbioru jest w
+Integracja deploy/start dla LOCAL i DEV. Nie zmienia hostingu i nie potwierdza
+migracji istniejącego środowiska. Na LOCAL `make up` domyślnie pobiera konfigurację
+i kopiuje wspólne z DEV wartości do lokalnego katalogu sekretów (sekcja
+[LOCAL przy `make up`](#local-przy-make-up)). Pełna nakładka `compose.oci.yaml`
+pozostaje jawnym trybem. Pełna procedura IAM, migracji i odbioru jest w
 [wiki konfiguracji OCI](https://github.com/Adinas92/event-map-docs/blob/main/docs/runbook/oci-konfiguracja.md).
+
+## LOCAL przy `make up`
+
+`bin/local-up` (cel `make up`) przed startem kontenerów wywołuje
+`bin/local_config.py ensure` dla `event-ai`, `next-to-you` i `next-to-you-ui`:
+
+| Ustawienie | Domyślnie |
+| --- | --- |
+| descriptory LOCAL (`EVENT_MAP_OCI_DESCRIPTORS`) | `~/.config/event-map/oci-descriptors/local-<serwis>.json` |
+| generacje (`EVENT_MAP_OCI_ROOT`) | `~/.config/event-map/oci-config/local/<serwis>/` |
+| profil OCI CLI (`EVENT_MAP_OCI_PROFILE`, `EVENT_MAP_OCI_AUTH`) | `EVENT-MAP-SETUP`, `security_token` |
+
+Bieżąca generacja (`current`) jest używana bez pobierania, gdy: zgadza się dokładnie
+z descriptorem (bundle, `version_number`, nazwy, suma katalogu), ma wszystkie
+wymagane pliki `0600` w katalogu `0700` i sumę `files_sha256` zapisaną przy
+`sync`. Brak pliku, zmieniona zawartość, nowa wersja w descriptorze, generacja bez
+sumy (sprzed tej zmiany) albo nieudany poprzedni `sync` powodują ponowne pobranie.
+
+Po walidacji `ensure` kopiuje do lokalnego katalogu sekretów wyłącznie nazwy z
+[`config/oci-local-projection.json`](../config/oci-local-projection.json). Adresy
+usług, klienci `oauth-local` (ADR 0025), baza i Qdrant pozostają w `compose.yaml`.
+Serwisy ze zmienionymi plikami są odtwarzane (`--force-recreate`), bo zmiana pliku
+w katalogu sekretów nie zmienia konfiguracji Compose. Opis rejestru kopii i
+konfliktu z ręcznie zmienionym plikiem: [docs/secrets.md](secrets.md#pobieranie-z-oci).
+
+### Błąd i tryb awaryjny
+
+Bez przełącznika każdy błąd (brak descriptora, wygasła sesja, odmowa Vault,
+niezgodny payload) zatrzymuje `make up` przed Compose. Komunikat ma stały kod,
+krok (`oci sync local/<serwis>` albo projekcja) i komendę naprawy, np.:
+
+```text
+BLOCKED: OCI_READ_FAILED (krok: oci sync local/event-ai); sesja lub dostęp OCI. Odnów: oci session authenticate --profile-name EVENT-MAP-SETUP --region eu-amsterdam-1 i ponów make up
+```
+
+Tryb awaryjny jest zawsze jawny:
+
+- `make up CONFIG_FALLBACK=last-valid` używa ostatniej generacji, która przechodzi
+  kontrolę integralności (pliki, uprawnienia, suma), także gdy descriptor wskazuje
+  nowszą wersję; wypisuje ostrzeżenie z nazwą serwisu. Brak takiej generacji to
+  `NO_VALID_GENERATION`.
+- `make up CONFIG_SOURCE=local` pomija OCI i używa wyłącznie lokalnego katalogu
+  sekretów (`make secrets-set`).
+
+`make config-sync` wykonuje sam krok konfiguracji; `make test-e2e` wykonuje go przed
+testami. `bin/test-ui` uruchamiany bezpośrednio go nie wykonuje i używa bieżącego
+katalogu sekretów.
+
+### Jednorazowe założenie bundle LOCAL
+
+Bundle LOCAL zawiera tylko wartości wspólne z DEV. `provision-local` czyta bieżącą
+wersję bundle DEV, wybiera nazwy z listy projekcji należące do danej klasy,
+zakłada sekret `event-map-local-<serwis>-<klasa>` (albo aktualizuje istniejący
+przez `--target-secret-id`) i zapisuje albo uzupełnia descriptor LOCAL. Wartości
+trafiają do OCI wyłącznie przez prywatny plik `--from-json`; wynik zawiera nazwy,
+OCID i numer wersji. To mutacja Vault: wykonuje ją operator z profilem z prawem
+zapisu (`use secrets`, `use keys`, `manage secret-family` w compartmencie LOCAL).
+
+```sh
+./bin/secrets local provision-local --service event-ai --class secret \
+  --source-secret-id <OCID event-map-dev-event-ai-secret> \
+  --compartment-id <OCID compartmentu LOCAL> --vault-id <OCID vault> --key-id <OCID klucza LOCAL> \
+  --profile EVENT-MAP-WRITE --descriptors ~/.config/event-map/oci-descriptors
+```
+
+Powtórz dla `next-to-you` (`secret` i `parameter`, gdy identyfikator klienta Google
+jest parametrem) oraz `next-to-you-ui` (`public`). Ponowne uruchomienie dla
+istniejącego bundle wymaga `--target-secret-id`; nowa wersja trafia do descriptora,
+a następny `make up` pobiera ją automatycznie. Rotacja wartości wspólnej: nowa wersja
+bundle DEV, potem `provision-local --target-secret-id` dla LOCAL.
 
 ## Katalog i przypięcie
 
