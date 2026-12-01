@@ -15,7 +15,7 @@ TELEMETRY_UID ?= $(shell id -u)
 TELEMETRY_GID ?= $(shell id -g)
 export EVENT_MAP_TELEMETRY_DIR TELEMETRY_UID TELEMETRY_GID
 
-.PHONY: telemetry-up telemetry-down telemetry-status telemetry-logs setup secrets-init secrets-list secrets-status secrets-check secrets-set secrets-remove config build up postgis-image infra-up down reset logs status test-e2e test-e2e-mocked test-runner seed-synthetic
+.PHONY: telemetry-up telemetry-down telemetry-status telemetry-logs setup secrets-init secrets-list secrets-status secrets-check secrets-set secrets-remove config build up postgis-image infra-up down reset logs status test-e2e test-e2e-mocked test-runner seed-synthetic smoke-oauth
 
 setup:
 	@test -f .env || cp .env.example .env
@@ -76,6 +76,10 @@ SEED_PROJECT = $(or $(PROJECT),$(shell sed -n 's/^COMPOSE_PROJECT_NAME=//p' .env
 
 seed-synthetic:
 	@./bin/seed-synthetic-events --engine "$(CONTAINER_ENGINE)" --project "$(SEED_PROJECT)"
+
+# Smoke S2S OAuth LOCAL (ADR 0025) na działającym stacku: make up, potem make smoke-oauth.
+smoke-oauth:
+	@./bin/smoke-oauth
 
 test-runner:
 	@python3 -m unittest discover -s tests -v

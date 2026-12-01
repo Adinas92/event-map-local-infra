@@ -118,6 +118,12 @@ uruchamiaj go podczas cudzych testów. Obrazy zbuduj wcześniej przez właściwy
 workflow; `--no-build` nie produkuje nowych obrazów. Adresy i credentials lokalnych
 dependencji muszą występować w odpowiednich bundle, bo overlay usuwa environment
 z podstawowego Compose. Pozostają wyłącznie kontrolowane ścieżki bootstrapu.
+Dotyczy to też OAuth S2S LOCAL (ADR 0025): bundle LOCAL `event-ai` musi wtedy
+zawierać `EVENT_AI_AUTH_ISSUER`, `EVENT_AI_AUTH_JWKS_URL`, `NTY_MCP_OAUTH_TOKEN_URL`
+i `NTY_MCP_OAUTH_AUDIENCE`, a bundle LOCAL `next-to-you` `NTY_EVENTMAP_AI_OAUTH_TOKEN_URL`
+oraz `NTY_S2S_ISSUER`, `NTY_S2S_JWK_SET_URI`, `NTY_S2S_AUDIENCE` i `NTY_S2S_SCOPE`,
+z wartościami jak w `compose.yaml`. Kontener `oauth-local` czyta klucz i rejestr
+z lokalnego katalogu sekretów niezależnie od nakładki.
 Nie przekazuj dodatkowego overlayu przywracającego stare env. Runner Playwright
 pozostaje poza migracją aplikacji; jego osobne dane nie są pobierane przez importer.
 

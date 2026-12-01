@@ -68,7 +68,7 @@ lokalnego hosta, a nie sekretem serwerowym. Nie commituj jego wartości.
 make secrets-list
 make secrets-check PROFILE=full-ai
 make secrets-set SERVICE=event-ai NAME=LLM_API_KEY
-make secrets-set SERVICE=next-to-you NAME=NTY_EVENTMAP_AI_OAUTH_CLIENT_SECRET
+make secrets-set SERVICE=event-ai NAME=NTY_MCP_OAUTH_CLIENT_SECRET
 make secrets-remove SERVICE=event-ai NAME=LLM_API_KEY
 ```
 
@@ -78,9 +78,32 @@ właściwego serwisu pod `/run/secrets` w trybie read-only. Więcej informacji:
 
 `make secrets-init` automatycznie tworzy losowy lokalny `APP_AUTH_TOKEN_SECRET`,
 żeby rejestracja i logowanie działały bez ręcznego kopiowania klucza. Dla pełnego
-przepływu AI ustaw dodatkowo klucz wybranego providera w `event-ai` oraz parę
-`NTY_EVENTMAP_AI_OAUTH_CLIENT_ID` / `NTY_EVENTMAP_AI_OAUTH_CLIENT_SECRET` w
-`next-to-you`.
+przepływu AI ustaw dodatkowo klucz wybranego providera w `event-ai`.
+
+### OAuth S2S na LOCAL
+
+Tokeny service-to-service (`next-to-you` → `event-ai` i `event-ai` → MCP
+`next-to-you`) wydaje kontener `oauth-local` (ADR 0025). Działa tylko w sieci
+Compose, bez portu na hoście, z własnym kluczem i `iss`, więc jego tokeny nie
+przechodzą w DEV/PROD. `make secrets-init` tworzy klucz podpisu, generuje
+brakujące poświadczenia klientów i buduje rejestr `oauth-local/clients.json` ze
+skrótami SHA-256 sekretów. Istniejących wartości nie nadpisuje: można ustawić te
+same `client_id` i sekret co w DEV.
+
+```bash
+make secrets-init
+make up
+make smoke-oauth
+```
+
+`make smoke-oauth` pobiera token obu klientów, wywołuje `event-ai` i MCP
+`next-to-you` oraz sprawdza odrzucenie tokenu z obcym podpisem. Wypisuje tylko
+PASS/FAIL i kody HTTP. Po `make secrets-set` lub `make secrets-remove` klienta
+OAuth uruchom `make secrets-init` i zrestartuj `oauth-local`. Brak klucza lub
+rejestru pokazuje healthcheck `oauth-local` (nazwy pozycji, bez wartości), a
+odrzucony sekret — log `oauth-local` z nazwą pliku klienta. Nakładka
+`compose.oci.yaml` usuwa te ustawienia; w trybie OCI parametry OAuth LOCAL
+muszą być w bundle LOCAL.
 
 ### Profil deterministyczny AI (LOCAL)
 

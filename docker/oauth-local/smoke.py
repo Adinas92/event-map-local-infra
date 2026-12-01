@@ -1,0 +1,116 @@
+"""Smoke S2S OAuth na stacku LOCAL (ADR 0025): R2 next-to-you -> event-ai i R10 event-ai -> MCP.
+
+Uruchamiany przez `make smoke-oauth` jako jednorazowy kontener w sieci Compose.
+Czyta poświadczenia klientów z plików zamontowanych tylko do odczytu i wypisuje
+wyłącznie PASS/FAIL z kodem HTTP. Nie wypisuje tokenów ani sekretów.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+ISSUER_URL = os.environ.get("SMOKE_ISSUER_URL", "http://oauth-local:9400")
+EVENT_AI_URL = os.environ.get("SMOKE_EVENT_AI_URL", "http://event-ai:8000")
+NTY_URL = os.environ.get("SMOKE_NTY_URL", "http://next-to-you:8100")
+CREDENTIALS_DIR = Path(os.environ.get("SMOKE_CREDENTIALS_DIR", "/run/smoke"))
+TIMEOUT = 15
+
+CLIENTS = {
+    # Relacja: (katalog, plik client_id, plik client_secret, audience, scope, format żądania jak w serwisie)
+    "R2": ("next-to-you", "NTY_EVENTMAP_AI_OAUTH_CLIENT_ID", "NTY_EVENTMAP_AI_OAUTH_CLIENT_SECRET",
+           "https://event-map-ai/api", "ai:event-search", "form"),
+    "R10": ("event-ai", "NTY_MCP_OAUTH_CLIENT_ID", "NTY_MCP_OAUTH_CLIENT_SECRET",
+            "https://next-to-you/api", "events:search", "json"),
+}
+
+
+def request(method: str, url: str, body: bytes | None = None, headers: dict[str, str] | None = None) -> int:
+    req = urllib.request.Request(url, data=body, method=method, headers=headers or {})
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as response:
+            response.read()
+            return response.status
+    except urllib.error.HTTPError as error:
+        return error.code
+
+
+def fetch_token(relation: str) -> str | None:
+    directory, id_name, secret_name, audience, scope, encoding = CLIENTS[relation]
+    try:
+        client_id = (CREDENTIALS_DIR / directory / id_name).read_text().strip()
+        client_secret = (CREDENTIALS_DIR / directory / secret_name).read_text().strip()
+    except OSError:
+        print(f"FAIL {relation} token: brak pliku {directory}/{id_name} lub {directory}/{secret_name}")
+        return None
+    fields = {"grant_type": "client_credentials", "client_id": client_id,
+              "client_secret": client_secret, "audience": audience, "scope": scope}
+    if encoding == "json":
+        body, content_type = json.dumps(fields).encode(), "application/json"
+    else:
+        body, content_type = urllib.parse.urlencode(fields).encode(), "application/x-www-form-urlencoded"
+    req = urllib.request.Request(f"{ISSUER_URL}/oauth/token", data=body, method="POST",
+                                 headers={"Content-Type": content_type})
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as response:
+            token = json.loads(response.read())["access_token"]
+    except urllib.error.HTTPError as error:
+        print(f"FAIL {relation} token: HTTP {error.code} (szczegóły w logu oauth-local, bez wartości)")
+        return None
+    print(f"PASS {relation} token ({encoding}): HTTP 200")
+    return token
+
+
+def forged(token: str) -> str:
+    """Ten sam nagłówek i claims z podpisem niezgodnym z kluczem wystawcy (odwrócone bajty)."""
+    head, payload, signature = token.split(".")
+    raw = base64.urlsafe_b64decode(signature + "=" * (-len(signature) % 4))
+    return f"{head}.{payload}." + base64.urlsafe_b64encode(raw[::-1]).rstrip(b"=").decode()
+
+
+def expect(results: list[bool], label: str, status: int, expected: int) -> None:
+    ok = status == expected
+    results.append(ok)
+    print(f"{'PASS' if ok else 'FAIL'} {label}: HTTP {status} (oczekiwano {expected})")
+
+
+def main() -> int:
+    results: list[bool] = []
+    expect(results, "oauth-local /health", request("GET", f"{ISSUER_URL}/health"), 200)
+
+    r2_url = f"{EVENT_AI_URL}/api/events/city/Warszawa"
+    token = fetch_token("R2")
+    results.append(token is not None)
+    if token:
+        expect(results, "R2 event-ai z tokenem LOCAL", request("GET", r2_url, headers={"Authorization": f"Bearer {token}"}), 200)
+        expect(results, "R2 event-ai z obcym podpisem", request("GET", r2_url, headers={"Authorization": f"Bearer {forged(token)}"}), 401)
+    expect(results, "R2 event-ai bez tokenu", request("GET", r2_url), 401)
+
+    mcp_url = f"{NTY_URL}/api/mcp"
+    initialize = json.dumps({
+        "jsonrpc": "2.0", "id": 1, "method": "initialize",
+        "params": {"protocolVersion": "2025-03-26", "capabilities": {},
+                   "clientInfo": {"name": "oauth-local-smoke", "version": "1"}},
+    }).encode()
+    mcp_headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+    token = fetch_token("R10")
+    results.append(token is not None)
+    if token:
+        expect(results, "R10 MCP z tokenem LOCAL",
+               request("POST", mcp_url, initialize, {**mcp_headers, "Authorization": f"Bearer {token}"}), 200)
+        expect(results, "R10 MCP z obcym podpisem",
+               request("POST", mcp_url, initialize, {**mcp_headers, "Authorization": f"Bearer {forged(token)}"}), 401)
+
+    passed = all(results)
+    print("SMOKE OAUTH LOCAL: " + ("PASS" if passed else "FAIL"))
+    return 0 if passed else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

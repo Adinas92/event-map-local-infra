@@ -80,11 +80,14 @@ class SecretsCheckTest(IsolatedEnv):
         self.assertIn("SKIP ai-provider", result.stdout)
 
     def test_other_full_ai_requirements_stay_with_switch(self):
+        # Klienci OAuth LOCAL są generowani przez init (ADR 0025), więc check ich nie gubi;
+        # przełącznik nie pomija rejestru wystawcy oauth-local.
         (self.secrets / "event-ai" / "NTY_MCP_OAUTH_CLIENT_SECRET").unlink()
         result = self.check({"EVENT_MAP_AI_MODE": "deterministic"})
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("MISSING event-ai/NTY_MCP_OAUTH_CLIENT_SECRET", result.stdout)
-        self.assertNotIn("MISSING ai-provider", result.stdout)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Wygenerowano lokalny event-ai/NTY_MCP_OAUTH_CLIENT_SECRET", result.stdout)
+        self.assertTrue((self.secrets / "oauth-local" / "clients.json").is_file())
+        self.assertNotIn("MISSING", result.stdout)
 
     def test_provider_key_present_without_switch_passes(self):
         (self.secrets / "event-ai").mkdir(parents=True, exist_ok=True)

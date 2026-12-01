@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Smoke S2S OAuth na działającym stacku LOCAL (ADR 0025): token obu klientów,
+# R2 next-to-you -> event-ai i R10 event-ai -> MCP next-to-you oraz próby negatywne.
+# Jednorazowy kontener oauth-local w sieci Compose czyta tylko cztery pliki
+# poświadczeń klientów, montowane tylko do odczytu; wynik to PASS/FAIL bez wartości.
+set -euo pipefail
+repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+default_config_dir="${XDG_CONFIG_HOME:-${HOME}/.config}"
+secrets_root="${EVENT_MAP_SECRETS_DIR:-${default_config_dir}/event-map/secrets}"
+
+mounts=()
+for item in \
+  next-to-you/NTY_EVENTMAP_AI_OAUTH_CLIENT_ID next-to-you/NTY_EVENTMAP_AI_OAUTH_CLIENT_SECRET \
+  event-ai/NTY_MCP_OAUTH_CLIENT_ID event-ai/NTY_MCP_OAUTH_CLIENT_SECRET; do
+  if [[ ! -s "${secrets_root}/${item}" ]]; then
+    echo "MISSING ${item} — uruchom make secrets-init albo make secrets-set" >&2
+    exit 1
+  fi
+  mounts+=(-v "${secrets_root}/${item}:/run/smoke/${item}:ro")
+done
+
+exec "${repo_dir}/bin/compose" run --rm --no-deps "${mounts[@]}" oauth-local python /app/smoke.py
