@@ -68,7 +68,7 @@ logs:
 status:
 	@$(COMPOSE) ps
 
-test-e2e:
+test-e2e: secrets-init
 	@./bin/test-ui --engine "$(CONTAINER_ENGINE)" --e2e-repo "$(E2E_REPO)" --suite "$(SUITE)" --stack-mode "$(STACK_MODE)" --base-url "$(BASE_URL)" $(if $(FIXTURE),--fixture "$(FIXTURE)") $(if $(TEST_TIMEOUT),--test-timeout "$(TEST_TIMEOUT)")
 
 # Projekt: PROJECT albo COMPOSE_PROJECT_NAME z lokalnego .env, domyślnie event-map-local.
