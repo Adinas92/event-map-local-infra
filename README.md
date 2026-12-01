@@ -46,6 +46,30 @@ make status
 `make setup` tworzy lokalne `.env`, katalogi sekretów, generuje klucz JWT i
 pokazuje pełną tabelę oczekiwanych nazw jako `SET` albo `MISSING`.
 
+`make up` wykonuje kolejno:
+
+1. kontrolę `.env` (nieistniejące ścieżki `*_PATH`, dostawca LLM inny niż `anthropic`),
+2. pobranie albo weryfikację przypiętej konfiguracji LOCAL z OCI Vault dla `event-ai`,
+   `next-to-you` i `next-to-you-ui` oraz skopiowanie do lokalnego katalogu sekretów
+   wartości wspólnych z DEV (`LLM_API_KEY`, `IMAGE_API_KEY`, Google OAuth) i
+   lokalnego klucza `CARTO_BASEMAPS_API_KEY`,
+3. kontrolę kompletu `make secrets-check PROFILE=full-ai` (brak klucza LLM albo klientów
+   `oauth-local` zatrzymuje start; bez klucza: `EVENT_MAP_AI_MODE=deterministic`),
+4. start stacku, odtworzenie serwisów ze zmienioną konfiguracją i oczekiwanie na healthchecki,
+5. seed około 50 syntetycznych wydarzeń z datami od jutra (`make seed-synthetic`).
+
+| Przełącznik | Działanie |
+| --- | --- |
+| `SEED=0` | bez seeda |
+| `CONFIG_SOURCE=local` | bez OCI: tylko lokalny katalog sekretów (`make secrets-set`) |
+| `CONFIG_FALLBACK=last-valid` | przy błędzie OCI ostatnia ważna, pobrana wcześniej generacja |
+| `CONFIG_OVERWRITE=1` | nadpisuje plik zmieniony ręcznie wartością z OCI |
+
+Bez przełącznika błąd OCI zatrzymuje `make up` przed startem kontenerów i podaje
+krok oraz komendę naprawy, np. odnowienie sesji `oci session authenticate`.
+Szczegóły i jednorazowe założenie bundle LOCAL: [docs/oci-configuration.md](docs/oci-configuration.md).
+`make config-sync` wykonuje wyłącznie krok 2.
+
 Usługi:
 
 | Usługa | Adres |
@@ -60,9 +84,11 @@ Usługi:
 
 Sekretów nie zapisujemy w `.env`, Compose ani Git. Domyślny katalog to
 `~/.config/event-map/secrets`; można go zmienić przez `EVENT_MAP_SECRETS_DIR`.
-`CARTO_BASEMAPS_API_KEY` w `.env` jest wyjątkiem nazewniczym: trafia do
-przeglądarki i żądań kafelków, więc jest kluczem publicznym ograniczanym do
-lokalnego hosta, a nie sekretem serwerowym. Nie commituj jego wartości.
+`CARTO_BASEMAPS_API_KEY` jest wyjątkiem nazewniczym: trafia do przeglądarki i
+żądań kafelków, więc jest kluczem publicznym ograniczanym do lokalnego hosta, a nie
+sekretem serwerowym. `make up` bierze go z OCI (plik
+`next-to-you-ui/CARTO_BASEMAPS_API_KEY` w katalogu sekretów); pierwszeństwo ma zmienna
+procesu, potem OCI, na końcu `.env`. Nie commituj jego wartości.
 
 ```bash
 make secrets-list
@@ -77,8 +103,9 @@ właściwego serwisu pod `/run/secrets` w trybie read-only. Więcej informacji:
 [docs/secrets.md](docs/secrets.md).
 
 `make secrets-init` automatycznie tworzy losowy lokalny `APP_AUTH_TOKEN_SECRET`,
-żeby rejestracja i logowanie działały bez ręcznego kopiowania klucza. Dla pełnego
-przepływu AI ustaw dodatkowo klucz wybranego providera w `event-ai`.
+żeby rejestracja i logowanie działały bez ręcznego kopiowania klucza. Klucz
+`LLM_API_KEY` i Google OAuth dostarcza `make up` z OCI; `make secrets-set` służy
+trybowi `CONFIG_SOURCE=local` i nazwom spoza OCI.
 
 ### OAuth S2S na LOCAL
 

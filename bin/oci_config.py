@@ -136,7 +136,9 @@ def fetch_bundle(doc, bundle, profile, auth, runner=subprocess.run):
         "secrets", "secret-bundle", "get", "--secret-id", bundle["secret_id"],
         "--version-number", str(bundle["version_number"])]
     try:
-        response = runner(command, capture_output=True, timeout=25, env=oci_environment())
+        # stdin is closed: an expired session must fail, not wait on a hidden re-auth prompt.
+        response = runner(command, capture_output=True, timeout=25, env=oci_environment(),
+                          stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
         reject("OCI_UNAVAILABLE")
     if response.returncode:
@@ -185,6 +187,66 @@ def write_private(path, raw):
         stream.write(raw)
         stream.flush()
         os.fsync(stream.fileno())
+
+
+def files_digest(files):
+    """SHA-256 over sorted file names and content digests; values never leave the process."""
+    digest = hashlib.sha256()
+    for path in sorted(Path(files).iterdir(), key=lambda item: item.name):
+        digest.update(path.name.encode("utf-8") + b"\0" + hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
+def private_file(path):
+    info = os.lstat(path)
+    return (stat.S_ISREG(info.st_mode) and info.st_size > 0 and info.st_uid == os.getuid()
+            and stat.S_IMODE(info.st_mode) == 0o600)
+
+
+def verify_release(path, environment, service, expected=None, catalog=None):
+    """Check that a generation is complete and unchanged; with ``expected`` also that it
+    matches that descriptor exactly (same bundles, versions and names).
+
+    Raises ConfigError with a static code; reads file contents only to hash them.
+    """
+    catalog = load_catalog() if catalog is None else catalog
+    path = Path(path)
+    try:
+        info = path.lstat()
+    except OSError:
+        reject("GENERATION_MISSING")
+    if (not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid()
+            or stat.S_IMODE(info.st_mode) != 0o700):
+        reject("GENERATION_UNSAFE")
+    try:
+        record = load_json(path / "release.json")
+        doc = record.get("descriptor") if isinstance(record, dict) else None
+        if (not isinstance(record, dict) or record.get("schema_version") != 1
+                or record.get("environment") != environment or record.get("service") != service
+                or not isinstance(doc, dict)):
+            reject("GENERATION_IDENTITY")
+        if record.get("descriptor_sha256") != hashlib.sha256(json.dumps(doc, sort_keys=True).encode()).hexdigest():
+            reject("GENERATION_DESCRIPTOR")
+        # Same allowlist/schema checks as a fresh descriptor, including the catalog revision.
+        if descriptor(path / "release-descriptor.json", environment, service, catalog) != doc:
+            reject("GENERATION_DESCRIPTOR")
+        if expected is not None and expected != doc:
+            reject("GENERATION_OUTDATED")
+        files = path / "files"
+        if files.is_symlink() or not files.is_dir() or stat.S_IMODE(files.lstat().st_mode) != 0o700:
+            reject("GENERATION_UNSAFE")
+        entries = catalog[1][service]
+        for bundle in doc["bundles"]:
+            for name in bundle["required"]:
+                if not (files / entries[name].get("target", name)).exists():
+                    reject("GENERATION_INCOMPLETE")
+        if not all(private_file(item) for item in files.iterdir()):
+            reject("GENERATION_UNSAFE")
+        if not isinstance(record.get("files_sha256"), str) or record["files_sha256"] != files_digest(files):
+            reject("GENERATION_CHECKSUM")
+    except OSError:
+        reject("GENERATION_INCOMPLETE")
+    return doc
 
 
 @contextmanager
@@ -239,7 +301,8 @@ def sync(path, root, environment, service, profile, auth, runner=subprocess.run)
                 # This file contains only allowlisted public browser configuration.
                 os.chmod(stage / "runtime-config.js", 0o644)
             record = {"schema_version": 1, "environment": environment, "service": service,
-                      "descriptor": doc, "descriptor_sha256": hashlib.sha256(json.dumps(doc, sort_keys=True).encode()).hexdigest()}
+                      "descriptor": doc, "descriptor_sha256": hashlib.sha256(json.dumps(doc, sort_keys=True).encode()).hexdigest(),
+                      "files_sha256": files_digest(files)}
             write_private(stage / "release-descriptor.json", (json.dumps(doc, sort_keys=True) + "\n").encode())
             write_private(stage / "release.json", (json.dumps(record, sort_keys=True) + "\n").encode())
             os.rename(stage, release)
@@ -277,7 +340,7 @@ def bundle_update(environment, service, kind, secret_id, region, profile, auth, 
     # so a concurrent writer makes it fail instead of losing that change.
     try:
         metadata = runner(oci_base(profile, auth, region) + ["vault", "secret", "get", "--secret-id", secret_id],
-                          capture_output=True, timeout=25, env=oci_environment())
+                          capture_output=True, timeout=25, env=oci_environment(), stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
         reject("OCI_UNAVAILABLE")
     if metadata.returncode:
@@ -313,7 +376,8 @@ def bundle_update(environment, service, kind, secret_id, region, profile, auth, 
             "vault", "secret", "update-base64", "--from-json", "file://" + str(request_file),
             "--wait-for-state", "ACTIVE", "--max-wait-seconds", "120", "--wait-interval-seconds", "5"]
         try:
-            response = runner(command, capture_output=True, timeout=150, env=oci_environment())
+            response = runner(command, capture_output=True, timeout=150, env=oci_environment(),
+                              stdin=subprocess.DEVNULL)
         except (OSError, subprocess.SubprocessError):
             reject("OCI_UNAVAILABLE")
     finally:

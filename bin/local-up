@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# make up: konfiguracja LOCAL z OCI (projekcja do katalogu sekretów), start stacku, seed.
+# Przełączniki (zmienne make/procesu):
+#   CONFIG_SOURCE=oci|local    local pomija OCI i używa wyłącznie lokalnego katalogu sekretów
+#   CONFIG_FALLBACK=last-valid przy błędzie OCI używa ostatniej ważnej generacji (jawnie)
+#   CONFIG_OVERWRITE=1         nadpisuje pliki zmienione ręcznie wartościami z OCI
+#   SEED=0                     pomija seed syntetycznych wydarzeń
+# Wartości sekretów nigdy nie są wypisywane.
+set -euo pipefail
+config_only=0
+[[ "${1:-}" == --config-only ]] && config_only=1
+repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "${repo_dir}"
+# Jedna blokada stacku na cały przebieg: inny checkout nie wejdzie między start a seed.
+# Wywołania bin/compose dziedziczą deskryptor blokady (EVENT_MAP_STACK_LOCK_FD).
+if [[ -z "${EVENT_MAP_STACK_LOCK_FD:-}" && -f bin/stack_lock.py ]]; then
+  exec python3 bin/stack_lock.py "${repo_dir}/bin/local-up" "$@"
+fi
+config_dir="${XDG_CONFIG_HOME:-${HOME}/.config}/event-map"
+export EVENT_MAP_SECRETS_DIR="${EVENT_MAP_SECRETS_DIR:-${config_dir}/secrets}"
+descriptors="${EVENT_MAP_OCI_DESCRIPTORS:-${config_dir}/oci-descriptors}"
+oci_root="${EVENT_MAP_OCI_ROOT:-${config_dir}/oci-config}"
+profile="${EVENT_MAP_OCI_PROFILE:-EVENT-MAP-SETUP}"
+auth="${EVENT_MAP_OCI_AUTH:-security_token}"
+source_mode="${CONFIG_SOURCE:-oci}"
+fallback="${CONFIG_FALLBACK:-none}"
+seed="${SEED:-1}"
+# Ten sam projekt co Compose: PROJECT > zmienna procesu COMPOSE_PROJECT_NAME > .env > domyślny.
+project="${PROJECT:-${COMPOSE_PROJECT_NAME:-$(sed -n 's/^COMPOSE_PROJECT_NAME=//p' .env 2>/dev/null | tail -1 | tr -d "\"'")}}"
+project="${project:-event-map-local}"
+compose=(./bin/compose)
+[[ -n "${PROJECT:-}" ]] && compose+=(-p "${PROJECT}")
+
+python3 bin/local_config.py env-check
+
+changed=()
+case "${source_mode}" in
+  oci)
+    case "${fallback}" in none|last-valid) ;; *) echo 'BLOCKED: CONFIG_FALLBACK: dozwolone none albo last-valid.' >&2; exit 2 ;; esac
+    flags=(--fallback "${fallback}")
+    [[ "${CONFIG_OVERWRITE:-0}" == 1 ]] && flags+=(--overwrite)
+    echo "Konfiguracja LOCAL z OCI (profil ${profile})..."
+    output="$(python3 bin/local_config.py ensure --secrets-root "${EVENT_MAP_SECRETS_DIR}" \
+      --descriptors "${descriptors}" --oci-root "${oci_root}" --profile "${profile}" --auth "${auth}" "${flags[@]}")" || {
+      status=$?
+      echo 'Stack nie został uruchomiony.' >&2
+      # Kod 3 to konflikt projekcji: tryb awaryjny OCI go nie rozwiązuje.
+      if [[ "${status}" != 3 ]]; then
+        echo 'Tryb awaryjny (jawnie): make up CONFIG_FALLBACK=last-valid albo make up CONFIG_SOURCE=local.' >&2
+      fi
+      exit 1
+    }
+    printf '%s\n' "${output}" | grep -v '^CHANGED '
+    line="$(printf '%s\n' "${output}" | sed -n 's/^CHANGED //p')"
+    [[ "${line}" != "-" && -n "${line}" ]] && read -r -a changed <<< "${line}"
+    ;;
+  local)
+    echo 'WARN: CONFIG_SOURCE=local — bez OCI; używam wyłącznie lokalnego katalogu sekretów.' >&2
+    ;;
+  *) echo 'BLOCKED: CONFIG_SOURCE: dozwolone oci albo local.' >&2; exit 2 ;;
+esac
+
+if (( config_only )); then
+  exit 0
+fi
+
+# Bez wymaganych sekretów (klucz LLM, klienci oauth-local) stack nie startuje po cichu.
+./bin/secrets check full-ai || {
+  echo 'Stack nie został uruchomiony: brak wymaganych sekretów. Uzupełnij bundle LOCAL albo make secrets-set; bez klucza LLM: EVENT_MAP_AI_MODE=deterministic.' >&2
+  exit 1
+}
+
+"${compose[@]}" up -d --build
+if (( ${#changed[@]} )); then
+  # Zmiana plików w katalogu sekretów nie zmienia konfiguracji Compose: odtwórz te serwisy jawnie.
+  echo "Odtwarzam serwisy ze zmienioną konfiguracją: ${changed[*]}"
+  "${compose[@]}" up -d --no-deps --force-recreate "${changed[@]}"
+fi
+"${compose[@]}" up -d --wait --wait-timeout "${WAIT_TIMEOUT:-900}"
+
+if [[ "${seed}" == 0 ]]; then
+  echo 'SEED=0 — pomijam syntetyczny zestaw wydarzeń.'
+else
+  ./bin/seed-synthetic-events --engine "${CONTAINER_ENGINE:-docker}" --project "${project}"
+fi
