@@ -191,7 +191,12 @@ class IssuerTest(SecretsRootMixin, unittest.TestCase):
 
     def test_empty_scope_grants_registered_scopes(self):
         _, scopes = issuer.authorize(self.clients, self.params(scope=""))
-        self.assertEqual(scopes, ("ai:event-search",))
+        self.assertEqual(scopes, ("ai:event-search", "event-data.search-project"))
+
+    def test_explicit_scope_limits_token_to_one_relation(self):
+        for scope in ("ai:event-search", "event-data.search-project"):
+            _, scopes = issuer.authorize(self.clients, self.params(scope=scope))
+            self.assertEqual(scopes, (scope,))
 
     def test_parse_token_request_accepts_form_json_and_basic(self):
         form = urllib.parse.urlencode(self.params()).encode()
@@ -281,6 +286,8 @@ class ComposeContractTest(unittest.TestCase):
         self.assertIn("OAUTH_LOCAL_ISSUER: http://oauth-local:9400/", compose)
         self.assertIn("EVENT_AI_AUTH_ISSUER: http://oauth-local:9400/", compose)
         self.assertIn("NTY_S2S_SCOPE: events:ingest event-data.ingest-authorize events:search", compose)
+        self.assertIn("NTY_SEARCH_PROJECTION_OAUTH_SCOPE: event-data.search-project", compose)
+        self.assertIn("EVENT_AI_AUTH_SEARCH_PROJECTION_SCOPE: event-data.search-project", compose)
         oauth_service = compose.split("  oauth-local:")[1].split("\n\n")[0]
         self.assertNotIn("ports:", oauth_service)
 

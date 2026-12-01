@@ -117,6 +117,7 @@ services:
       EVENT_AI_AUTH_JWKS_URL: http://oauth-local:9400/.well-known/jwks.json
       EVENT_AI_AUTH_AUDIENCE: https://event-map-ai/api
       EVENT_AI_AUTH_REQUIRED_SCOPE: ai:event-search
+      EVENT_AI_AUTH_SEARCH_PROJECTION_SCOPE: event-data.search-project
       NTY_MCP_OAUTH_TOKEN_URL: http://oauth-local:9400/oauth/token
       NTY_MCP_OAUTH_AUDIENCE: https://next-to-you/api
       NTY_MCP_OAUTH_SCOPE: events:search
@@ -165,6 +166,10 @@ services:
       NTY_EVENTMAP_AI_OAUTH_TOKEN_URL: http://oauth-local:9400/oauth/token
       NTY_EVENTMAP_AI_OAUTH_AUDIENCE: https://event-map-ai/api
       NTY_EVENTMAP_AI_OAUTH_SCOPE: ai:event-search
+      # R15 (ADR 0008): ten sam klient co R2, osobny token z jawnym scope projekcji.
+      NTY_SEARCH_PROJECTION_OAUTH_TOKEN_URL: http://oauth-local:9400/oauth/token
+      NTY_SEARCH_PROJECTION_OAUTH_AUDIENCE: https://event-map-ai/api
+      NTY_SEARCH_PROJECTION_OAUTH_SCOPE: event-data.search-project
       NTY_S2S_ISSUER: http://oauth-local:9400/
       NTY_S2S_JWK_SET_URI: http://oauth-local:9400/.well-known/jwks.json
       NTY_S2S_AUDIENCE: https://next-to-you/api

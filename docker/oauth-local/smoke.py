@@ -14,6 +14,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 from pathlib import Path
 
 ISSUER_URL = os.environ.get("SMOKE_ISSUER_URL", "http://oauth-local:9400")
@@ -26,6 +27,8 @@ CLIENTS = {
     # Relacja: (katalog, plik client_id, plik client_secret, audience, scope, format żądania jak w serwisie)
     "R2": ("next-to-you", "NTY_EVENTMAP_AI_OAUTH_CLIENT_ID", "NTY_EVENTMAP_AI_OAUTH_CLIENT_SECRET",
            "https://event-map-ai/api", "ai:event-search", "form"),
+    "R15": ("next-to-you", "NTY_EVENTMAP_AI_OAUTH_CLIENT_ID", "NTY_EVENTMAP_AI_OAUTH_CLIENT_SECRET",
+            "https://event-map-ai/api", "event-data.search-project", "form"),
     "R10": ("event-ai", "NTY_MCP_OAUTH_CLIENT_ID", "NTY_MCP_OAUTH_CLIENT_SECRET",
             "https://next-to-you/api", "events:search", "json"),
 }
@@ -111,6 +114,28 @@ def main() -> int:
                request("POST", mcp_url, initialize, {**mcp_headers, "Authorization": f"Bearer {token}"}), 200)
         expect(results, "R10 MCP z obcym podpisem",
                request("POST", mcp_url, initialize, {**mcp_headers, "Authorization": f"Bearer {forged(token)}"}), 401)
+
+    # R15: SearchProjectionCommand (ADR 0008). Komenda z celowo błędnym digestem: przejście auth daje 422
+    # DIGEST_MISMATCH bez skutku w Qdrant; token R2 bez scope projekcji daje 403.
+    command_id = str(uuid.uuid4())
+    r15_url = f"{EVENT_AI_URL}/api/internal/event-data/search-projection-commands/{command_id}"
+    r15_body = json.dumps({
+        "schemaVersion": 1, "commandId": command_id, "eventId": str(uuid.uuid4()), "projectionRevision": 1,
+        "operation": "DELETE", "deletionReason": "EVENT_DELETED",
+        "decisionVersions": {"eventRecord": {"id": command_id, "version": 1}},
+        "decisionIssuedAt": "2026-01-01T00:00:00.000Z", "payloadDigest": "0" * 64,
+    }).encode()
+    r15_headers = {"Content-Type": "application/json", "Idempotency-Key": command_id}
+    token = fetch_token("R15")
+    results.append(token is not None)
+    if token:
+        expect(results, "R15 event-ai z tokenem LOCAL (auth OK, digest odrzucony)",
+               request("PUT", r15_url, r15_body, {**r15_headers, "Authorization": f"Bearer {token}"}), 422)
+    r2_token = fetch_token("R2")
+    if r2_token:
+        expect(results, "R15 event-ai z tokenem R2 (brak scope)",
+               request("PUT", r15_url, r15_body, {**r15_headers, "Authorization": f"Bearer {r2_token}"}), 403)
+    expect(results, "R15 event-ai bez tokenu", request("PUT", r15_url, r15_body, r15_headers), 401)
 
     passed = all(results)
     print("SMOKE OAUTH LOCAL: " + ("PASS" if passed else "FAIL"))
