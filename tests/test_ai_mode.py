@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -50,6 +51,9 @@ class SecretsCheckTest(IsolatedEnv):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("synthetic")
         (self.secrets / "next-to-you" / "APP_AUTH_TOKEN_SECRET").write_text("synthetic")
+        # Klucz i rejestr wystawcy OAuth LOCAL (ADR 0025), jak po make secrets-init.
+        subprocess.run([sys.executable, str(REPO / "bin/oauth_local.py"), "sync", str(self.secrets)],
+                       check=True, capture_output=True)
 
     def check(self, extra_env=None):
         return self.run_tool([str(REPO / "bin/secrets"), "check", "full-ai"], extra_env)

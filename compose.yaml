@@ -67,6 +67,30 @@ services:
     logging: *bounded-logging
     networks: [event-map]
 
+  # Lokalny wystawca tokenów S2S (ADR 0025), tylko LOCAL, bez portu na hoście.
+  # Serwisy nie czekają na jego gotowość: stack bez AI startuje także przy jego błędzie.
+  oauth-local:
+    build:
+      context: ./docker/oauth-local
+    image: localhost/event-map/oauth-local:1
+    pull_policy: build
+    restart: unless-stopped
+    environment:
+      OAUTH_LOCAL_ISSUER: http://oauth-local:9400/
+    volumes:
+      - type: bind
+        source: ${EVENT_MAP_SECRETS_DIR:?Uruchom make secrets-init}/oauth-local
+        target: /run/oauth-local
+        read_only: true
+    healthcheck:
+      # 503 z nazwami brakujących pozycji, gdy brak klucza lub rejestru (bez wartości).
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9400/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    logging: *bounded-logging
+    networks: [event-map]
+
   event-ai:
     build:
       context: ${EVENT_AI_PATH:-../event-ai}
@@ -88,8 +112,14 @@ services:
       EVENT_AI_ENVIRONMENT: local
       NTY_INGESTION_BASE_URL: http://next-to-you:8100
       NTY_MCP_BASE_URL: http://next-to-you:8100
-      NTY_MCP_OAUTH_TOKEN_URL: ${NTY_MCP_OAUTH_TOKEN_URL:-}
-      NTY_MCP_OAUTH_AUDIENCE: ${NTY_MCP_OAUTH_AUDIENCE:-}
+      # S2S OAuth LOCAL (ADR 0025): wystawca oauth-local; audience i scope zgodne z bin/oauth_local.py.
+      EVENT_AI_AUTH_ISSUER: http://oauth-local:9400/
+      EVENT_AI_AUTH_JWKS_URL: http://oauth-local:9400/.well-known/jwks.json
+      EVENT_AI_AUTH_AUDIENCE: https://event-map-ai/api
+      EVENT_AI_AUTH_REQUIRED_SCOPE: ai:event-search
+      NTY_MCP_OAUTH_TOKEN_URL: http://oauth-local:9400/oauth/token
+      NTY_MCP_OAUTH_AUDIENCE: https://next-to-you/api
+      NTY_MCP_OAUTH_SCOPE: events:search
       STAGE_N_SMOKE_EVENTMAP_BASE_URL: http://event-ai:8000
       STAGE_N_SMOKE_NTY_READ_URL: http://next-to-you:8100
       CRAWL4_AI_BASE_DIRECTORY: /tmp
@@ -130,6 +160,15 @@ services:
       AI_SEARCH_ENABLED: ${AI_SEARCH_ENABLED:-true}
       AI_SEARCH_REDIS_ENABLED: ${AI_SEARCH_REDIS_ENABLED:-true}
       NTY_EVENTMAP_AI_BASE_URL: http://event-ai:8000
+      # S2S OAuth LOCAL (ADR 0025). NTY_S2S_SCOPE zawiera też scope MCP, bo weryfikator
+      # przyjmuje dowolny scope z listy, a /api/mcp nie ma własnego (ograniczenie kontraktu).
+      NTY_EVENTMAP_AI_OAUTH_TOKEN_URL: http://oauth-local:9400/oauth/token
+      NTY_EVENTMAP_AI_OAUTH_AUDIENCE: https://event-map-ai/api
+      NTY_EVENTMAP_AI_OAUTH_SCOPE: ai:event-search
+      NTY_S2S_ISSUER: http://oauth-local:9400/
+      NTY_S2S_JWK_SET_URI: http://oauth-local:9400/.well-known/jwks.json
+      NTY_S2S_AUDIENCE: https://next-to-you/api
+      NTY_S2S_SCOPE: events:ingest event-data.ingest-authorize events:search
       MAIL_SENDER_HOST: mailhog
       MAIL_SENDER_PORT: 1025
       MAIL_SENDER_USERNAME: local

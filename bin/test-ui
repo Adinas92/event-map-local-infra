@@ -21,8 +21,8 @@ from stack_lock import stack_lock, inherited_fd
 
 ROOT = Path(__file__).resolve().parents[1]
 SYNTHETIC_DIR = ROOT / '.synthetic-seed'
-SERVICES = ('postgres', 'qdrant', 'redis', 'mailhog', 'event-ai', 'next-to-you', 'next-to-you-ui')
-HEALTH = {'postgres', 'redis', 'event-ai', 'next-to-you', 'next-to-you-ui'}
+SERVICES = ('postgres', 'qdrant', 'redis', 'mailhog', 'oauth-local', 'event-ai', 'next-to-you', 'next-to-you-ui')
+HEALTH = {'postgres', 'redis', 'oauth-local', 'event-ai', 'next-to-you', 'next-to-you-ui'}
 IMAGE = 'mcr.microsoft.com/playwright:v1.60.0-noble'
 
 

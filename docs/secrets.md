@@ -18,6 +18,9 @@ Nazwa pliku jest nazwą ustawienia, np.:
 │   └── LLM_API_KEY
 ├── next-to-you/
 │   └── NTY_EVENTMAP_AI_OAUTH_CLIENT_SECRET
+├── oauth-local/
+│   ├── signing_key.pem
+│   └── clients.json
 └── playwright/
     └── PLAYWRIGHT_AUTH_PASSWORD
 ```
@@ -55,6 +58,7 @@ dla backendu i również nigdy go nie wypisuje.
 
 - `core` — minimalny start i lokalne logowanie;
 - `full-ai` — komunikacja S2S oraz co najmniej jeden provider LLM;
+  poświadczenia klientów S2S generuje `make secrets-init`, jeśli ich brak;
 - `e2e-auth` — konto dla testów Playwright wymagających logowania;
 - `optional` — integracje niewymagane do podstawowego startu.
 
@@ -71,7 +75,7 @@ wartość `live` nie istnieje. Aby wymusić Claude, usuń linię z `.env` (lub z
 
 - `make secrets-check PROFILE=full-ai` pomija wymaganie `ai-provider` (brak
   `LLM_API_KEY`) i wypisuje linię `SKIP ai-provider` z powodem. Bez przełącznika
-  nadal jest `MISSING ai-provider`. Wymagania OAuth S2S profilu `full-ai` zostają.
+  nadal jest `MISSING ai-provider`. Kontrola rejestru wystawcy OAuth LOCAL profilu `full-ai` zostaje.
 - `bin/compose` dokłada `compose.deterministic-ai.yaml`: `event-ai` dostaje
   `LLM_PROVIDER=scripted`, `AI_EVENT_SEARCH_LLM_PROVIDER=scripted`,
   `EVENT_AI_ENVIRONMENT=local`, `LLM_SCRIPT_PATH=/run/llm-scripts/<LLM_SCRIPT_FILE>`
@@ -124,3 +128,22 @@ do magazynu sekretów.
 Istniejący helper udostępnia opt-in `bin/secrets oci sync|compose`.
 [Procedura OCI](oci-configuration.md) używa oddzielnych generacji i przypiętych
 wersji. Nie nadpisuje istniejącego katalogu sekretów lokalnego stacku.
+
+## Wystawca OAuth LOCAL
+
+Katalog `oauth-local/` należy do kontenera `oauth-local` (ADR 0025) i jest
+montowany tylko do odczytu. `signing_key.pem` to klucz RSA podpisu tokenów
+LOCAL, tworzony raz przez `make secrets-init` (OpenSSL). `clients.json` jest
+pochodną plików klientów serwisów (`next-to-you/NTY_EVENTMAP_AI_OAUTH_*`,
+`event-ai/NTY_MCP_OAUTH_*`): zawiera `client_id`, skrót SHA-256 sekretu,
+audience i scope, bez sekretu w jawnej postaci. Klientów można ustawić tak
+samo jak w DEV albo zostawić wartości wygenerowane przez `make secrets-init`.
+
+- Po zmianie pliku klienta uruchom `make secrets-init` i zrestartuj serwis,
+  który go używa (`next-to-you` albo `event-ai` czytają poświadczenia przy
+  starcie); `oauth-local` czyta rejestr przy każdym żądaniu.
+  `make secrets-check PROFILE=full-ai` nie zmienia plików i zgłasza `MISSING`
+  albo `MISMATCH` z nazwą pozycji.
+- Po wymianie klucza zrestartuj `event-ai`, bo trzyma JWKS w pamięci.
+- Wystawca nie loguje sekretów, tokenów ani treści żądań. Odrzucony sekret
+  daje `401 invalid_client` i log z nazwą pliku klienta.
