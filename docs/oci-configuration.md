@@ -18,6 +18,10 @@ pozostaje jawnym trybem. Pełna procedura IAM, migracji i odbioru jest w
 | generacje (`EVENT_MAP_OCI_ROOT`) | `~/.config/event-map/oci-config/local/<serwis>/` |
 | profil OCI CLI (`EVENT_MAP_OCI_PROFILE`, `EVENT_MAP_OCI_AUTH`) | `EVENT-MAP-SETUP`, `security_token` |
 
+`ensure` tylko czyta Vault. Domyślny profil `EVENT-MAP-SETUP` ma jednak dziś także
+prawo zapisu, więc nie spełnia zasady najmniejszych uprawnień. Profil tylko do odczytu
+ustawisz przez `EVENT_MAP_OCI_PROFILE`.
+
 Bieżąca generacja (`current`) jest używana bez pobierania, gdy: zgadza się dokładnie
 z descriptorem (bundle, `version_number`, nazwy, suma katalogu), ma wszystkie
 wymagane pliki `0600` w katalogu `0700` i sumę `files_sha256` zapisaną przy
