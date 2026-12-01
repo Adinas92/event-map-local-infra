@@ -290,7 +290,7 @@ class LocalConfigTest(unittest.TestCase):
 
     def test_env_check_blocks_stale_overrides(self):
         env = self.base / ".env"
-        env.write_text("COMPOSE_PROJECT_NAME=event-map-local\nLLM_PROVIDER=ollama\n"
+        env.write_text("COMPOSE_PROJECT_NAME=event-map-local\nLLM_PROVIDER=ollama\n"  # pragma: allowlist secret -- synthetic .env names, no value
                        "EVENT_AI_PATH=../removed-worktree\nNEXT_TO_YOU_PATH=" + str(self.base) + "\nLEGACY_FLAG=1\n")
         errors, warnings = lc.env_check(env, REPO / ".env.example", repo=self.base)
         self.assertEqual(errors, ["LLM_PROVIDER: jedynym dostawcą jest anthropic",
@@ -452,7 +452,7 @@ class LocalUpTest(unittest.TestCase):
             "        print('BLOCKED: OCI_READ_FAILED', file=sys.stderr); sys.exit(int(os.environ['STUB_FAIL']))\n"
             "    print('READY local event-ai synced generation=x')\n"
             "    print('CHANGED ' + os.environ.get('STUB_CHANGED', '-'))\n")
-        (self.repo / ".env").write_text("COMPOSE_PROJECT_NAME=event-map-synthetic\n")
+        (self.repo / ".env").write_text("COMPOSE_PROJECT_NAME=event-map-synthetic\n")  # pragma: allowlist secret -- synthetic project name, no value
 
     def stub(self, name, body):
         path = self.repo / "bin" / name
