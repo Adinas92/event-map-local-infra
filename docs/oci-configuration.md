@@ -123,7 +123,9 @@ zawierać `EVENT_AI_AUTH_ISSUER`, `EVENT_AI_AUTH_JWKS_URL`, `NTY_MCP_OAUTH_TOKEN
 i `NTY_MCP_OAUTH_AUDIENCE`, a bundle LOCAL `next-to-you` `NTY_EVENTMAP_AI_OAUTH_TOKEN_URL`
 oraz `NTY_S2S_ISSUER`, `NTY_S2S_JWK_SET_URI`, `NTY_S2S_AUDIENCE` i `NTY_S2S_SCOPE`,
 z wartościami jak w `compose.yaml`. Kontener `oauth-local` czyta klucz i rejestr
-z lokalnego katalogu sekretów niezależnie od nakładki.
+z lokalnego katalogu sekretów niezależnie od nakładki, więc pliki klientów
+(`next-to-you/NTY_EVENTMAP_AI_OAUTH_*`, `event-ai/NTY_MCP_OAUTH_*`) muszą tam
+mieć te same wartości co w bundle LOCAL; inaczej token kończy się `401 invalid_client`.
 Nie przekazuj dodatkowego overlayu przywracającego stare env. Runner Playwright
 pozostaje poza migracją aplikacji; jego osobne dane nie są pobierane przez importer.
 

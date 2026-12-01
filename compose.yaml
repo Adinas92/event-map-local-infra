@@ -82,6 +82,12 @@ services:
         source: ${EVENT_MAP_SECRETS_DIR:?Uruchom make secrets-init}/oauth-local
         target: /run/oauth-local
         read_only: true
+    healthcheck:
+      # 503 z nazwami brakujących pozycji, gdy brak klucza lub rejestru (bez wartości).
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9400/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
     logging: *bounded-logging
     networks: [event-map]
 

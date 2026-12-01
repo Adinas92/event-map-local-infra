@@ -120,12 +120,17 @@ class RegistryTest(SecretsRootMixin, unittest.TestCase):
 
     def test_bin_secrets_check_full_ai_reports_registry(self):
         env = {**os.environ, "EVENT_MAP_SECRETS_DIR": str(self.root), "EVENT_MAP_ENV_FILE": str(self.root / "none.env")}
-        result = subprocess.run([str(REPO / "bin/secrets"), "check", "full-ai"], env=env, capture_output=True, text=True)
-        # init generuje klientów i klucz; brakuje tylko klucza dostawcy LLM.
-        self.assertNotIn("MISSING event-ai/NTY_MCP_OAUTH", result.stdout)
+        secrets_tool = str(REPO / "bin/secrets")
+        before = subprocess.run([secrets_tool, "check", "full-ai"], env=env, capture_output=True, text=True)
+        # check nie generuje plików, więc widzi braki klucza i klientów.
+        self.assertIn("MISSING oauth-local/signing_key.pem", before.stdout)
+        self.assertFalse((self.root / "oauth-local/clients.json").exists())
+        self.assertEqual(subprocess.run([secrets_tool, "init"], env=env, capture_output=True).returncode, 0)
+        result = subprocess.run([secrets_tool, "check", "full-ai"], env=env, capture_output=True, text=True)
+        # po init brakuje tylko klucza dostawcy LLM.
+        self.assertNotIn("NTY_MCP_OAUTH", result.stdout)
         self.assertNotIn("MISMATCH", result.stdout)
         self.assertIn("MISSING ai-provider", result.stdout)
-        self.assertTrue((self.root / "oauth-local/clients.json").is_file())
 
 
 class IssuerTest(SecretsRootMixin, unittest.TestCase):
@@ -255,6 +260,15 @@ class IssuerHttpTest(SecretsRootMixin, unittest.TestCase):
         self.assertEqual((status, error["error"]), (401, "invalid_client"))
         self.assertIn("event-ai/NTY_MCP_OAUTH_CLIENT_SECRET", "".join(logs.output))
         self.assertNotIn(secret, "".join(logs.output) + json.dumps(error))
+
+        for length in ("-1", "abc"):
+            request = urllib.request.Request(self.base + "/oauth/token", data=b"", method="POST",
+                                             headers={"Content-Length": length})
+            with self.subTest(length=length), self.assertLogs("oauth-local", level="WARNING"):
+                with self.assertRaises(urllib.error.HTTPError) as raised:
+                    urllib.request.urlopen(request, timeout=5)
+                with raised.exception:
+                    self.assertEqual(raised.exception.code, 400)
 
 
 class ComposeContractTest(unittest.TestCase):

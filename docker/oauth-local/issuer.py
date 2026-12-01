@@ -315,7 +315,12 @@ class Handler(BaseHTTPRequestHandler):
             self._send(404, {"error": "not_found"})
             return
         try:
-            length = int(self.headers.get("Content-Length") or 0)
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                raise TokenError(400, "invalid_request", "invalid Content-Length") from None
+            if length < 0:
+                raise TokenError(400, "invalid_request", "invalid Content-Length")
             if length > MAX_BODY_BYTES:
                 raise TokenError(413, "invalid_request", "request body too large")
             body = self.rfile.read(length)

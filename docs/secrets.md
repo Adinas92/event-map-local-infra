@@ -139,9 +139,11 @@ pochodną plików klientów serwisów (`next-to-you/NTY_EVENTMAP_AI_OAUTH_*`,
 audience i scope, bez sekretu w jawnej postaci. Klientów można ustawić tak
 samo jak w DEV albo zostawić wartości wygenerowane przez `make secrets-init`.
 
-- Po zmianie pliku klienta uruchom `make secrets-init`, a potem zrestartuj
-  `oauth-local`; `make secrets-check PROFILE=full-ai` zgłasza `MISSING` albo
-  `MISMATCH` z nazwą pozycji.
+- Po zmianie pliku klienta uruchom `make secrets-init` i zrestartuj serwis,
+  który go używa (`next-to-you` albo `event-ai` czytają poświadczenia przy
+  starcie); `oauth-local` czyta rejestr przy każdym żądaniu.
+  `make secrets-check PROFILE=full-ai` nie zmienia plików i zgłasza `MISSING`
+  albo `MISMATCH` z nazwą pozycji.
 - Po wymianie klucza zrestartuj `event-ai`, bo trzyma JWKS w pamięci.
 - Wystawca nie loguje sekretów, tokenów ani treści żądań. Odrzucony sekret
   daje `401 invalid_client` i log z nazwą pliku klienta.

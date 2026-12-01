@@ -7,6 +7,4 @@ COPY issuer.py smoke.py ./
 # Bez USER: pliki sekretów operatora mają tryb 0600 i właściciela hosta; na Linuksie
 # inny UID w kontenerze nie odczytałby ich z montowania tylko do odczytu.
 EXPOSE 9400
-HEALTHCHECK --interval=10s --timeout=3s --retries=6 \
-  CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9400/health', timeout=2)"]
 CMD ["python", "/app/issuer.py"]

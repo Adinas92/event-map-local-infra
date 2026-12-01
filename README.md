@@ -99,7 +99,7 @@ make smoke-oauth
 `make smoke-oauth` pobiera token obu klientów, wywołuje `event-ai` i MCP
 `next-to-you` oraz sprawdza odrzucenie tokenu z obcym podpisem. Wypisuje tylko
 PASS/FAIL i kody HTTP. Po `make secrets-set` lub `make secrets-remove` klienta
-OAuth uruchom `make secrets-init` i zrestartuj `oauth-local`. Brak klucza lub
+OAuth uruchom `make secrets-init` i zrestartuj `next-to-you` albo `event-ai`. Brak klucza lub
 rejestru pokazuje healthcheck `oauth-local` (nazwy pozycji, bez wartości), a
 odrzucony sekret — log `oauth-local` z nazwą pliku klienta. Nakładka
 `compose.oci.yaml` usuwa te ustawienia; w trybie OCI parametry OAuth LOCAL
