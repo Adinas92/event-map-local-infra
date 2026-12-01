@@ -84,13 +84,18 @@ def main() -> int:
     results: list[bool] = []
     expect(results, "oauth-local /health", request("GET", f"{ISSUER_URL}/health"), 200)
 
-    r2_url = f"{EVENT_AI_URL}/api/events/city/Warszawa"
+    # R2: to samo wywołanie co next-to-you przy wyszukiwaniu (kandydaci wektorowi).
+    r2_url = f"{EVENT_AI_URL}/api/events/vector-search"
+    r2_body = json.dumps({"query": "koncert", "limit": 3}).encode()
+    r2_headers = {"Content-Type": "application/json"}
     token = fetch_token("R2")
     results.append(token is not None)
     if token:
-        expect(results, "R2 event-ai z tokenem LOCAL", request("GET", r2_url, headers={"Authorization": f"Bearer {token}"}), 200)
-        expect(results, "R2 event-ai z obcym podpisem", request("GET", r2_url, headers={"Authorization": f"Bearer {forged(token)}"}), 401)
-    expect(results, "R2 event-ai bez tokenu", request("GET", r2_url), 401)
+        expect(results, "R2 event-ai z tokenem LOCAL",
+               request("POST", r2_url, r2_body, {**r2_headers, "Authorization": f"Bearer {token}"}), 200)
+        expect(results, "R2 event-ai z obcym podpisem",
+               request("POST", r2_url, r2_body, {**r2_headers, "Authorization": f"Bearer {forged(token)}"}), 401)
+    expect(results, "R2 event-ai bez tokenu", request("POST", r2_url, r2_body, r2_headers), 401)
 
     mcp_url = f"{NTY_URL}/api/mcp"
     initialize = json.dumps({
