@@ -53,8 +53,10 @@ pokazuje pełną tabelę oczekiwanych nazw jako `SET` albo `MISSING`.
    `next-to-you` i `next-to-you-ui` oraz skopiowanie do lokalnego katalogu sekretów
    wartości wspólnych z DEV (`LLM_API_KEY`, `IMAGE_API_KEY`, Google OAuth) i
    lokalnego klucza `CARTO_BASEMAPS_API_KEY`,
-3. start stacku, odtworzenie serwisów ze zmienioną konfiguracją i oczekiwanie na healthchecki,
-4. seed około 50 syntetycznych wydarzeń z datami od jutra (`make seed-synthetic`).
+3. kontrolę kompletu `make secrets-check PROFILE=full-ai` (brak klucza LLM albo klientów
+   `oauth-local` zatrzymuje start; bez klucza: `EVENT_MAP_AI_MODE=deterministic`),
+4. start stacku, odtworzenie serwisów ze zmienioną konfiguracją i oczekiwanie na healthchecki,
+5. seed około 50 syntetycznych wydarzeń z datami od jutra (`make seed-synthetic`).
 
 | Przełącznik | Działanie |
 | --- | --- |

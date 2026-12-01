@@ -293,7 +293,7 @@ def provision_local(service, kind, source_secret_id, compartment_id, vault_id, k
     if source_secret_id is not None:
         if not names:
             reject("NOTHING_TO_PROVISION")
-        values = read_bundle("dev", service, kind, source_secret_id, class_names, region, profile, auth, runner)
+        _, values = read_bundle("dev", service, kind, source_secret_id, class_names, region, profile, auth, runner)
         shared = {name: values[name] for name in names if name in values}
         if not shared:
             reject("NOTHING_TO_PROVISION")
@@ -305,14 +305,15 @@ def provision_local(service, kind, source_secret_id, compartment_id, vault_id, k
         version, present = current_version(secret_id, region, profile, auth, runner), sorted(shared)
     else:
         secret_id = target_secret_id
-        current = read_bundle("local", service, kind, secret_id, class_names, region, profile, auth, runner)
+        read_version, current = read_bundle("local", service, kind, secret_id, class_names, region, profile, auth, runner)
         if shared and any(current.get(name) != value for name, value in shared.items()):
             def merge(values):
                 values.update(shared)
                 return sorted(values)
             version, present = oci.bundle_update("local", service, kind, secret_id, region, profile, auth, merge, runner)
         else:
-            version, present = current_version(secret_id, region, profile, auth, runner), sorted(current)
+            # Nazwy i numer z tego samego odczytu.
+            version, present = read_version, sorted(current)
     if not class_required <= set(present):
         reject("REQUIRED_MISSING")
     write_descriptor(Path(descriptors), service, region, catalog,
@@ -322,11 +323,11 @@ def provision_local(service, kind, source_secret_id, compartment_id, vault_id, k
 
 
 def read_bundle(environment, service, kind, secret_id, class_names, region, profile, auth, runner):
-    """Wartości bieżącej wersji bundle (tylko w pamięci procesu)."""
+    """(wersja, wartości) bieżącej wersji bundle; wartości tylko w pamięci procesu."""
     version = current_version(secret_id, region, profile, auth, runner)
     bundle = {"class": kind, "secret_id": secret_id, "version_number": version, "names": class_names, "required": []}
-    return oci.fetch_bundle({"environment": environment, "service": service, "region": region}, bundle,
-                            profile, auth, runner)
+    return version, oci.fetch_bundle({"environment": environment, "service": service, "region": region}, bundle,
+                                     profile, auth, runner)
 
 
 def oci_json(command, runner, timeout=25, write=False):

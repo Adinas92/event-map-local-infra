@@ -86,7 +86,8 @@ nazwy spoza descriptora.
   bundle wyłącznie ze wspólnymi wartościami.
 
 Wartości trafiają do OCI wyłącznie przez prywatny plik `--from-json`; wynik zawiera
-nazwy skopiowane, OCID i numer wersji. Zapis to mutacja Vault: wykonuje ją operator
+nazwy skopiowane, OCID i numer wersji. Przypięcie jest odczytem i działa profilem
+`make up`. Dopisanie albo założenie bundle to mutacja Vault: wykonuje ją operator
 profilem z prawem zapisu w compartmencie LOCAL (`use secrets`, `use keys`, przy
 zakładaniu `manage secret-family`).
 
@@ -94,7 +95,7 @@ zakładaniu `manage secret-family`).
 ./bin/secrets local provision-local --service event-ai --class secret \
   --source-secret-id <OCID event-map-dev-event-ai-secret> \
   --target-secret-id <OCID event-map-local-event-ai-secret> \
-  --profile EVENT-MAP-SETUP --descriptors ~/.config/event-map/oci-descriptors
+  --profile <profil z prawem zapisu> --descriptors ~/.config/event-map/oci-descriptors
 ./bin/secrets local provision-local --service next-to-you --class parameter \
   --target-secret-id <OCID event-map-local-next-to-you-parameter> \
   --profile EVENT-MAP-SETUP --descriptors ~/.config/event-map/oci-descriptors
