@@ -28,7 +28,7 @@ class DatasetContractTest(unittest.TestCase):
 
     def test_size_and_synthetic_owner(self):
         generated = [e for e in self.dataset['events'] if e['key'].startswith(se.GENERATED_PREFIX)]
-        self.assertEqual(len(self.dataset['events']), 551)
+        self.assertEqual(len(self.dataset['events']), 549)
         self.assertEqual(len(generated), 500)
         self.assertTrue(self.dataset['owner']['email'].endswith('.invalid'))
         raw = se.DATASET_PATH.read_text(encoding='utf-8')
@@ -52,12 +52,14 @@ class DatasetContractTest(unittest.TestCase):
         self.assertEqual(len(inside('pragaCluster')), 3)
         self.assertGreater(len(inside('centerDense')), 5)
         self.assertNotIn(self.dataset['emptyCity']['slug'], {e['city'] for e in self.dataset['events']})
+        # Puste miasto jest obsługiwane (seed referencyjny), więc lista zwraca pustą stronę, a nie 400.
+        self.assertIn(self.dataset['emptyCity']['slug'], self.dataset['cities'])
 
     def test_ai_variants(self):
         count = lambda s: sum(s in e['scenarios'] for e in self.dataset['events'])
         self.assertGreaterEqual(count('ai-free-jazz-saturday-warsaw'), 5)
         self.assertEqual(count('ai-free-jazz-saturday-krakow'), 3)
-        self.assertLessEqual(count('ai-free-jazz-saturday-gdansk'), 2)
+        self.assertEqual(count('ai-free-jazz-saturday-gdansk'), 0)
 
     def test_description_injection_event(self):
         injected = [e for e in self.dataset['events'] if 'ai-description-injection' in e['scenarios']]
@@ -105,8 +107,8 @@ class DatasetContractTest(unittest.TestCase):
 class GeneratedBlockTest(unittest.TestCase):
     """Miesięczny blok `gen-*`: rdzeń bez zmian, determinizm, pokrycie dni i granice scenariuszy."""
 
-    # SHA-256 kanonicznego JSON rdzenia (fixtures/synthetic-events.json) sprzed dodania bloku.
-    CORE_SHA256 = '940c3ba4b91fc0411a0fc0962cb5f7177bb59386cb6d4f2638a97385ac5bb7d7'  # pragma: allowlist secret
+    # SHA-256 kanonicznego JSON rdzenia (fixtures/synthetic-events.json); zmiana rdzenia wymaga nowej wartości.
+    CORE_SHA256 = '6864603973e0c6742455818c69550334c9a4bf32c1224117973da5c19d0987cb'  # pragma: allowlist secret
 
     def setUp(self):
         self.dataset = se.load_dataset()
@@ -116,7 +118,7 @@ class GeneratedBlockTest(unittest.TestCase):
     def test_core_events_keys_and_uuids_unchanged(self):
         self.assertEqual(se.dataset_sha256(self.core), self.CORE_SHA256)
         self.assertEqual(self.core['datasetId'], 'synthetic-events-v1')
-        self.assertEqual(self.dataset['events'][:51], self.core['events'])
+        self.assertEqual(self.dataset['events'][:49], self.core['events'])
         self.assertFalse(any(e['key'].startswith(se.GENERATED_PREFIX) for e in self.core['events']))
 
     def test_generated_file_matches_generator(self):
