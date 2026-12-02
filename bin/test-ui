@@ -17,7 +17,7 @@ import uuid
 from datetime import datetime, timezone
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from stack_lock import stack_lock
+from stack_lock import describe_holders, stack_lock, wait_seconds
 
 ROOT = Path(__file__).resolve().parents[1]
 SYNTHETIC_DIR = ROOT / '.synthetic-seed'
@@ -191,8 +191,12 @@ def run(args):
             if path and (',' in str(path) or '\n' in str(path)):
                 raise Blocked('UNSUPPORTED_MOUNT_PATH')
         try:
-            lease = stack_lock()
+            lease = stack_lock(wait_seconds())
             lease.__enter__()
+        except BlockingIOError:
+            lease = None
+            describe_holders()
+            raise Blocked('STACK_BUSY_OR_LOCK_INVALID') from None
         except (OSError, ValueError):
             lease = None
             raise Blocked('STACK_BUSY_OR_LOCK_INVALID') from None

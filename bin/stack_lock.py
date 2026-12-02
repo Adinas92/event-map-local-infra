@@ -101,12 +101,14 @@ def stack_lock(wait=0):
         return
     previous = os.environ.get(KEY)
     fd = _open_lock()
+    acquired = False
     try:
         deadline = time.monotonic() + wait if wait > 0 else None
         while not _try_lock(fd):
             if deadline is None or time.monotonic() >= deadline:
                 raise StackBusy()
             time.sleep(1)
+        acquired = True
         token = secrets.token_hex(16)
         os.ftruncate(fd, 0)
         os.pwrite(fd, token.encode('ascii'), 0)
@@ -117,17 +119,30 @@ def stack_lock(wait=0):
             os.environ.pop(KEY, None)
         else:
             os.environ[KEY] = previous
+        if acquired:
+            # Clear the token so a leftover descendant cannot rejoin the next holder's lock.
+            os.ftruncate(fd, 0)
         os.close(fd)
 
 
-def _process_info(pid):
-    """(ppid, uid, executable basename) from ps, or None when the process is gone."""
-    result = subprocess.run(['ps', '-o', 'ppid=,uid=,comm=', '-p', str(pid)],
-                            capture_output=True, text=True, check=False)
-    parts = result.stdout.strip().split(None, 2)
-    if result.returncode or len(parts) != 3:
+def parse_ps_line(line):
+    """(ppid, uid, program basename) from a `ps -o ppid=,uid=,args=` line.
+
+    The program name comes from the first word of args, not from comm: Linux
+    truncates comm to 15 characters, which would hide the docker-credential- prefix.
+    Only that first word is kept; the remaining arguments are never used or printed.
+    """
+    parts = line.strip().split(None, 2)
+    if len(parts) != 3 or not parts[0].isdigit() or not parts[1].isdigit():
         return None
-    return int(parts[0]), int(parts[1]), os.path.basename(parts[2])
+    return int(parts[0]), int(parts[1]), os.path.basename(parts[2].split()[0])
+
+
+def _process_info(pid):
+    """(ppid, uid, program basename), or None when the process is gone."""
+    result = subprocess.run(['ps', '-o', 'ppid=,uid=,args=', '-p', str(pid)],
+                            capture_output=True, text=True, check=False)
+    return None if result.returncode else parse_ps_line(result.stdout)
 
 
 def _holder_pids(path):
@@ -135,6 +150,8 @@ def _holder_pids(path):
         result = subprocess.run(['lsof', '-t', '--', str(path)], capture_output=True, text=True, check=False)
         return sorted({int(line) for line in result.stdout.split() if line.isdigit()})
     pids = set()
+    if not os.path.exists(path):
+        return []
     target = os.stat(path)
     for fd_dir in Path('/proc').glob('[0-9]*/fd'):
         try:
@@ -186,10 +203,16 @@ def wait_seconds():
 
 
 def run_supervised(argv):
-    """Run argv while this process alone holds the lock; forward termination signals."""
+    """Run argv while this process alone holds the lock; forward termination signals.
+
+    SIGINT is ignored, not forwarded: Ctrl+C from a terminal already reaches the child
+    in the same foreground process group, and a second SIGINT makes `docker compose up`
+    force-kill containers. The supervisor keeps the lock until the child exits.
+    """
     child = subprocess.Popen(argv)
-    forwarded = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
-    previous = {sig: signal.signal(sig, lambda sig, _frame: child.send_signal(sig)) for sig in forwarded}
+    previous = {sig: signal.signal(sig, lambda sig, _frame: child.send_signal(sig))
+                for sig in (signal.SIGTERM, signal.SIGHUP)}
+    previous[signal.SIGINT] = signal.signal(signal.SIGINT, signal.SIG_IGN)
     try:
         code = child.wait()
         # Shell convention for a child stopped by a signal.

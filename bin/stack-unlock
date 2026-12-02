@@ -26,14 +26,18 @@ def still_target(pid, path):
 
 
 def stop(pid, path):
+    # Re-check right before each signal: the PID must still be the same orphaned helper holding the lock.
+    if not still_target(pid, path):
+        return False
     os.kill(pid, signal.SIGTERM)
     deadline = time.monotonic() + GRACE_SECONDS
     while time.monotonic() < deadline:
         if not still_target(pid, path):
-            return
+            return True
         time.sleep(0.2)
     # Re-checked just above: the same orphaned helper still holds the lock.
     os.kill(pid, signal.SIGKILL)
+    return True
 
 
 def main(argv):
@@ -53,10 +57,11 @@ def main(argv):
             print(f"WOULD STOP: PID {holder['pid']} ({holder['name']})")
             continue
         try:
-            stop(holder['pid'], path)
+            stopped = stop(holder['pid'], path)
         except ProcessLookupError:
-            pass
-        print(f"STOPPED: PID {holder['pid']} ({holder['name']})")
+            stopped = True
+        if stopped:
+            print(f"STOPPED: PID {holder['pid']} ({holder['name']})")
     others = [holder for holder in holders if not is_orphaned_helper(holder)]
     for holder in others:
         print(f"LEFT RUNNING: PID {holder['pid']} ({holder['name']}, PPID {holder['ppid']}) holds the stack lock")

@@ -183,6 +183,17 @@ class OrphanSelectionTests(unittest.TestCase):
             self.assertEqual(stack_lock_module.is_orphaned_helper(holder, uid), expected, holder)
 
 
+class ProcessNameTests(unittest.TestCase):
+    def test_program_name_comes_from_args_not_truncated_comm(self):
+        # Linux comm would be "docker-credenti" (15 characters); args keeps the full program path.
+        line = '    1   501 /usr/local/bin/docker-credential-secretservice get\n'
+        self.assertEqual(stack_lock_module.parse_ps_line(line), (1, 501, 'docker-credential-secretservice'))
+        self.assertEqual(stack_lock_module.parse_ps_line(' 1 501 docker-credential-desktop\n')[2],
+                         'docker-credential-desktop')
+        self.assertIsNone(stack_lock_module.parse_ps_line(''))
+        self.assertIsNone(stack_lock_module.parse_ps_line('x 501 docker-credential-desktop'))
+
+
 class StackUnlockTests(LockedTestCase):
     def hold_lock_in_orphaned_helper(self):
         # Simulates the old failure: an orphaned helper keeps an inherited lock descriptor.

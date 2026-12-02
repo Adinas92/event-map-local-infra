@@ -76,17 +76,17 @@ def prepare(source, target):
         link, real = target / name, source / name
         if link.is_symlink() and Path(os.readlink(link)) == real:
             continue
-        if link.is_symlink() or link.exists():
-            if not link.is_symlink():
-                raise ValueError(f'unexpected {name} in stack Docker config directory')
-            link.unlink()
-        if real.exists():
-            try:
-                link.symlink_to(real)
-            except FileExistsError:
-                # A concurrent checkout created the same link first.
-                if not (link.is_symlink() and Path(os.readlink(link)) == real):
-                    raise
+        if link.exists() and not link.is_symlink():
+            raise ValueError(f'unexpected {name} in stack Docker config directory')
+        if not real.exists():
+            if link.is_symlink():
+                link.unlink()
+            continue
+        # Atomic swap: a parallel docker call never sees the link missing.
+        temporary = target / f'.{name}-{os.getpid()}'
+        temporary.unlink(missing_ok=True)
+        temporary.symlink_to(real)
+        os.replace(temporary, link)
     (target / MARKER).write_text('managed by event-map-local-infra bin/docker_config.py\n')
     descriptor, temporary = tempfile.mkstemp(dir=target, prefix='.config-')
     with os.fdopen(descriptor, 'w') as handle:
