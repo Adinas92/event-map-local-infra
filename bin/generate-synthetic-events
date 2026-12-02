@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Generuje miesięczny blok wydarzeń `gen-*` obok rdzenia syntetycznego zestawu.
+
+Użycie: ./bin/generate-synthetic-events [--check]. Bez flagi zapisuje
+fixtures/synthetic-events-generated.json; z --check kończy się kodem 1, gdy zapisany
+plik różni się od wyniku generatora.
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
+import synthetic_events as se
+import synthetic_generated as sg
+
+
+def render(dataset_path=se.DATASET_PATH):
+    core = json.loads(Path(dataset_path).read_text(encoding='utf-8'))
+    block = {'schemaVersion': 1, 'generator': 'lib/synthetic_generated.py',
+             'events': sg.generate(core['events'], core['areas'])}
+    return json.dumps(block, ensure_ascii=False, indent=1) + '\n'
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument('--check', action='store_true', help='porównaj z zapisanym plikiem bez zapisu')
+    args = parser.parse_args(argv)
+    target = se.generated_path()
+    text = render()
+    if args.check:
+        current = target.read_text(encoding='utf-8') if target.exists() else ''
+        if current != text:
+            print('GENERATED_OUT_OF_DATE: uruchom ./bin/generate-synthetic-events', file=sys.stderr)
+            return 1
+        print('OK')
+        return 0
+    target.write_text(text, encoding='utf-8')
+    se.load_dataset()
+    print(json.dumps({'written': str(target.relative_to(se.ROOT)), 'events': len(json.loads(text)['events'])}))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

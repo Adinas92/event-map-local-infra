@@ -13,6 +13,8 @@ from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 DATASET_PATH = ROOT / 'fixtures/synthetic-events.json'
+# Miesięczny blok wydarzeń `gen-*` z `synthetic_generated.py`, ładowany razem z rdzeniem.
+GENERATED_SUFFIX = '-generated.json'
 IMAGES_DIR = ROOT / 'fixtures/images'
 # Ścieżka pod którą UI serwuje zdjęcia zestawu (montowanie w compose.yaml).
 IMAGE_URL_PREFIX = '/images/seed/'
@@ -36,6 +38,12 @@ EVENT_KEYS = {'key', 'image', 'title', 'description', 'categories', 'access', 'p
               'latitude', 'longitude', 'outdoor', 'schedule', 'scenarios'}
 MAX_IMAGE_BYTES = 600 * 1024
 MAX_EVENT_MINUTES = 7 * 24 * 60
+GENERATED_PREFIX = 'gen-'
+CORE_SIZE = (40, 60)
+# Rdzeń plus miesięczny blok; każdy dzień 1–30 po seedzie ma co najmniej tyle wydarzeń.
+DATASET_SIZE = (40, 700)
+DAILY_MINIMUM = 15
+DAILY_DAYS = 30
 # Rodzina wersji zestawu: rekordy i punkty każdej wersji należą do tego samego właściciela,
 # więc nowa wersja ukrywa i usuwa wydarzenia poprzedniej zamiast je dublować.
 SOURCE_FAMILY = 'synthetic-seed-v%'
@@ -59,8 +67,21 @@ def image_url(item):
     return f"{IMAGE_URL_PREFIX}{item['image']}.jpg"
 
 
+def generated_path(path=DATASET_PATH):
+    path = Path(path)
+    return path.with_name(path.stem + GENERATED_SUFFIX)
+
+
 def load_dataset(path=DATASET_PATH):
-    return validate_dataset(json.loads(Path(path).read_text(encoding='utf-8')))
+    """Rdzeń zestawu i (jeśli istnieje) wygenerowany obok blok `gen-*` jako jeden zestaw."""
+    dataset = json.loads(Path(path).read_text(encoding='utf-8'))
+    extra = generated_path(path)
+    if extra.exists():
+        block = json.loads(extra.read_text(encoding='utf-8'))
+        require(isinstance(block, dict) and set(block) == {'schemaVersion', 'generator', 'events'}
+                and block['schemaVersion'] == 1 and isinstance(block['events'], list), 'GENERATED_SHAPE')
+        dataset = dict(dataset, events=dataset['events'] + block['events'])
+    return validate_dataset(dataset)
 
 
 def dataset_sha256(dataset):
@@ -138,7 +159,9 @@ def validate_dataset(dataset):
                 and area['south'] < area['north'] and area['west'] < area['east'], 'DATASET_AREA')
     require({'pragaCluster', 'centerDense', 'emptyArea'} <= set(dataset['areas']), 'DATASET_AREA')
     events = dataset['events']
-    require(isinstance(events, list) and 40 <= len(events) <= 60, 'DATASET_SIZE')
+    require(isinstance(events, list) and DATASET_SIZE[0] <= len(events) <= DATASET_SIZE[1], 'DATASET_SIZE')
+    core = [e for e in events if not str(e.get('key', '')).startswith(GENERATED_PREFIX)]
+    require(CORE_SIZE[0] <= len(core) <= CORE_SIZE[1], 'DATASET_SIZE')
     for event in events:
         _validate_event(event, dataset)
     keys = [e['key'] for e in events]
@@ -183,6 +206,39 @@ def _validate_coverage(dataset):
     # Warszawą, żeby nie zmieniać list-map-consistency ani obszarów mapy.
     injected = [e for e in events if 'ai-description-injection' in e['scenarios']]
     require(len(injected) == 1 and injected[0]['city'] != 'warsaw', 'COVERAGE_DESCRIPTION_INJECTION')
+    _validate_generated(dataset)
+
+
+def _validate_generated(dataset):
+    """Blok `gen-*`: poza obszarami testów mapy, bez jazzu, tylko daty względne od dnia 1 do 30."""
+    generated = [e for e in dataset['events'] if e['key'].startswith(GENERATED_PREFIX)]
+    if not generated:
+        return
+    areas = dataset['areas']
+    require(not any(in_area(e, areas[name]) for e in generated for name in ('pragaCluster', 'centerDense', 'emptyArea')),
+            'COVERAGE_GENERATED_AREA')
+    require(not any('jazz' in json.dumps([e['title'], e['description']]).lower() or e['scenarios'] not in
+                    ([], ['list-map-consistency']) for e in generated), 'COVERAGE_GENERATED_SCENARIO')
+    require(all(e['schedule'].get('dayOffset', 0) in range(1, DAILY_DAYS + 1) for e in generated),
+            'COVERAGE_GENERATED_DAYS')
+    require(all(('list-map-consistency' in e['scenarios']) == (e['city'] == 'warsaw') for e in generated),
+            'COVERAGE_GENERATED_SCENARIO')
+    for weekday in range(1, 8):
+        counts = daily_counts(dataset['events'], weekday)
+        require(min(counts[day] for day in range(1, DAILY_DAYS + 1)) >= DAILY_MINIMUM, 'COVERAGE_DAILY')
+
+
+def daily_counts(events, run_weekday):
+    """Liczba wydarzeń startujących w dniu N po dniu seeda, gdy seed rusza w dzień tygodnia ISO."""
+    counts = {}
+    for e in events:
+        schedule = e['schedule']
+        if 'dayOffset' in schedule:
+            day = schedule['dayOffset']
+        else:
+            day = (schedule['weekday'] - run_weekday) % 7 or 7
+        counts[day] = counts.get(day, 0) + 1
+    return {day: counts.get(day, 0) for day in range(1, max(counts) + 1)}
 
 
 def event_uuid(dataset, key, kind='event'):
