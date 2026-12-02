@@ -23,11 +23,11 @@ Plik [`fixtures/synthetic-events-generated.json`](../fixtures/synthetic-events-g
 zawiera 500 wydarzeń z kluczami `gen-<rodzaj>-<miasto>-<nnn>`, np. `gen-yoga-warsaw-007`.
 Seed ładuje go razem z plikiem zestawu jako jeden zestaw (ten sam `datasetId`, ten sam
 właściciel, jeden katalog). Blok zapewnia, że każdy z 30 dni po dniu seeda ma co najmniej
-15 wydarzeń, średnio ok. 18. Najwięcej ma najbliższa sobota, bo tego dnia są też 12 sobotnich
+15 wydarzeń, średnio ok. 18. Najwięcej ma najbliższa sobota, bo tego dnia są też 11 sobotnich
 wydarzeń scenariuszy jazzowych.
 
 - Daty: tylko `dayOffset` od 1 do 30. Dni 1–7 mają po 15 wydarzeń bloku, pozostałe 17 albo 18.
-- Miasta: 350 wydarzeń w Warszawie (70%), 75 w Krakowie, 75 we Wrocławiu. Gdańsk bez zmian.
+- Miasta: 350 wydarzeń w Warszawie (70%), 75 w Krakowie, 75 we Wrocławiu. Gdańsk bez wydarzeń (puste miasto).
 - Rodzaje: ok. 40 rodzajów (teatr, kino, stand-up, koncerty, kluby, taniec, sport, warsztaty,
   spacery, targi, wydarzenia dla dzieci, kursy pierwszej pomocy), mieszanka FREE/PAID/UNKNOWN.
   Blok nie zawiera jazzu, więc scenariusze darmowego jazzu w sobotę mają te same liczności.
