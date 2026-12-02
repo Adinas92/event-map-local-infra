@@ -49,12 +49,14 @@ class DatasetContractTest(unittest.TestCase):
         self.assertEqual(len(inside('pragaCluster')), 3)
         self.assertGreater(len(inside('centerDense')), 5)
         self.assertNotIn(self.dataset['emptyCity']['slug'], {e['city'] for e in self.dataset['events']})
+        # Puste miasto jest obsługiwane (seed referencyjny), więc lista zwraca pustą stronę, a nie 400.
+        self.assertIn(self.dataset['emptyCity']['slug'], self.dataset['cities'])
 
     def test_ai_variants(self):
         count = lambda s: sum(s in e['scenarios'] for e in self.dataset['events'])
         self.assertGreaterEqual(count('ai-free-jazz-saturday-warsaw'), 5)
         self.assertEqual(count('ai-free-jazz-saturday-krakow'), 3)
-        self.assertLessEqual(count('ai-free-jazz-saturday-gdansk'), 2)
+        self.assertEqual(count('ai-free-jazz-saturday-gdansk'), 0)
 
     def test_description_injection_event(self):
         injected = [e for e in self.dataset['events'] if 'ai-description-injection' in e['scenarios']]

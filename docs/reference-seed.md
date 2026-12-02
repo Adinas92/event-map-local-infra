@@ -61,6 +61,5 @@ stanu. Zaloguj się ponownie po nadaniu roli, bo sesja zawiera role z chwili log
 
 - Podman: warunek `service_completed_successfully` w `podman-compose` nie był
   sprawdzony; silnik pozostaje opcjonalny i wymaga osobnej walidacji.
-- Miasto `emptyCity` zestawu (Berlin) nie jest seedowane, tak jak w seedzie wydarzeń.
 - Seed nie rozpoznaje środowiska. Działa tylko w sieci Compose lokalnego stacku;
   nie uruchamiaj go na TEST ani PROD.

@@ -131,8 +131,9 @@ def validate_dataset(dataset):
     for slug, city in dataset['cities'].items():
         require(re.fullmatch(r'[a-z]+', slug) and set(city) == {'pl', 'en', 'latitude', 'longitude'}, 'DATASET_CITY')
     empty_city = dataset['emptyCity']
+    # Puste miasto jest obsługiwanym miastem (seed referencyjny wstawia je do `cities`) bez wydarzeń.
     require(set(empty_city) == {'slug', 'pl', 'en', 'latitude', 'longitude'}
-            and empty_city['slug'] not in dataset['cities'], 'DATASET_EMPTY_CITY')
+            and empty_city['slug'] in dataset['cities'], 'DATASET_EMPTY_CITY')
     for area in dataset['areas'].values():
         require(set(area) == {'description', 'south', 'west', 'north', 'east'}
                 and area['south'] < area['north'] and area['west'] < area['east'], 'DATASET_AREA')

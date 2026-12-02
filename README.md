@@ -57,7 +57,7 @@ pokazuje pełną tabelę oczekiwanych nazw jako `SET` albo `MISSING`.
    `oauth-local` zatrzymuje start; bez klucza: `EVENT_MAP_AI_MODE=deterministic`),
 4. start stacku, odtworzenie serwisów ze zmienioną konfiguracją, seed danych referencyjnych
    (miasta i role, serwis `reference-seed`, także przy `SEED=0`) i oczekiwanie na healthchecki,
-5. seed 51 syntetycznych wydarzeń z datami od jutra (`make seed-synthetic`).
+5. seed 49 syntetycznych wydarzeń z datami od jutra (`make seed-synthetic`).
 
 | Przełącznik | Działanie |
 | --- | --- |
@@ -226,7 +226,7 @@ dokładny plan punktów/chunków. Nie wykonuje się automatycznie z testami; pot
 indeksacji nie zastępuje weryfikacji przez UI. Kontrakt, ograniczenia i cleanup opisuje
 [procedura własnego indeksu fixture](docs/fixture-index.md).
 
-Stały syntetyczny zestaw 51 wydarzeń do ręcznych testów i e2e ładuje
+Stały syntetyczny zestaw 49 wydarzeń do ręcznych testów i e2e ładuje
 `make seed-synthetic` (albo `./bin/seed-synthetic-events --project <projekt>`).
 Treść jest wersjonowana, a daty przesuwają się w przyszłość przy każdym uruchomieniu.
 Seed jest idempotentny w bazie i w Qdrant i zapisuje katalog
