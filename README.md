@@ -57,7 +57,8 @@ pokazuje pełną tabelę oczekiwanych nazw jako `SET` albo `MISSING`.
    `oauth-local` zatrzymuje start; bez klucza: `EVENT_MAP_AI_MODE=deterministic`),
 4. start stacku, odtworzenie serwisów ze zmienioną konfiguracją, seed danych referencyjnych
    (miasta i role, serwis `reference-seed`, także przy `SEED=0`) i oczekiwanie na healthchecki,
-5. seed 551 syntetycznych wydarzeń z datami od jutra na co najmniej 30 dni (`make seed-synthetic`).
+5. seed 551 syntetycznych wydarzeń z datami od jutra na co najmniej 30 dni (`make seed-synthetic`);
+   pierwszy seed trwa ok. 4 min (embeddingi), ponowny ok. 2 min, `SEED=0` go pomija.
 
 | Przełącznik | Działanie |
 | --- | --- |

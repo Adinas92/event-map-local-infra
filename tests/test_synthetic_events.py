@@ -122,7 +122,6 @@ class GeneratedBlockTest(unittest.TestCase):
     def test_generated_file_matches_generator(self):
         block = json.loads(se.generated_path().read_text(encoding='utf-8'))
         self.assertEqual(block['events'], sg.generate(self.core['events'], self.core['areas']))
-        self.assertEqual(sg.generate(self.core['events'], self.core['areas']), block['events'])
 
     def test_city_share_and_days(self):
         cities = {city: sum(e['city'] == city for e in self.generated) for city in ('warsaw', 'krakow', 'wroclaw')}
@@ -136,6 +135,9 @@ class GeneratedBlockTest(unittest.TestCase):
             month = [counts[day] for day in range(1, 31)]
             self.assertGreaterEqual(min(month), se.DAILY_MINIMUM, weekday)
             self.assertGreaterEqual(sum(month) / 30, 18, weekday)
+            # Najwięcej wydarzeń ma najbliższa sobota (sobotnie wydarzenia scenariuszy jazzowych).
+            saturday = (6 - weekday) % 7 or 7
+            self.assertEqual(max(month), counts[saturday], weekday)
 
     def test_generated_events_stay_out_of_test_areas_and_scenarios(self):
         for event in self.generated:
@@ -163,6 +165,15 @@ class GeneratedBlockTest(unittest.TestCase):
         next(e for e in jazz['events'] if e['key'].startswith(se.GENERATED_PREFIX))['title']['pl'] = 'Jazz w parku'
         with self.assertRaisesRegex(se.DatasetError, 'COVERAGE_GENERATED_SCENARIO'):
             se.validate_dataset(jazz)
+
+    def test_outdoor_kinds_use_matching_places(self):
+        for event in self.generated:
+            kind = event['key'][len(se.GENERATED_PREFIX):].rsplit('-', 2)[0]
+            allowed = sg.KIND_PLACES.get(kind)
+            if event['outdoor'] and allowed:
+                self.assertIn(sg.PLACE_TYPES.get(event['venue'], 'park'), allowed, event['key'])
+            if event['access'] != 'PAID':
+                self.assertNotIn('w cenie', event['description']['pl'], event['key'])
 
     def test_contract_rejects_thin_day(self):
         thin = copy.deepcopy(self.dataset)

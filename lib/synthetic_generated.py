@@ -161,8 +161,8 @@ KINDS = [
        'Indoor climbing session with an instructor, equipment provided.')]),
     ('kayak', 'kayak', ['SPORT'], True, None, ('10:00', '11:00', '15:00'), 150, (1, 8, 1), (40, 90), 2,
      [('Spływ kajakowy', 'Kayak trip'), ('Kajaki dla początkujących', 'Kayaking for beginners')],
-     [('Spływ kajakowy z instruktorem, kapoki i sprzęt w cenie.',
-       'Guided kayak trip, life jackets and equipment included.')]),
+     [('Spływ kajakowy z instruktorem, kapoki i sprzęt na miejscu.',
+       'Guided kayak trip, life jackets and equipment provided on site.')]),
     ('volleyball', 'volleyball', ['SPORT_GAMES'], False, ('Hala Sportowa Synthetic', 'Synthetic Sports Hall'), ('18:00', '19:30'),
      120, (5, 4, 1), (15, 30), 3,
      [('Amatorska siatkówka', 'Amateur volleyball'), ('Turniej siatkówki', 'Volleyball tournament')],
@@ -222,10 +222,9 @@ KINDS = [
        'Informal coffee meetup for people who want to meet others from the area.')]),
     ('exhibition', 'exhibition', ['PAINT'], False, ('Galeria Synthetic', 'Synthetic Gallery'), ('11:00', '12:00', '17:00'), 240,
      (4, 4, 2), (15, 35), 4,
-     [('Wystawa malarstwa', 'Painting exhibition'), ('Oprowadzanie po wystawie', 'Guided exhibition tour'),
-      ('Wernisaż młodych artystów', 'Young artists opening')],
-     [('Wystawa prac współczesnych artystów z oprowadzaniem kuratorskim.',
-       'Exhibition of contemporary artists with a curator-led tour.')]),
+     [('Wystawa rzeźby', 'Sculpture exhibition'), ('Oprowadzanie po galerii rzeźby', 'Guided sculpture gallery tour'),
+      ('Rzeźba dawna i nowa', 'Old and new sculpture')],
+     [('Wystawa rzeźby z oprowadzaniem kuratorskim.', 'Sculpture exhibition with a curator-led tour.')]),
     ('sketching', 'painting', ['PAINT'], False, ('Pracownia Synthetic', 'Synthetic Studio'), ('17:00', '18:00'), 120,
      (3, 6, 1), (40, 90), 2,
      [('Warsztaty rysunku', 'Drawing workshop'), ('Szkicowanie dla dorosłych', 'Sketching for adults')],
@@ -234,8 +233,8 @@ KINDS = [
     ('ceramics', 'ceramics', ['PAINT'], False, ('Pracownia Ceramiki Synthetic', 'Synthetic Ceramics Studio'), ('11:00', '17:30'),
      150, (1, 8, 1), (80, 160), 3,
      [('Warsztaty ceramiki', 'Pottery workshop'), ('Toczenie na kole garncarskim', 'Wheel throwing class')],
-     [('Warsztaty lepienia z gliny dla początkujących, wypał w cenie.',
-       'Beginner clay workshop, kiln firing included.')]),
+     [('Warsztaty lepienia z gliny dla początkujących, wypał prac w pracowni.',
+       'Beginner clay workshop, pieces are fired in the studio kiln.')]),
     ('street-art', 'street-art', ['PAINT', 'CITY_TRIP'], True, None, ('11:00', '15:00'), 120, (5, 4, 1), (20, 40), 2,
      [('Spacer szlakiem murali', 'Mural trail walk'), ('Street art na ulicach dzielnicy', 'Street art of the district')],
      [('Spacer z przewodnikiem po muralach i sztuce ulicznej dzielnicy.',
@@ -249,9 +248,9 @@ KINDS = [
      [('Spacer z fotografem i ćwiczenia z kompozycji kadru, aparat lub telefon.',
        'Walk with a photographer and framing exercises, camera or phone.')]),
     ('botanical-garden', 'botanical-garden', ['CITY_TRIP'], True, None, ('10:00', '12:00'), 120, (3, 6, 1), (10, 25), 2,
-     [('Spacer po ogrodzie botanicznym', 'Botanical garden walk'), ('Rośliny w mieście', 'Plants in the city')],
-     [('Spacer przyrodniczy z opowieścią o roślinach ogrodu i pielęgnacji zieleni.',
-       'Nature walk with stories about the garden plants and green care.')]),
+     [('Spacer przyrodniczy', 'Nature walk'), ('Rośliny w mieście', 'Plants in the city')],
+     [('Spacer przyrodniczy z opowieścią o roślinach i pielęgnacji miejskiej zieleni.',
+       'Nature walk with stories about plants and the care of urban greenery.')]),
     ('food-market', 'food-market', ['OTHER'], True, None, ('11:00', '12:00'), 360, (8, 0, 2), None, 4,
      [('Targ śniadaniowy', 'Breakfast market'), ('Festiwal jedzenia ulicznego', 'Street food festival'),
       ('Targ lokalnych producentów', 'Local producers market')],
@@ -280,6 +279,27 @@ KINDS = [
 ]
 
 INDOOR_ADDRESS_START = 100
+
+# Typ terenu plenerowego; domyślnie park. Rodzaje plenerowe z KIND_PLACES trafiają tylko
+# na pasujący teren (kajaki nad wodą, korty i boiska nie na placu ani w lesie).
+PLACE_TYPES = {
+    'Bulwar Flotylli Wiślanej': 'river', 'Zalew Nowohucki': 'river', 'Bulwar Podolski': 'river',
+    'Bulwar Poleski': 'river', 'Bulwar Xawerego Dunikowskiego': 'river',
+    'Plac Nowy': 'square', 'Podzamcze': 'square',
+    'Las Bielański': 'forest', 'Las Sobieskiego': 'forest',
+    'Fort Bema': 'fort', 'Fort Czerniakowski': 'fort',
+}
+KIND_PLACES = {
+    'kayak': {'river'},
+    'botanical-garden': {'park', 'forest'},
+    'astronomy': {'park', 'forest', 'fort', 'river'},
+    'tennis': {'park'},
+    'football': {'park', 'fort'},
+    'yoga': {'park', 'forest', 'river'},
+    'running': {'park', 'forest', 'river', 'fort'},
+    'cycling': {'park', 'forest', 'river'},
+    'picnic': {'park', 'forest', 'river', 'fort'},
+}
 
 
 def _digest(text):
@@ -315,8 +335,10 @@ def _in_any(lat, lng, areas):
     return any(a['south'] <= lat <= a['north'] and a['west'] <= lng <= a['east'] for a in areas)
 
 
-def _place(city, slot_key, taken, areas):
-    district, park_pl, park_en, lat, lng = _pick(VENUES[city], f'{slot_key}:venue')
+def _place(city, kind, slot_key, taken, areas):
+    allowed = KIND_PLACES.get(kind)
+    venues = [v for v in VENUES[city] if allowed is None or PLACE_TYPES.get(v[1], 'park') in allowed]
+    district, park_pl, park_en, lat, lng = _pick(venues, f'{slot_key}:venue')
     lat = round(lat + ((_digest(f'{slot_key}:lat') % 61) - 30) * COORDINATE_STEP, 4)
     lng = round(lng + ((_digest(f'{slot_key}:lng') % 61) - 30) * COORDINATE_STEP, 4)
     # Rozłączne współrzędne: przesuń o krok, aż punkt będzie wolny i poza obszarami testów mapy.
@@ -330,7 +352,7 @@ def _event(kind, city, day, number, taken, titles, areas):
     (name, image, categories, outdoor, indoor_name, times, duration, access_weights, price_range, _weight,
      title_options, description_options) = kind
     key = f'{GENERATED_PREFIX}{name}-{city}-{number:03d}'
-    district, park_pl, park_en, lat, lng = _place(city, key, taken, areas)
+    district, park_pl, park_en, lat, lng = _place(city, name if outdoor else None, key, taken, areas)
     city_pl, city_en = CITY_NAMES[city]
     access = ('FREE', 'PAID', 'UNKNOWN')[_weighted(access_weights, f'{key}:access')]
     if outdoor:

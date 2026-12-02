@@ -80,8 +80,8 @@
     "en": "Pottery workshop: Synthetic Ceramics Studio Ursus"
    },
    "description": {
-    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał w cenie. Bilety od 120 zł. Warszawa, Ursus.",
-    "en": "Beginner clay workshop, kiln firing included. Tickets from 120 PLN. Warsaw, Ursus."
+    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał prac w pracowni. Bilety od 120 zł. Warszawa, Ursus.",
+    "en": "Beginner clay workshop, pieces are fired in the studio kiln. Tickets from 120 PLN. Warsaw, Ursus."
    },
    "categories": [
     "PAINT"
@@ -146,12 +146,12 @@
    "key": "gen-kayak-warsaw-001",
    "image": "kayak",
    "title": {
-    "pl": "Spływ kajakowy: Park Dreszera",
-    "en": "Kayak trip: Dreszer Park"
+    "pl": "Spływ kajakowy: Bulwar Flotylli Wiślanej",
+    "en": "Kayak trip: Vistula Flotilla Boulevard"
    },
    "description": {
-    "pl": "Spływ kajakowy z instruktorem, kapoki i sprzęt w cenie. Bilety od 60 zł. Warszawa, Służewiec.",
-    "en": "Guided kayak trip, life jackets and equipment included. Tickets from 60 PLN. Warsaw, Służewiec."
+    "pl": "Spływ kajakowy z instruktorem, kapoki i sprzęt na miejscu. Bilety od 60 zł. Warszawa, Powiśle.",
+    "en": "Guided kayak trip, life jackets and equipment provided on site. Tickets from 60 PLN. Warsaw, Powiśle."
    },
    "categories": [
     "SPORT"
@@ -163,10 +163,10 @@
     "currency": "PLN"
    },
    "city": "warsaw",
-   "venue": "Park Dreszera",
-   "address": "Park Dreszera, Warszawa",
-   "latitude": 52.1804,
-   "longitude": 20.9972,
+   "venue": "Bulwar Flotylli Wiślanej",
+   "address": "Bulwar Flotylli Wiślanej, Warszawa",
+   "latitude": 52.2384,
+   "longitude": 21.0352,
    "outdoor": true,
    "schedule": {
     "dayOffset": 1,
@@ -181,12 +181,12 @@
    "key": "gen-cycling-warsaw-001",
    "image": "cycling",
    "title": {
-    "pl": "Rodzinny przejazd rowerowy: Bulwar Flotylli Wiślanej",
-    "en": "Family bike ride: Vistula Flotilla Boulevard"
+    "pl": "Rodzinny przejazd rowerowy: Park Picassa",
+    "en": "Family bike ride: Picasso Park"
    },
    "description": {
-    "pl": "Rekreacyjny przejazd rowerowy z przewodnikiem po ścieżkach dzielnicy. Wstęp wolny. Warszawa, Powiśle.",
-    "en": "Guided recreational bike ride along the district cycle paths. Free entry. Warsaw, Powiśle."
+    "pl": "Rekreacyjny przejazd rowerowy z przewodnikiem po ścieżkach dzielnicy. Wstęp wolny. Warszawa, Białołęka.",
+    "en": "Guided recreational bike ride along the district cycle paths. Free entry. Warsaw, Białołęka."
    },
    "categories": [
     "SPORT"
@@ -194,10 +194,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Bulwar Flotylli Wiślanej",
-   "address": "Bulwar Flotylli Wiślanej, Warszawa",
-   "latitude": 52.2397,
-   "longitude": 21.0341,
+   "venue": "Park Picassa",
+   "address": "Park Picassa, Warszawa",
+   "latitude": 52.3167,
+   "longitude": 20.9711,
    "outdoor": true,
    "schedule": {
     "dayOffset": 1,
@@ -443,8 +443,8 @@
     "en": "Pottery workshop: Synthetic Ceramics Studio Nadodrze"
    },
    "description": {
-    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał w cenie. Bilety od 145 zł. Wrocław, Nadodrze.",
-    "en": "Beginner clay workshop, kiln firing included. Tickets from 145 PLN. Wroclaw, Nadodrze."
+    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał prac w pracowni. Bilety od 145 zł. Wrocław, Nadodrze.",
+    "en": "Beginner clay workshop, pieces are fired in the studio kiln. Tickets from 145 PLN. Wroclaw, Nadodrze."
    },
    "categories": [
     "PAINT"
@@ -505,12 +505,12 @@
    "key": "gen-football-warsaw-001",
    "image": "football",
    "title": {
-    "pl": "Amatorski mecz piłki nożnej: Podzamcze",
-    "en": "Amateur football match: Podzamcze Gardens"
+    "pl": "Amatorski mecz piłki nożnej: Park Krasińskich",
+    "en": "Amateur football match: Krasiński Garden"
    },
    "description": {
-    "pl": "Mecz piłki nożnej dla amatorów na boisku dzielnicowym. Wstęp wolny. Warszawa, Stare Miasto.",
-    "en": "Amateur football match on the district pitch. Free entry. Warsaw, Stare Miasto."
+    "pl": "Mecz piłki nożnej dla amatorów na boisku dzielnicowym. Wstęp wolny. Warszawa, Muranów.",
+    "en": "Amateur football match on the district pitch. Free entry. Warsaw, Muranów."
    },
    "categories": [
     "SPORT_GAMES"
@@ -518,10 +518,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Podzamcze",
-   "address": "Podzamcze, Warszawa",
-   "latitude": 52.2492,
-   "longitude": 21.0112,
+   "venue": "Park Krasińskich",
+   "address": "Park Krasińskich, Warszawa",
+   "latitude": 52.2472,
+   "longitude": 20.9922,
    "outdoor": true,
    "schedule": {
     "dayOffset": 2,
@@ -536,12 +536,12 @@
    "key": "gen-tennis-warsaw-001",
    "image": "tennis",
    "title": {
-    "pl": "Otwarte korty tenisowe: Park Bródnowski",
-    "en": "Open tennis courts: Bródno Park"
+    "pl": "Otwarte korty tenisowe: Park Moczydło",
+    "en": "Open tennis courts: Moczydło Park"
    },
    "description": {
-    "pl": "Gra w tenisa dla amatorów, rakiety do wypożyczenia na miejscu. Bilety od 65 zł. Warszawa, Targówek.",
-    "en": "Amateur tennis session, rackets available to borrow on site. Tickets from 65 PLN. Warsaw, Targówek."
+    "pl": "Gra w tenisa dla amatorów, rakiety do wypożyczenia na miejscu. Bilety od 65 zł. Warszawa, Wola.",
+    "en": "Amateur tennis session, rackets available to borrow on site. Tickets from 65 PLN. Warsaw, Wola."
    },
    "categories": [
     "SPORT"
@@ -553,10 +553,10 @@
     "currency": "PLN"
    },
    "city": "warsaw",
-   "venue": "Park Bródnowski",
-   "address": "Park Bródnowski, Warszawa",
-   "latitude": 52.2832,
-   "longitude": 21.0313,
+   "venue": "Park Moczydło",
+   "address": "Park Moczydło, Warszawa",
+   "latitude": 52.2362,
+   "longitude": 20.9503,
    "outdoor": true,
    "schedule": {
     "dayOffset": 2,
@@ -704,12 +704,12 @@
    "key": "gen-running-warsaw-001",
    "image": "running",
    "title": {
-    "pl": "Bieg w parku: Park Szczęśliwicki",
-    "en": "Park run: Szczęśliwicki Park"
+    "pl": "Bieg w parku: Park Natoliński",
+    "en": "Park run: Natolin Park"
    },
    "description": {
-    "pl": "Wspólny bieg rekreacyjny po parkowych alejkach, tempo dla każdego. Bilety od 25 zł. Warszawa, Ochota.",
-    "en": "Group recreational run along park paths at an easy pace for everyone. Tickets from 25 PLN. Warsaw, Ochota."
+    "pl": "Wspólny bieg rekreacyjny po parkowych alejkach, tempo dla każdego. Bilety od 25 zł. Warszawa, Natolin.",
+    "en": "Group recreational run along park paths at an easy pace for everyone. Tickets from 25 PLN. Warsaw, Natolin."
    },
    "categories": [
     "SPORT"
@@ -721,10 +721,10 @@
     "currency": "PLN"
    },
    "city": "warsaw",
-   "venue": "Park Szczęśliwicki",
-   "address": "Park Szczęśliwicki, Warszawa",
-   "latitude": 52.2169,
-   "longitude": 20.9648,
+   "venue": "Park Natoliński",
+   "address": "Park Natoliński, Warszawa",
+   "latitude": 52.1389,
+   "longitude": 21.0728,
    "outdoor": true,
    "schedule": {
     "dayOffset": 2,
@@ -774,12 +774,12 @@
    "key": "gen-kayak-warsaw-002",
    "image": "kayak",
    "title": {
-    "pl": "Kajaki dla początkujących: Park Polińskiego",
-    "en": "Kayaking for beginners: Poliński Park"
+    "pl": "Kajaki dla początkujących: Bulwar Flotylli Wiślanej",
+    "en": "Kayaking for beginners: Vistula Flotilla Boulevard"
    },
    "description": {
-    "pl": "Spływ kajakowy z instruktorem, kapoki i sprzęt w cenie. Bilety od 75 zł. Warszawa, Saska Kępa.",
-    "en": "Guided kayak trip, life jackets and equipment included. Tickets from 75 PLN. Warsaw, Saska Kępa."
+    "pl": "Spływ kajakowy z instruktorem, kapoki i sprzęt na miejscu. Bilety od 75 zł. Warszawa, Powiśle.",
+    "en": "Guided kayak trip, life jackets and equipment provided on site. Tickets from 75 PLN. Warsaw, Powiśle."
    },
    "categories": [
     "SPORT"
@@ -791,10 +791,10 @@
     "currency": "PLN"
    },
    "city": "warsaw",
-   "venue": "Park Polińskiego",
-   "address": "Park Polińskiego, Warszawa",
-   "latitude": 52.2357,
-   "longitude": 21.0581,
+   "venue": "Bulwar Flotylli Wiślanej",
+   "address": "Bulwar Flotylli Wiślanej, Warszawa",
+   "latitude": 52.2407,
+   "longitude": 21.0301,
    "outdoor": true,
    "schedule": {
     "dayOffset": 2,
@@ -809,12 +809,12 @@
    "key": "gen-picnic-warsaw-001",
    "image": "picnic",
    "title": {
-    "pl": "Piknik sąsiedzki: Park Czechowicki",
-    "en": "Neighbourhood picnic: Czechowice Park"
+    "pl": "Piknik sąsiedzki: Park Bródnowski",
+    "en": "Neighbourhood picnic: Bródno Park"
    },
    "description": {
-    "pl": "Piknik na trawie z grami dla dzieci i muzyką na żywo. Wstęp wolny. Warszawa, Ursus.",
-    "en": "Picnic on the grass with games for children and live music. Free entry. Warsaw, Ursus."
+    "pl": "Piknik na trawie z grami dla dzieci i muzyką na żywo. Wstęp wolny. Warszawa, Targówek.",
+    "en": "Picnic on the grass with games for children and live music. Free entry. Warsaw, Targówek."
    },
    "categories": [
     "OTHER"
@@ -822,10 +822,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Park Czechowicki",
-   "address": "Park Czechowicki, Warszawa",
-   "latitude": 52.1969,
-   "longitude": 20.888,
+   "venue": "Park Bródnowski",
+   "address": "Park Bródnowski, Warszawa",
+   "latitude": 52.2879,
+   "longitude": 21.036,
    "outdoor": true,
    "schedule": {
     "dayOffset": 2,
@@ -873,12 +873,12 @@
    "key": "gen-exhibition-wroclaw-001",
    "image": "exhibition",
    "title": {
-    "pl": "Wystawa malarstwa: Galeria Synthetic Leśnica",
-    "en": "Painting exhibition: Synthetic Gallery Leśnica"
+    "pl": "Wystawa rzeźby: Galeria Synthetic Leśnica",
+    "en": "Sculpture exhibition: Synthetic Gallery Leśnica"
    },
    "description": {
-    "pl": "Wystawa prac współczesnych artystów z oprowadzaniem kuratorskim. Wstęp wolny. Wrocław, Leśnica.",
-    "en": "Exhibition of contemporary artists with a curator-led tour. Free entry. Wroclaw, Leśnica."
+    "pl": "Wystawa rzeźby z oprowadzaniem kuratorskim. Wstęp wolny. Wrocław, Leśnica.",
+    "en": "Sculpture exhibition with a curator-led tour. Free entry. Wroclaw, Leśnica."
    },
    "categories": [
     "PAINT"
@@ -964,12 +964,12 @@
    "key": "gen-botanical-garden-krakow-001",
    "image": "botanical-garden",
    "title": {
-    "pl": "Spacer po ogrodzie botanicznym: Park Młynówka Królewska",
-    "en": "Botanical garden walk: Royal Młynówka Park"
+    "pl": "Spacer przyrodniczy: Błonia Krakowskie",
+    "en": "Nature walk: Kraków Common"
    },
    "description": {
-    "pl": "Spacer przyrodniczy z opowieścią o roślinach ogrodu i pielęgnacji zieleni. Bilety od 20 zł. Kraków, Bronowice.",
-    "en": "Nature walk with stories about the garden plants and green care. Tickets from 20 PLN. Krakow, Bronowice."
+    "pl": "Spacer przyrodniczy z opowieścią o roślinach i pielęgnacji miejskiej zieleni. Bilety od 20 zł. Kraków, Błonia.",
+    "en": "Nature walk with stories about plants and the care of urban greenery. Tickets from 20 PLN. Krakow, Błonia."
    },
    "categories": [
     "CITY_TRIP"
@@ -981,10 +981,10 @@
     "currency": "PLN"
    },
    "city": "krakow",
-   "venue": "Park Młynówka Królewska",
-   "address": "Park Młynówka Królewska, Kraków",
-   "latitude": 50.0846,
-   "longitude": 19.8878,
+   "venue": "Błonia Krakowskie",
+   "address": "Błonia Krakowskie, Kraków",
+   "latitude": 50.0626,
+   "longitude": 19.9078,
    "outdoor": true,
    "schedule": {
     "dayOffset": 2,
@@ -1063,12 +1063,12 @@
    "key": "gen-picnic-warsaw-002",
    "image": "picnic",
    "title": {
-    "pl": "Piknik sąsiedzki: Górka Szczęśliwicka",
-    "en": "Neighbourhood picnic: Szczęśliwice Hill"
+    "pl": "Piknik sąsiedzki: Las Bielański",
+    "en": "Neighbourhood picnic: Bielany Forest"
    },
    "description": {
-    "pl": "Piknik na trawie z grami dla dzieci i muzyką na żywo. Zasady wejścia poda organizator. Warszawa, Szczęśliwice.",
-    "en": "Picnic on the grass with games for children and live music. Entry details from the organiser. Warsaw, Szczęśliwice."
+    "pl": "Piknik na trawie z grami dla dzieci i muzyką na żywo. Zasady wejścia poda organizator. Warszawa, Bielany.",
+    "en": "Picnic on the grass with games for children and live music. Entry details from the organiser. Warsaw, Bielany."
    },
    "categories": [
     "OTHER"
@@ -1076,10 +1076,10 @@
    "access": "UNKNOWN",
    "price": null,
    "city": "warsaw",
-   "venue": "Górka Szczęśliwicka",
-   "address": "Górka Szczęśliwicka, Warszawa",
-   "latitude": 52.2105,
-   "longitude": 20.9704,
+   "venue": "Las Bielański",
+   "address": "Las Bielański, Warszawa",
+   "latitude": 52.2925,
+   "longitude": 20.9584,
    "outdoor": true,
    "schedule": {
     "dayOffset": 3,
@@ -1547,12 +1547,12 @@
    "key": "gen-kayak-warsaw-003",
    "image": "kayak",
    "title": {
-    "pl": "Kajaki dla początkujących: Górka Szczęśliwicka",
-    "en": "Kayaking for beginners: Szczęśliwice Hill"
+    "pl": "Kajaki dla początkujących: Bulwar Flotylli Wiślanej (2. edycja)",
+    "en": "Kayaking for beginners: Vistula Flotilla Boulevard (edition 2)"
    },
    "description": {
-    "pl": "Spływ kajakowy z instruktorem, kapoki i sprzęt w cenie. Wstęp wolny. Warszawa, Szczęśliwice.",
-    "en": "Guided kayak trip, life jackets and equipment included. Free entry. Warsaw, Szczęśliwice."
+    "pl": "Spływ kajakowy z instruktorem, kapoki i sprzęt na miejscu. Wstęp wolny. Warszawa, Powiśle.",
+    "en": "Guided kayak trip, life jackets and equipment provided on site. Free entry. Warsaw, Powiśle."
    },
    "categories": [
     "SPORT"
@@ -1560,10 +1560,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Górka Szczęśliwicka",
-   "address": "Górka Szczęśliwicka, Warszawa",
-   "latitude": 52.2086,
-   "longitude": 20.9702,
+   "venue": "Bulwar Flotylli Wiślanej",
+   "address": "Bulwar Flotylli Wiślanej, Warszawa",
+   "latitude": 52.2356,
+   "longitude": 21.0332,
    "outdoor": true,
    "schedule": {
     "dayOffset": 4,
@@ -1903,12 +1903,12 @@
    "key": "gen-exhibition-krakow-001",
    "image": "exhibition",
    "title": {
-    "pl": "Wystawa malarstwa: Galeria Synthetic Bronowice",
-    "en": "Painting exhibition: Synthetic Gallery Bronowice"
+    "pl": "Wystawa rzeźby: Galeria Synthetic Bronowice",
+    "en": "Sculpture exhibition: Synthetic Gallery Bronowice"
    },
    "description": {
-    "pl": "Wystawa prac współczesnych artystów z oprowadzaniem kuratorskim. Wstęp wolny. Kraków, Bronowice.",
-    "en": "Exhibition of contemporary artists with a curator-led tour. Free entry. Krakow, Bronowice."
+    "pl": "Wystawa rzeźby z oprowadzaniem kuratorskim. Wstęp wolny. Kraków, Bronowice.",
+    "en": "Sculpture exhibition with a curator-led tour. Free entry. Krakow, Bronowice."
    },
    "categories": [
     "PAINT"
@@ -2124,12 +2124,12 @@
    "key": "gen-running-warsaw-002",
    "image": "running",
    "title": {
-    "pl": "Bieg na 5 km: Górka Szczęśliwicka",
-    "en": "5 km run: Szczęśliwice Hill"
+    "pl": "Bieg na 5 km: Park Moczydło",
+    "en": "5 km run: Moczydło Park"
    },
    "description": {
-    "pl": "Wspólny bieg rekreacyjny po parkowych alejkach, tempo dla każdego. Zasady wejścia poda organizator. Warszawa, Szczęśliwice.",
-    "en": "Group recreational run along park paths at an easy pace for everyone. Entry details from the organiser. Warsaw, Szczęśliwice."
+    "pl": "Wspólny bieg rekreacyjny po parkowych alejkach, tempo dla każdego. Zasady wejścia poda organizator. Warszawa, Wola.",
+    "en": "Group recreational run along park paths at an easy pace for everyone. Entry details from the organiser. Warsaw, Wola."
    },
    "categories": [
     "SPORT"
@@ -2137,10 +2137,10 @@
    "access": "UNKNOWN",
    "price": null,
    "city": "warsaw",
-   "venue": "Górka Szczęśliwicka",
-   "address": "Górka Szczęśliwicka, Warszawa",
-   "latitude": 52.2086,
-   "longitude": 20.968,
+   "venue": "Park Moczydło",
+   "address": "Park Moczydło, Warszawa",
+   "latitude": 52.2366,
+   "longitude": 20.95,
    "outdoor": true,
    "schedule": {
     "dayOffset": 5,
@@ -2997,8 +2997,8 @@
     "en": "Wheel throwing class: Synthetic Ceramics Studio Ochota"
    },
    "description": {
-    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał w cenie. Wstęp wolny. Warszawa, Ochota.",
-    "en": "Beginner clay workshop, kiln firing included. Free entry. Warsaw, Ochota."
+    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał prac w pracowni. Wstęp wolny. Warszawa, Ochota.",
+    "en": "Beginner clay workshop, pieces are fired in the studio kiln. Free entry. Warsaw, Ochota."
    },
    "categories": [
     "PAINT"
@@ -3508,12 +3508,12 @@
    "key": "gen-football-warsaw-002",
    "image": "football",
    "title": {
-    "pl": "Amatorski mecz piłki nożnej: Fort Bema",
-    "en": "Amateur football match: Fort Bem"
+    "pl": "Amatorski mecz piłki nożnej: Górka Szczęśliwicka",
+    "en": "Amateur football match: Szczęśliwice Hill"
    },
    "description": {
-    "pl": "Mecz piłki nożnej dla amatorów na boisku dzielnicowym. Wstęp wolny. Warszawa, Bemowo.",
-    "en": "Amateur football match on the district pitch. Free entry. Warsaw, Bemowo."
+    "pl": "Mecz piłki nożnej dla amatorów na boisku dzielnicowym. Wstęp wolny. Warszawa, Szczęśliwice.",
+    "en": "Amateur football match on the district pitch. Free entry. Warsaw, Szczęśliwice."
    },
    "categories": [
     "SPORT_GAMES"
@@ -3521,10 +3521,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Fort Bema",
-   "address": "Fort Bema, Warszawa",
-   "latitude": 52.2564,
-   "longitude": 20.9243,
+   "venue": "Górka Szczęśliwicka",
+   "address": "Górka Szczęśliwicka, Warszawa",
+   "latitude": 52.2124,
+   "longitude": 20.9693,
    "outdoor": true,
    "schedule": {
     "dayOffset": 8,
@@ -3605,12 +3605,12 @@
    "key": "gen-running-warsaw-003",
    "image": "running",
    "title": {
-    "pl": "Bieg w parku: Park Rembertowski",
-    "en": "Park run: Rembertów Park"
+    "pl": "Bieg w parku: Błonia Wilanowskie",
+    "en": "Park run: Wilanów Meadows"
    },
    "description": {
-    "pl": "Wspólny bieg rekreacyjny po parkowych alejkach, tempo dla każdego. Zasady wejścia poda organizator. Warszawa, Rembertów.",
-    "en": "Group recreational run along park paths at an easy pace for everyone. Entry details from the organiser. Warsaw, Rembertów."
+    "pl": "Wspólny bieg rekreacyjny po parkowych alejkach, tempo dla każdego. Zasady wejścia poda organizator. Warszawa, Wilanów.",
+    "en": "Group recreational run along park paths at an easy pace for everyone. Entry details from the organiser. Warsaw, Wilanów."
    },
    "categories": [
     "SPORT"
@@ -3618,10 +3618,10 @@
    "access": "UNKNOWN",
    "price": null,
    "city": "warsaw",
-   "venue": "Park Rembertowski",
-   "address": "Park Rembertowski, Warszawa",
-   "latitude": 52.2594,
-   "longitude": 21.1474,
+   "venue": "Błonia Wilanowskie",
+   "address": "Błonia Wilanowskie, Warszawa",
+   "latitude": 52.1604,
+   "longitude": 21.0854,
    "outdoor": true,
    "schedule": {
     "dayOffset": 8,
@@ -3671,12 +3671,12 @@
    "key": "gen-picnic-warsaw-003",
    "image": "picnic",
    "title": {
-    "pl": "Piknik sąsiedzki: Park Moczydło",
-    "en": "Neighbourhood picnic: Moczydło Park"
+    "pl": "Piknik sąsiedzki: Las Sobieskiego",
+    "en": "Neighbourhood picnic: Sobieski Forest"
    },
    "description": {
-    "pl": "Piknik na trawie z grami dla dzieci i muzyką na żywo. Zasady wejścia poda organizator. Warszawa, Wola.",
-    "en": "Picnic on the grass with games for children and live music. Entry details from the organiser. Warsaw, Wola."
+    "pl": "Piknik na trawie z grami dla dzieci i muzyką na żywo. Zasady wejścia poda organizator. Warszawa, Wawer.",
+    "en": "Picnic on the grass with games for children and live music. Entry details from the organiser. Warsaw, Wawer."
    },
    "categories": [
     "OTHER"
@@ -3684,10 +3684,10 @@
    "access": "UNKNOWN",
    "price": null,
    "city": "warsaw",
-   "venue": "Park Moczydło",
-   "address": "Park Moczydło, Warszawa",
-   "latitude": 52.2372,
-   "longitude": 20.9514,
+   "venue": "Las Sobieskiego",
+   "address": "Las Sobieskiego, Warszawa",
+   "latitude": 52.2132,
+   "longitude": 21.1544,
    "outdoor": true,
    "schedule": {
     "dayOffset": 8,
@@ -3832,12 +3832,12 @@
    "key": "gen-exhibition-wroclaw-002",
    "image": "exhibition",
    "title": {
-    "pl": "Oprowadzanie po wystawie: Galeria Synthetic Krzyki",
-    "en": "Guided exhibition tour: Synthetic Gallery Krzyki"
+    "pl": "Oprowadzanie po galerii rzeźby: Galeria Synthetic Krzyki",
+    "en": "Guided sculpture gallery tour: Synthetic Gallery Krzyki"
    },
    "description": {
-    "pl": "Wystawa prac współczesnych artystów z oprowadzaniem kuratorskim. Bilety od 25 zł. Wrocław, Krzyki.",
-    "en": "Exhibition of contemporary artists with a curator-led tour. Tickets from 25 PLN. Wroclaw, Krzyki."
+    "pl": "Wystawa rzeźby z oprowadzaniem kuratorskim. Bilety od 25 zł. Wrocław, Krzyki.",
+    "en": "Sculpture exhibition with a curator-led tour. Tickets from 25 PLN. Wroclaw, Krzyki."
    },
    "categories": [
     "PAINT"
@@ -4022,12 +4022,12 @@
    "key": "gen-kayak-warsaw-004",
    "image": "kayak",
    "title": {
-    "pl": "Spływ kajakowy: Park Znicza",
-    "en": "Kayak trip: Znicz Park"
+    "pl": "Spływ kajakowy: Bulwar Flotylli Wiślanej (2. edycja)",
+    "en": "Kayak trip: Vistula Flotilla Boulevard (edition 2)"
    },
    "description": {
-    "pl": "Spływ kajakowy z instruktorem, kapoki i sprzęt w cenie. Bilety od 50 zł. Warszawa, Kamionek.",
-    "en": "Guided kayak trip, life jackets and equipment included. Tickets from 50 PLN. Warsaw, Kamionek."
+    "pl": "Spływ kajakowy z instruktorem, kapoki i sprzęt na miejscu. Bilety od 50 zł. Warszawa, Powiśle.",
+    "en": "Guided kayak trip, life jackets and equipment provided on site. Tickets from 50 PLN. Warsaw, Powiśle."
    },
    "categories": [
     "SPORT"
@@ -4039,10 +4039,10 @@
     "currency": "PLN"
    },
    "city": "warsaw",
-   "venue": "Park Znicza",
-   "address": "Park Znicza, Warszawa",
-   "latitude": 52.2472,
-   "longitude": 21.0633,
+   "venue": "Bulwar Flotylli Wiślanej",
+   "address": "Bulwar Flotylli Wiślanej, Warszawa",
+   "latitude": 52.2402,
+   "longitude": 21.0343,
    "outdoor": true,
    "schedule": {
     "dayOffset": 9,
@@ -4057,12 +4057,12 @@
    "key": "gen-astronomy-warsaw-001",
    "image": "astronomy",
    "title": {
-    "pl": "Noc astronomiczna: Park Bródnowski",
-    "en": "Astronomy night: Bródno Park"
+    "pl": "Noc astronomiczna: Las Sobieskiego",
+    "en": "Astronomy night: Sobieski Forest"
    },
    "description": {
-    "pl": "Obserwacje nieba przez teleskopy z komentarzem popularyzatora astronomii. Zasady wejścia poda organizator. Warszawa, Targówek.",
-    "en": "Stargazing through telescopes with commentary from an astronomy educator. Entry details from the organiser. Warsaw, Targówek."
+    "pl": "Obserwacje nieba przez teleskopy z komentarzem popularyzatora astronomii. Zasady wejścia poda organizator. Warszawa, Wawer.",
+    "en": "Stargazing through telescopes with commentary from an astronomy educator. Entry details from the organiser. Warsaw, Wawer."
    },
    "categories": [
     "CHILDREN_EDUCATION"
@@ -4070,10 +4070,10 @@
    "access": "UNKNOWN",
    "price": null,
    "city": "warsaw",
-   "venue": "Park Bródnowski",
-   "address": "Park Bródnowski, Warszawa",
-   "latitude": 52.2866,
-   "longitude": 21.0351,
+   "venue": "Las Sobieskiego",
+   "address": "Las Sobieskiego, Warszawa",
+   "latitude": 52.2156,
+   "longitude": 21.1571,
    "outdoor": true,
    "schedule": {
     "dayOffset": 9,
@@ -4190,12 +4190,12 @@
    "key": "gen-picnic-warsaw-004",
    "image": "picnic",
    "title": {
-    "pl": "Piknik rodzinny: Las Sobieskiego",
-    "en": "Family picnic: Sobieski Forest"
+    "pl": "Piknik rodzinny: Bulwar Flotylli Wiślanej",
+    "en": "Family picnic: Vistula Flotilla Boulevard"
    },
    "description": {
-    "pl": "Piknik na trawie z grami dla dzieci i muzyką na żywo. Zasady wejścia poda organizator. Warszawa, Wawer.",
-    "en": "Picnic on the grass with games for children and live music. Entry details from the organiser. Warsaw, Wawer."
+    "pl": "Piknik na trawie z grami dla dzieci i muzyką na żywo. Zasady wejścia poda organizator. Warszawa, Powiśle.",
+    "en": "Picnic on the grass with games for children and live music. Entry details from the organiser. Warsaw, Powiśle."
    },
    "categories": [
     "OTHER"
@@ -4203,10 +4203,10 @@
    "access": "UNKNOWN",
    "price": null,
    "city": "warsaw",
-   "venue": "Las Sobieskiego",
-   "address": "Las Sobieskiego, Warszawa",
-   "latitude": 52.2162,
-   "longitude": 21.1569,
+   "venue": "Bulwar Flotylli Wiślanej",
+   "address": "Bulwar Flotylli Wiślanej, Warszawa",
+   "latitude": 52.2392,
+   "longitude": 21.0349,
    "outdoor": true,
    "schedule": {
     "dayOffset": 9,
@@ -4221,12 +4221,12 @@
    "key": "gen-football-warsaw-003",
    "image": "football",
    "title": {
-    "pl": "Amatorski mecz piłki nożnej: Błonia Wilanowskie",
-    "en": "Amateur football match: Wilanów Meadows"
+    "pl": "Amatorski mecz piłki nożnej: Park Moczydło",
+    "en": "Amateur football match: Moczydło Park"
    },
    "description": {
-    "pl": "Mecz piłki nożnej dla amatorów na boisku dzielnicowym. Wstęp wolny. Warszawa, Wilanów.",
-    "en": "Amateur football match on the district pitch. Free entry. Warsaw, Wilanów."
+    "pl": "Mecz piłki nożnej dla amatorów na boisku dzielnicowym. Wstęp wolny. Warszawa, Wola.",
+    "en": "Amateur football match on the district pitch. Free entry. Warsaw, Wola."
    },
    "categories": [
     "SPORT_GAMES"
@@ -4234,10 +4234,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Błonia Wilanowskie",
-   "address": "Błonia Wilanowskie, Warszawa",
-   "latitude": 52.1604,
-   "longitude": 21.0895,
+   "venue": "Park Moczydło",
+   "address": "Park Moczydło, Warszawa",
+   "latitude": 52.2384,
+   "longitude": 20.9535,
    "outdoor": true,
    "schedule": {
     "dayOffset": 9,
@@ -4252,12 +4252,12 @@
    "key": "gen-cycling-warsaw-002",
    "image": "cycling",
    "title": {
-    "pl": "Rodzinny przejazd rowerowy: Podzamcze",
-    "en": "Family bike ride: Podzamcze Gardens"
+    "pl": "Rodzinny przejazd rowerowy: Park im. Romana Kozłowskiego",
+    "en": "Family bike ride: Kozłowski Park"
    },
    "description": {
-    "pl": "Rekreacyjny przejazd rowerowy z przewodnikiem po ścieżkach dzielnicy. Wstęp wolny. Warszawa, Stare Miasto.",
-    "en": "Guided recreational bike ride along the district cycle paths. Free entry. Warsaw, Stare Miasto."
+    "pl": "Rekreacyjny przejazd rowerowy z przewodnikiem po ścieżkach dzielnicy. Wstęp wolny. Warszawa, Ursynów.",
+    "en": "Guided recreational bike ride along the district cycle paths. Free entry. Warsaw, Ursynów."
    },
    "categories": [
     "SPORT"
@@ -4265,10 +4265,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Podzamcze",
-   "address": "Podzamcze, Warszawa",
-   "latitude": 52.2515,
-   "longitude": 21.0098,
+   "venue": "Park im. Romana Kozłowskiego",
+   "address": "Park im. Romana Kozłowskiego, Warszawa",
+   "latitude": 52.1495,
+   "longitude": 21.0428,
    "outdoor": true,
    "schedule": {
     "dayOffset": 9,
@@ -4537,12 +4537,12 @@
    "key": "gen-yoga-warsaw-001",
    "image": "yoga",
    "title": {
-    "pl": "Joga dla początkujących: Park Dreszera",
-    "en": "Yoga for beginners: Dreszer Park"
+    "pl": "Joga dla początkujących: Park Picassa",
+    "en": "Yoga for beginners: Picasso Park"
    },
    "description": {
-    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Zasady wejścia poda organizator. Warszawa, Służewiec.",
-    "en": "Outdoor yoga class for all levels. Bring a mat. Entry details from the organiser. Warsaw, Służewiec."
+    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Zasady wejścia poda organizator. Warszawa, Białołęka.",
+    "en": "Outdoor yoga class for all levels. Bring a mat. Entry details from the organiser. Warsaw, Białołęka."
    },
    "categories": [
     "FITNESS"
@@ -4550,10 +4550,10 @@
    "access": "UNKNOWN",
    "price": null,
    "city": "warsaw",
-   "venue": "Park Dreszera",
-   "address": "Park Dreszera, Warszawa",
-   "latitude": 52.178,
-   "longitude": 20.996,
+   "venue": "Park Picassa",
+   "address": "Park Picassa, Warszawa",
+   "latitude": 52.313,
+   "longitude": 20.971,
    "outdoor": true,
    "schedule": {
     "dayOffset": 10,
@@ -4767,12 +4767,12 @@
    "key": "gen-running-warsaw-004",
    "image": "running",
    "title": {
-    "pl": "Bieg na 5 km: Park Dreszera",
-    "en": "5 km run: Dreszer Park"
+    "pl": "Bieg na 5 km: Park Natoliński",
+    "en": "5 km run: Natolin Park"
    },
    "description": {
-    "pl": "Wspólny bieg rekreacyjny po parkowych alejkach, tempo dla każdego. Wstęp wolny. Warszawa, Służewiec.",
-    "en": "Group recreational run along park paths at an easy pace for everyone. Free entry. Warsaw, Służewiec."
+    "pl": "Wspólny bieg rekreacyjny po parkowych alejkach, tempo dla każdego. Wstęp wolny. Warszawa, Natolin.",
+    "en": "Group recreational run along park paths at an easy pace for everyone. Free entry. Warsaw, Natolin."
    },
    "categories": [
     "SPORT"
@@ -4780,10 +4780,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Park Dreszera",
-   "address": "Park Dreszera, Warszawa",
-   "latitude": 52.1793,
-   "longitude": 20.9977,
+   "venue": "Park Natoliński",
+   "address": "Park Natoliński, Warszawa",
+   "latitude": 52.1393,
+   "longitude": 21.0727,
    "outdoor": true,
    "schedule": {
     "dayOffset": 10,
@@ -4864,12 +4864,12 @@
    "key": "gen-yoga-warsaw-002",
    "image": "yoga",
    "title": {
-    "pl": "Poranna joga: Podzamcze",
-    "en": "Morning yoga: Podzamcze Gardens"
+    "pl": "Poranna joga: Park im. Romana Kozłowskiego",
+    "en": "Morning yoga: Kozłowski Park"
    },
    "description": {
-    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Wstęp wolny. Warszawa, Stare Miasto.",
-    "en": "Outdoor yoga class for all levels. Bring a mat. Free entry. Warsaw, Stare Miasto."
+    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Wstęp wolny. Warszawa, Ursynów.",
+    "en": "Outdoor yoga class for all levels. Bring a mat. Free entry. Warsaw, Ursynów."
    },
    "categories": [
     "FITNESS"
@@ -4877,10 +4877,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Podzamcze",
-   "address": "Podzamcze, Warszawa",
-   "latitude": 52.2479,
-   "longitude": 21.0094,
+   "venue": "Park im. Romana Kozłowskiego",
+   "address": "Park im. Romana Kozłowskiego, Warszawa",
+   "latitude": 52.1459,
+   "longitude": 21.0424,
    "outdoor": true,
    "schedule": {
     "dayOffset": 10,
@@ -5149,12 +5149,12 @@
    "key": "gen-tennis-warsaw-002",
    "image": "tennis",
    "title": {
-    "pl": "Otwarte korty tenisowe: Park Kombatantów",
-    "en": "Open tennis courts: Veterans Park"
+    "pl": "Otwarte korty tenisowe: Park Krasińskich",
+    "en": "Open tennis courts: Krasiński Garden"
    },
    "description": {
-    "pl": "Gra w tenisa dla amatorów, rakiety do wypożyczenia na miejscu. Bilety od 35 zł. Warszawa, Włochy.",
-    "en": "Amateur tennis session, rackets available to borrow on site. Tickets from 35 PLN. Warsaw, Włochy."
+    "pl": "Gra w tenisa dla amatorów, rakiety do wypożyczenia na miejscu. Bilety od 35 zł. Warszawa, Muranów.",
+    "en": "Amateur tennis session, rackets available to borrow on site. Tickets from 35 PLN. Warsaw, Muranów."
    },
    "categories": [
     "SPORT"
@@ -5166,10 +5166,10 @@
     "currency": "PLN"
    },
    "city": "warsaw",
-   "venue": "Park Kombatantów",
-   "address": "Park Kombatantów, Warszawa",
-   "latitude": 52.1928,
-   "longitude": 20.9228,
+   "venue": "Park Krasińskich",
+   "address": "Park Krasińskich, Warszawa",
+   "latitude": 52.2458,
+   "longitude": 20.9958,
    "outdoor": true,
    "schedule": {
     "dayOffset": 11,
@@ -5410,12 +5410,12 @@
    "key": "gen-astronomy-warsaw-002",
    "image": "astronomy",
    "title": {
-    "pl": "Noc astronomiczna: Park Moczydło",
-    "en": "Astronomy night: Moczydło Park"
+    "pl": "Noc astronomiczna: Park Kombatantów",
+    "en": "Astronomy night: Veterans Park"
    },
    "description": {
-    "pl": "Obserwacje nieba przez teleskopy z komentarzem popularyzatora astronomii. Wstęp wolny. Warszawa, Wola.",
-    "en": "Stargazing through telescopes with commentary from an astronomy educator. Free entry. Warsaw, Wola."
+    "pl": "Obserwacje nieba przez teleskopy z komentarzem popularyzatora astronomii. Wstęp wolny. Warszawa, Włochy.",
+    "en": "Stargazing through telescopes with commentary from an astronomy educator. Free entry. Warsaw, Włochy."
    },
    "categories": [
     "CHILDREN_EDUCATION"
@@ -5423,10 +5423,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Park Moczydło",
-   "address": "Park Moczydło, Warszawa",
-   "latitude": 52.2404,
-   "longitude": 20.9504,
+   "venue": "Park Kombatantów",
+   "address": "Park Kombatantów, Warszawa",
+   "latitude": 52.1954,
+   "longitude": 20.9184,
    "outdoor": true,
    "schedule": {
     "dayOffset": 11,
@@ -5441,12 +5441,12 @@
    "key": "gen-exhibition-krakow-002",
    "image": "exhibition",
    "title": {
-    "pl": "Oprowadzanie po wystawie: Galeria Synthetic Nowa Huta",
-    "en": "Guided exhibition tour: Synthetic Gallery Nowa Huta"
+    "pl": "Oprowadzanie po galerii rzeźby: Galeria Synthetic Nowa Huta",
+    "en": "Guided sculpture gallery tour: Synthetic Gallery Nowa Huta"
    },
    "description": {
-    "pl": "Wystawa prac współczesnych artystów z oprowadzaniem kuratorskim. Bilety od 25 zł. Kraków, Nowa Huta.",
-    "en": "Exhibition of contemporary artists with a curator-led tour. Tickets from 25 PLN. Krakow, Nowa Huta."
+    "pl": "Wystawa rzeźby z oprowadzaniem kuratorskim. Bilety od 25 zł. Kraków, Nowa Huta.",
+    "en": "Sculpture exhibition with a curator-led tour. Tickets from 25 PLN. Krakow, Nowa Huta."
    },
    "categories": [
     "PAINT"
@@ -5474,12 +5474,12 @@
    "key": "gen-yoga-krakow-001",
    "image": "yoga",
    "title": {
-    "pl": "Joga w parku: Park Młynówka Królewska",
-    "en": "Yoga in the park: Royal Młynówka Park"
+    "pl": "Joga w parku: Park Krowoderski",
+    "en": "Yoga in the park: Krowodrza Park"
    },
    "description": {
-    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Wstęp wolny. Kraków, Bronowice.",
-    "en": "Outdoor yoga class for all levels. Bring a mat. Free entry. Krakow, Bronowice."
+    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Wstęp wolny. Kraków, Krowodrza.",
+    "en": "Outdoor yoga class for all levels. Bring a mat. Free entry. Krakow, Krowodrza."
    },
    "categories": [
     "FITNESS"
@@ -5487,10 +5487,10 @@
    "access": "FREE",
    "price": null,
    "city": "krakow",
-   "venue": "Park Młynówka Królewska",
-   "address": "Park Młynówka Królewska, Kraków",
-   "latitude": 50.0796,
-   "longitude": 19.8899,
+   "venue": "Park Krowoderski",
+   "address": "Park Krowoderski, Kraków",
+   "latitude": 50.0756,
+   "longitude": 19.9199,
    "outdoor": true,
    "schedule": {
     "dayOffset": 11,
@@ -5536,8 +5536,8 @@
     "en": "Wheel throwing class: Synthetic Ceramics Studio Krzyki"
    },
    "description": {
-    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał w cenie. Bilety od 100 zł. Wrocław, Krzyki.",
-    "en": "Beginner clay workshop, kiln firing included. Tickets from 100 PLN. Wroclaw, Krzyki."
+    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał prac w pracowni. Bilety od 100 zł. Wrocław, Krzyki.",
+    "en": "Beginner clay workshop, pieces are fired in the studio kiln. Tickets from 100 PLN. Wroclaw, Krzyki."
    },
    "categories": [
     "PAINT"
@@ -5758,12 +5758,12 @@
    "key": "gen-picnic-warsaw-005",
    "image": "picnic",
    "title": {
-    "pl": "Piknik sąsiedzki: Górka Szczęśliwicka (2. edycja)",
-    "en": "Neighbourhood picnic: Szczęśliwice Hill (edition 2)"
+    "pl": "Piknik sąsiedzki: Park nad Balatonem",
+    "en": "Neighbourhood picnic: Balaton Park"
    },
    "description": {
-    "pl": "Piknik na trawie z grami dla dzieci i muzyką na żywo. Wstęp wolny. Warszawa, Szczęśliwice.",
-    "en": "Picnic on the grass with games for children and live music. Free entry. Warsaw, Szczęśliwice."
+    "pl": "Piknik na trawie z grami dla dzieci i muzyką na żywo. Wstęp wolny. Warszawa, Gocław.",
+    "en": "Picnic on the grass with games for children and live music. Free entry. Warsaw, Gocław."
    },
    "categories": [
     "OTHER"
@@ -5771,10 +5771,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Górka Szczęśliwicka",
-   "address": "Górka Szczęśliwicka, Warszawa",
-   "latitude": 52.2101,
-   "longitude": 20.9717,
+   "venue": "Park nad Balatonem",
+   "address": "Park nad Balatonem, Warszawa",
+   "latitude": 52.2281,
+   "longitude": 21.0947,
    "outdoor": true,
    "schedule": {
     "dayOffset": 12,
@@ -5952,12 +5952,12 @@
    "key": "gen-tennis-warsaw-003",
    "image": "tennis",
    "title": {
-    "pl": "Turniej tenisa amatorskiego: Park Rembertowski",
-    "en": "Amateur tennis tournament: Rembertów Park"
+    "pl": "Turniej tenisa amatorskiego: Park Moczydło",
+    "en": "Amateur tennis tournament: Moczydło Park"
    },
    "description": {
-    "pl": "Gra w tenisa dla amatorów, rakiety do wypożyczenia na miejscu. Bilety od 30 zł. Warszawa, Rembertów.",
-    "en": "Amateur tennis session, rackets available to borrow on site. Tickets from 30 PLN. Warsaw, Rembertów."
+    "pl": "Gra w tenisa dla amatorów, rakiety do wypożyczenia na miejscu. Bilety od 30 zł. Warszawa, Wola.",
+    "en": "Amateur tennis session, rackets available to borrow on site. Tickets from 30 PLN. Warsaw, Wola."
    },
    "categories": [
     "SPORT"
@@ -5969,10 +5969,10 @@
     "currency": "PLN"
    },
    "city": "warsaw",
-   "venue": "Park Rembertowski",
-   "address": "Park Rembertowski, Warszawa",
-   "latitude": 52.2604,
-   "longitude": 21.1523,
+   "venue": "Park Moczydło",
+   "address": "Park Moczydło, Warszawa",
+   "latitude": 52.2394,
+   "longitude": 20.9543,
    "outdoor": true,
    "schedule": {
     "dayOffset": 12,
@@ -6138,12 +6138,12 @@
    "key": "gen-running-krakow-001",
    "image": "running",
    "title": {
-    "pl": "Bieg w parku: Plac Nowy",
-    "en": "Park run: Nowy Square"
+    "pl": "Bieg w parku: Park Młynówka Królewska",
+    "en": "Park run: Royal Młynówka Park"
    },
    "description": {
-    "pl": "Wspólny bieg rekreacyjny po parkowych alejkach, tempo dla każdego. Wstęp wolny. Kraków, Kazimierz.",
-    "en": "Group recreational run along park paths at an easy pace for everyone. Free entry. Krakow, Kazimierz."
+    "pl": "Wspólny bieg rekreacyjny po parkowych alejkach, tempo dla każdego. Wstęp wolny. Kraków, Bronowice.",
+    "en": "Group recreational run along park paths at an easy pace for everyone. Free entry. Krakow, Bronowice."
    },
    "categories": [
     "SPORT"
@@ -6151,10 +6151,10 @@
    "access": "FREE",
    "price": null,
    "city": "krakow",
-   "venue": "Plac Nowy",
-   "address": "Plac Nowy, Kraków",
-   "latitude": 50.0495,
-   "longitude": 19.9458,
+   "venue": "Park Młynówka Królewska",
+   "address": "Park Młynówka Królewska, Kraków",
+   "latitude": 50.0815,
+   "longitude": 19.8888,
    "outdoor": true,
    "schedule": {
     "dayOffset": 12,
@@ -6369,12 +6369,12 @@
    "key": "gen-yoga-warsaw-003",
    "image": "yoga",
    "title": {
-    "pl": "Poranna joga: Park Moczydło",
-    "en": "Morning yoga: Moczydło Park"
+    "pl": "Poranna joga: Park Kombatantów",
+    "en": "Morning yoga: Veterans Park"
    },
    "description": {
-    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Wstęp wolny. Warszawa, Wola.",
-    "en": "Outdoor yoga class for all levels. Bring a mat. Free entry. Warsaw, Wola."
+    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Wstęp wolny. Warszawa, Włochy.",
+    "en": "Outdoor yoga class for all levels. Bring a mat. Free entry. Warsaw, Włochy."
    },
    "categories": [
     "FITNESS"
@@ -6382,10 +6382,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Park Moczydło",
-   "address": "Park Moczydło, Warszawa",
-   "latitude": 52.2362,
-   "longitude": 20.9505,
+   "venue": "Park Kombatantów",
+   "address": "Park Kombatantów, Warszawa",
+   "latitude": 52.1912,
+   "longitude": 20.9185,
    "outdoor": true,
    "schedule": {
     "dayOffset": 13,
@@ -6431,12 +6431,12 @@
    "key": "gen-botanical-garden-warsaw-001",
    "image": "botanical-garden",
    "title": {
-    "pl": "Rośliny w mieście: Błonia Wilanowskie",
-    "en": "Plants in the city: Wilanów Meadows"
+    "pl": "Rośliny w mieście: Park Czechowicki",
+    "en": "Plants in the city: Czechowice Park"
    },
    "description": {
-    "pl": "Spacer przyrodniczy z opowieścią o roślinach ogrodu i pielęgnacji zieleni. Bilety od 20 zł. Warszawa, Wilanów.",
-    "en": "Nature walk with stories about the garden plants and green care. Tickets from 20 PLN. Warsaw, Wilanów."
+    "pl": "Spacer przyrodniczy z opowieścią o roślinach i pielęgnacji miejskiej zieleni. Bilety od 20 zł. Warszawa, Ursus.",
+    "en": "Nature walk with stories about plants and the care of urban greenery. Tickets from 20 PLN. Warsaw, Ursus."
    },
    "categories": [
     "CITY_TRIP"
@@ -6448,10 +6448,10 @@
     "currency": "PLN"
    },
    "city": "warsaw",
-   "venue": "Błonia Wilanowskie",
-   "address": "Błonia Wilanowskie, Warszawa",
-   "latitude": 52.1613,
-   "longitude": 21.085,
+   "venue": "Park Czechowicki",
+   "address": "Park Czechowicki, Warszawa",
+   "latitude": 52.1953,
+   "longitude": 20.882,
    "outdoor": true,
    "schedule": {
     "dayOffset": 13,
@@ -6466,12 +6466,12 @@
    "key": "gen-football-warsaw-004",
    "image": "football",
    "title": {
-    "pl": "Amatorski mecz piłki nożnej: Park Szczęśliwicki",
-    "en": "Amateur football match: Szczęśliwicki Park"
+    "pl": "Amatorski mecz piłki nożnej: Park Znicza",
+    "en": "Amateur football match: Znicz Park"
    },
    "description": {
-    "pl": "Mecz piłki nożnej dla amatorów na boisku dzielnicowym. Bilety od 15 zł. Warszawa, Ochota.",
-    "en": "Amateur football match on the district pitch. Tickets from 15 PLN. Warsaw, Ochota."
+    "pl": "Mecz piłki nożnej dla amatorów na boisku dzielnicowym. Bilety od 15 zł. Warszawa, Kamionek.",
+    "en": "Amateur football match on the district pitch. Tickets from 15 PLN. Warsaw, Kamionek."
    },
    "categories": [
     "SPORT_GAMES"
@@ -6483,10 +6483,10 @@
     "currency": "PLN"
    },
    "city": "warsaw",
-   "venue": "Park Szczęśliwicki",
-   "address": "Park Szczęśliwicki, Warszawa",
-   "latitude": 52.2163,
-   "longitude": 20.9644,
+   "venue": "Park Znicza",
+   "address": "Park Znicza, Warszawa",
+   "latitude": 52.2433,
+   "longitude": 21.0644,
    "outdoor": true,
    "schedule": {
     "dayOffset": 13,
@@ -6567,12 +6567,12 @@
    "key": "gen-yoga-krakow-002",
    "image": "yoga",
    "title": {
-    "pl": "Poranna joga: Błonia Krakowskie",
-    "en": "Morning yoga: Kraków Common"
+    "pl": "Poranna joga: Park Bednarskiego",
+    "en": "Morning yoga: Bednarski Park"
    },
    "description": {
-    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Bilety od 35 zł. Kraków, Błonia.",
-    "en": "Outdoor yoga class for all levels. Bring a mat. Tickets from 35 PLN. Krakow, Błonia."
+    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Bilety od 35 zł. Kraków, Podgórze.",
+    "en": "Outdoor yoga class for all levels. Bring a mat. Tickets from 35 PLN. Krakow, Podgórze."
    },
    "categories": [
     "FITNESS"
@@ -6584,10 +6584,10 @@
     "currency": "PLN"
    },
    "city": "krakow",
-   "venue": "Błonia Krakowskie",
-   "address": "Błonia Krakowskie, Kraków",
-   "latitude": 50.0572,
-   "longitude": 19.9095,
+   "venue": "Park Bednarskiego",
+   "address": "Park Bednarskiego, Kraków",
+   "latitude": 50.0402,
+   "longitude": 19.9575,
    "outdoor": true,
    "schedule": {
     "dayOffset": 13,
@@ -6728,12 +6728,12 @@
    "key": "gen-kayak-warsaw-005",
    "image": "kayak",
    "title": {
-    "pl": "Kajaki dla początkujących: Podzamcze",
-    "en": "Kayaking for beginners: Podzamcze Gardens"
+    "pl": "Kajaki dla początkujących: Bulwar Flotylli Wiślanej (3. edycja)",
+    "en": "Kayaking for beginners: Vistula Flotilla Boulevard (edition 3)"
    },
    "description": {
-    "pl": "Spływ kajakowy z instruktorem, kapoki i sprzęt w cenie. Bilety od 70 zł. Warszawa, Stare Miasto.",
-    "en": "Guided kayak trip, life jackets and equipment included. Tickets from 70 PLN. Warsaw, Stare Miasto."
+    "pl": "Spływ kajakowy z instruktorem, kapoki i sprzęt na miejscu. Bilety od 70 zł. Warszawa, Powiśle.",
+    "en": "Guided kayak trip, life jackets and equipment provided on site. Tickets from 70 PLN. Warsaw, Powiśle."
    },
    "categories": [
     "SPORT"
@@ -6745,10 +6745,10 @@
     "currency": "PLN"
    },
    "city": "warsaw",
-   "venue": "Podzamcze",
-   "address": "Podzamcze, Warszawa",
-   "latitude": 52.2461,
-   "longitude": 21.0134,
+   "venue": "Bulwar Flotylli Wiślanej",
+   "address": "Bulwar Flotylli Wiślanej, Warszawa",
+   "latitude": 52.2351,
+   "longitude": 21.0344,
    "outdoor": true,
    "schedule": {
     "dayOffset": 14,
@@ -6930,12 +6930,12 @@
    "key": "gen-football-warsaw-005",
    "image": "football",
    "title": {
-    "pl": "Amatorski mecz piłki nożnej: Park Czechowicki",
-    "en": "Amateur football match: Czechowice Park"
+    "pl": "Amatorski mecz piłki nożnej: Park Kaskada",
+    "en": "Amateur football match: Kaskada Park"
    },
    "description": {
-    "pl": "Mecz piłki nożnej dla amatorów na boisku dzielnicowym. Wstęp wolny. Warszawa, Ursus.",
-    "en": "Amateur football match on the district pitch. Free entry. Warsaw, Ursus."
+    "pl": "Mecz piłki nożnej dla amatorów na boisku dzielnicowym. Wstęp wolny. Warszawa, Żoliborz.",
+    "en": "Amateur football match on the district pitch. Free entry. Warsaw, Żoliborz."
    },
    "categories": [
     "SPORT_GAMES"
@@ -6943,10 +6943,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Park Czechowicki",
-   "address": "Park Czechowicki, Warszawa",
-   "latitude": 52.195,
-   "longitude": 20.8861,
+   "venue": "Park Kaskada",
+   "address": "Park Kaskada, Warszawa",
+   "latitude": 52.269,
+   "longitude": 20.9861,
    "outdoor": true,
    "schedule": {
     "dayOffset": 14,
@@ -6996,12 +6996,12 @@
    "key": "gen-tennis-warsaw-005",
    "image": "tennis",
    "title": {
-    "pl": "Turniej tenisa amatorskiego: Park Krasińskich",
-    "en": "Amateur tennis tournament: Krasiński Garden"
+    "pl": "Turniej tenisa amatorskiego: Park Znicza",
+    "en": "Amateur tennis tournament: Znicz Park"
    },
    "description": {
-    "pl": "Gra w tenisa dla amatorów, rakiety do wypożyczenia na miejscu. Bilety od 30 zł. Warszawa, Muranów.",
-    "en": "Amateur tennis session, rackets available to borrow on site. Tickets from 30 PLN. Warsaw, Muranów."
+    "pl": "Gra w tenisa dla amatorów, rakiety do wypożyczenia na miejscu. Bilety od 30 zł. Warszawa, Kamionek.",
+    "en": "Amateur tennis session, rackets available to borrow on site. Tickets from 30 PLN. Warsaw, Kamionek."
    },
    "categories": [
     "SPORT"
@@ -7013,10 +7013,10 @@
     "currency": "PLN"
    },
    "city": "warsaw",
-   "venue": "Park Krasińskich",
-   "address": "Park Krasińskich, Warszawa",
-   "latitude": 52.2484,
-   "longitude": 20.9953,
+   "venue": "Park Znicza",
+   "address": "Park Znicza, Warszawa",
+   "latitude": 52.2464,
+   "longitude": 21.0643,
    "outdoor": true,
    "schedule": {
     "dayOffset": 14,
@@ -7031,12 +7031,12 @@
    "key": "gen-picnic-warsaw-006",
    "image": "picnic",
    "title": {
-    "pl": "Piknik rodzinny: Park Bródnowski",
-    "en": "Family picnic: Bródno Park"
+    "pl": "Piknik rodzinny: Park Arkadia",
+    "en": "Family picnic: Arkadia Park"
    },
    "description": {
-    "pl": "Piknik na trawie z grami dla dzieci i muzyką na żywo. Zasady wejścia poda organizator. Warszawa, Targówek.",
-    "en": "Picnic on the grass with games for children and live music. Entry details from the organiser. Warsaw, Targówek."
+    "pl": "Piknik na trawie z grami dla dzieci i muzyką na żywo. Zasady wejścia poda organizator. Warszawa, Mokotów.",
+    "en": "Picnic on the grass with games for children and live music. Entry details from the organiser. Warsaw, Mokotów."
    },
    "categories": [
     "OTHER"
@@ -7044,10 +7044,10 @@
    "access": "UNKNOWN",
    "price": null,
    "city": "warsaw",
-   "venue": "Park Bródnowski",
-   "address": "Park Bródnowski, Warszawa",
-   "latitude": 52.2839,
-   "longitude": 21.0337,
+   "venue": "Park Arkadia",
+   "address": "Park Arkadia, Warszawa",
+   "latitude": 52.1969,
+   "longitude": 21.0247,
    "outdoor": true,
    "schedule": {
     "dayOffset": 14,
@@ -7098,12 +7098,12 @@
    "key": "gen-botanical-garden-warsaw-002",
    "image": "botanical-garden",
    "title": {
-    "pl": "Rośliny w mieście: Park Rembertowski",
-    "en": "Plants in the city: Rembertów Park"
+    "pl": "Rośliny w mieście: Błonia Wilanowskie",
+    "en": "Plants in the city: Wilanów Meadows"
    },
    "description": {
-    "pl": "Spacer przyrodniczy z opowieścią o roślinach ogrodu i pielęgnacji zieleni. Bilety od 10 zł. Warszawa, Rembertów.",
-    "en": "Nature walk with stories about the garden plants and green care. Tickets from 10 PLN. Warsaw, Rembertów."
+    "pl": "Spacer przyrodniczy z opowieścią o roślinach i pielęgnacji miejskiej zieleni. Bilety od 10 zł. Warszawa, Wilanów.",
+    "en": "Nature walk with stories about plants and the care of urban greenery. Tickets from 10 PLN. Warsaw, Wilanów."
    },
    "categories": [
     "CITY_TRIP"
@@ -7115,10 +7115,10 @@
     "currency": "PLN"
    },
    "city": "warsaw",
-   "venue": "Park Rembertowski",
-   "address": "Park Rembertowski, Warszawa",
-   "latitude": 52.2626,
-   "longitude": 21.1527,
+   "venue": "Błonia Wilanowskie",
+   "address": "Błonia Wilanowskie, Warszawa",
+   "latitude": 52.1636,
+   "longitude": 21.0907,
    "outdoor": true,
    "schedule": {
     "dayOffset": 14,
@@ -7224,12 +7224,12 @@
    "key": "gen-tennis-krakow-001",
    "image": "tennis",
    "title": {
-    "pl": "Otwarte korty tenisowe: Bulwar Podolski",
-    "en": "Open tennis courts: Podolski Boulevard"
+    "pl": "Otwarte korty tenisowe: Park Bednarskiego",
+    "en": "Open tennis courts: Bednarski Park"
    },
    "description": {
-    "pl": "Gra w tenisa dla amatorów, rakiety do wypożyczenia na miejscu. Bilety od 45 zł. Kraków, Zabłocie.",
-    "en": "Amateur tennis session, rackets available to borrow on site. Tickets from 45 PLN. Krakow, Zabłocie."
+    "pl": "Gra w tenisa dla amatorów, rakiety do wypożyczenia na miejscu. Bilety od 45 zł. Kraków, Podgórze.",
+    "en": "Amateur tennis session, rackets available to borrow on site. Tickets from 45 PLN. Krakow, Podgórze."
    },
    "categories": [
     "SPORT"
@@ -7241,10 +7241,10 @@
     "currency": "PLN"
    },
    "city": "krakow",
-   "venue": "Bulwar Podolski",
-   "address": "Bulwar Podolski, Kraków",
-   "latitude": 50.0496,
-   "longitude": 19.9625,
+   "venue": "Park Bednarskiego",
+   "address": "Park Bednarskiego, Kraków",
+   "latitude": 50.0446,
+   "longitude": 19.9565,
    "outdoor": true,
    "schedule": {
     "dayOffset": 14,
@@ -7414,12 +7414,12 @@
    "key": "gen-picnic-warsaw-007",
    "image": "picnic",
    "title": {
-    "pl": "Piknik rodzinny: Park Kaskada",
-    "en": "Family picnic: Kaskada Park"
+    "pl": "Piknik rodzinny: Park Czechowicki",
+    "en": "Family picnic: Czechowice Park"
    },
    "description": {
-    "pl": "Piknik na trawie z grami dla dzieci i muzyką na żywo. Wstęp wolny. Warszawa, Żoliborz.",
-    "en": "Picnic on the grass with games for children and live music. Free entry. Warsaw, Żoliborz."
+    "pl": "Piknik na trawie z grami dla dzieci i muzyką na żywo. Wstęp wolny. Warszawa, Ursus.",
+    "en": "Picnic on the grass with games for children and live music. Free entry. Warsaw, Ursus."
    },
    "categories": [
     "OTHER"
@@ -7427,10 +7427,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Park Kaskada",
-   "address": "Park Kaskada, Warszawa",
-   "latitude": 52.2702,
-   "longitude": 20.9849,
+   "venue": "Park Czechowicki",
+   "address": "Park Czechowicki, Warszawa",
+   "latitude": 52.1962,
+   "longitude": 20.8849,
    "outdoor": true,
    "schedule": {
     "dayOffset": 15,
@@ -7604,12 +7604,12 @@
    "key": "gen-yoga-warsaw-004",
    "image": "yoga",
    "title": {
-    "pl": "Joga w parku: Park Natoliński",
-    "en": "Yoga in the park: Natolin Park"
+    "pl": "Joga w parku: Las Bielański",
+    "en": "Yoga in the park: Bielany Forest"
    },
    "description": {
-    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Zasady wejścia poda organizator. Warszawa, Natolin.",
-    "en": "Outdoor yoga class for all levels. Bring a mat. Entry details from the organiser. Warsaw, Natolin."
+    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Zasady wejścia poda organizator. Warszawa, Bielany.",
+    "en": "Outdoor yoga class for all levels. Bring a mat. Entry details from the organiser. Warsaw, Bielany."
    },
    "categories": [
     "FITNESS"
@@ -7617,10 +7617,10 @@
    "access": "UNKNOWN",
    "price": null,
    "city": "warsaw",
-   "venue": "Park Natoliński",
-   "address": "Park Natoliński, Warszawa",
-   "latitude": 52.1429,
-   "longitude": 21.0691,
+   "venue": "Las Bielański",
+   "address": "Las Bielański, Warszawa",
+   "latitude": 52.2959,
+   "longitude": 20.9571,
    "outdoor": true,
    "schedule": {
     "dayOffset": 15,
@@ -7635,12 +7635,12 @@
    "key": "gen-yoga-warsaw-005",
    "image": "yoga",
    "title": {
-    "pl": "Joga dla początkujących: Park Moczydło",
-    "en": "Yoga for beginners: Moczydło Park"
+    "pl": "Joga dla początkujących: Górka Szczęśliwicka",
+    "en": "Yoga for beginners: Szczęśliwice Hill"
    },
    "description": {
-    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Wstęp wolny. Warszawa, Wola.",
-    "en": "Outdoor yoga class for all levels. Bring a mat. Free entry. Warsaw, Wola."
+    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Wstęp wolny. Warszawa, Szczęśliwice.",
+    "en": "Outdoor yoga class for all levels. Bring a mat. Free entry. Warsaw, Szczęśliwice."
    },
    "categories": [
     "FITNESS"
@@ -7648,10 +7648,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Park Moczydło",
-   "address": "Park Moczydło, Warszawa",
-   "latitude": 52.2372,
-   "longitude": 20.9537,
+   "venue": "Górka Szczęśliwicka",
+   "address": "Górka Szczęśliwicka, Warszawa",
+   "latitude": 52.2092,
+   "longitude": 20.9717,
    "outdoor": true,
    "schedule": {
     "dayOffset": 15,
@@ -7827,8 +7827,8 @@
     "en": "Pottery workshop: Synthetic Ceramics Studio Żoliborz"
    },
    "description": {
-    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał w cenie. Bilety od 145 zł. Warszawa, Żoliborz.",
-    "en": "Beginner clay workshop, kiln firing included. Tickets from 145 PLN. Warsaw, Żoliborz."
+    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał prac w pracowni. Bilety od 145 zł. Warszawa, Żoliborz.",
+    "en": "Beginner clay workshop, pieces are fired in the studio kiln. Tickets from 145 PLN. Warsaw, Żoliborz."
    },
    "categories": [
     "PAINT"
@@ -7994,12 +7994,12 @@
    "key": "gen-botanical-garden-warsaw-003",
    "image": "botanical-garden",
    "title": {
-    "pl": "Rośliny w mieście: Las Sobieskiego",
-    "en": "Plants in the city: Sobieski Forest"
+    "pl": "Rośliny w mieście: Park Picassa",
+    "en": "Plants in the city: Picasso Park"
    },
    "description": {
-    "pl": "Spacer przyrodniczy z opowieścią o roślinach ogrodu i pielęgnacji zieleni. Bilety od 15 zł. Warszawa, Wawer.",
-    "en": "Nature walk with stories about the garden plants and green care. Tickets from 15 PLN. Warsaw, Wawer."
+    "pl": "Spacer przyrodniczy z opowieścią o roślinach i pielęgnacji miejskiej zieleni. Bilety od 15 zł. Warszawa, Białołęka.",
+    "en": "Nature walk with stories about plants and the care of urban greenery. Tickets from 15 PLN. Warsaw, Białołęka."
    },
    "categories": [
     "CITY_TRIP"
@@ -8011,10 +8011,10 @@
     "currency": "PLN"
    },
    "city": "warsaw",
-   "venue": "Las Sobieskiego",
-   "address": "Las Sobieskiego, Warszawa",
-   "latitude": 52.2175,
-   "longitude": 21.1557,
+   "venue": "Park Picassa",
+   "address": "Park Picassa, Warszawa",
+   "latitude": 52.3175,
+   "longitude": 20.9707,
    "outdoor": true,
    "schedule": {
     "dayOffset": 16,
@@ -8103,8 +8103,8 @@
     "en": "Pottery workshop: Synthetic Ceramics Studio Targówek"
    },
    "description": {
-    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał w cenie. Bilety od 100 zł. Warszawa, Targówek.",
-    "en": "Beginner clay workshop, kiln firing included. Tickets from 100 PLN. Warsaw, Targówek."
+    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał prac w pracowni. Bilety od 100 zł. Warszawa, Targówek.",
+    "en": "Beginner clay workshop, pieces are fired in the studio kiln. Tickets from 100 PLN. Warsaw, Targówek."
    },
    "categories": [
     "PAINT"
@@ -8201,12 +8201,12 @@
    "key": "gen-exhibition-warsaw-001",
    "image": "exhibition",
    "title": {
-    "pl": "Oprowadzanie po wystawie: Galeria Synthetic Służewiec",
-    "en": "Guided exhibition tour: Synthetic Gallery Służewiec"
+    "pl": "Oprowadzanie po galerii rzeźby: Galeria Synthetic Służewiec",
+    "en": "Guided sculpture gallery tour: Synthetic Gallery Służewiec"
    },
    "description": {
-    "pl": "Wystawa prac współczesnych artystów z oprowadzaniem kuratorskim. Wstęp wolny. Warszawa, Służewiec.",
-    "en": "Exhibition of contemporary artists with a curator-led tour. Free entry. Warsaw, Służewiec."
+    "pl": "Wystawa rzeźby z oprowadzaniem kuratorskim. Wstęp wolny. Warszawa, Służewiec.",
+    "en": "Sculpture exhibition with a curator-led tour. Free entry. Warsaw, Służewiec."
    },
    "categories": [
     "PAINT"
@@ -8331,12 +8331,12 @@
    "key": "gen-astronomy-krakow-001",
    "image": "astronomy",
    "title": {
-    "pl": "Pokaz nieba przez teleskop: Plac Nowy",
-    "en": "Telescope sky show: Nowy Square"
+    "pl": "Pokaz nieba przez teleskop: Park Krowoderski",
+    "en": "Telescope sky show: Krowodrza Park"
    },
    "description": {
-    "pl": "Obserwacje nieba przez teleskopy z komentarzem popularyzatora astronomii. Bilety od 15 zł. Kraków, Kazimierz.",
-    "en": "Stargazing through telescopes with commentary from an astronomy educator. Tickets from 15 PLN. Krakow, Kazimierz."
+    "pl": "Obserwacje nieba przez teleskopy z komentarzem popularyzatora astronomii. Bilety od 15 zł. Kraków, Krowodrza.",
+    "en": "Stargazing through telescopes with commentary from an astronomy educator. Tickets from 15 PLN. Krakow, Krowodrza."
    },
    "categories": [
     "CHILDREN_EDUCATION"
@@ -8348,10 +8348,10 @@
     "currency": "PLN"
    },
    "city": "krakow",
-   "venue": "Plac Nowy",
-   "address": "Plac Nowy, Kraków",
-   "latitude": 50.0491,
-   "longitude": 19.9449,
+   "venue": "Park Krowoderski",
+   "address": "Park Krowoderski, Kraków",
+   "latitude": 50.0771,
+   "longitude": 19.9179,
    "outdoor": true,
    "schedule": {
     "dayOffset": 16,
@@ -8459,12 +8459,12 @@
    "key": "gen-cycling-warsaw-003",
    "image": "cycling",
    "title": {
-    "pl": "Wycieczka rowerowa: Fort Czerniakowski",
-    "en": "Bike tour: Czerniaków Fort"
+    "pl": "Wycieczka rowerowa: Park Moczydło",
+    "en": "Bike tour: Moczydło Park"
    },
    "description": {
-    "pl": "Rekreacyjny przejazd rowerowy z przewodnikiem po ścieżkach dzielnicy. Wstęp wolny. Warszawa, Sadyba.",
-    "en": "Guided recreational bike ride along the district cycle paths. Free entry. Warsaw, Sadyba."
+    "pl": "Rekreacyjny przejazd rowerowy z przewodnikiem po ścieżkach dzielnicy. Wstęp wolny. Warszawa, Wola.",
+    "en": "Guided recreational bike ride along the district cycle paths. Free entry. Warsaw, Wola."
    },
    "categories": [
     "SPORT"
@@ -8472,10 +8472,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Fort Czerniakowski",
-   "address": "Fort Czerniakowski, Warszawa",
-   "latitude": 52.1879,
-   "longitude": 21.0609,
+   "venue": "Park Moczydło",
+   "address": "Park Moczydło, Warszawa",
+   "latitude": 52.2389,
+   "longitude": 20.9509,
    "outdoor": true,
    "schedule": {
     "dayOffset": 17,
@@ -8688,12 +8688,12 @@
    "key": "gen-running-warsaw-005",
    "image": "running",
    "title": {
-    "pl": "Bieg na 5 km: Fort Bema",
-    "en": "5 km run: Fort Bem"
+    "pl": "Bieg na 5 km: Park Dreszera",
+    "en": "5 km run: Dreszer Park"
    },
    "description": {
-    "pl": "Wspólny bieg rekreacyjny po parkowych alejkach, tempo dla każdego. Bilety od 35 zł. Warszawa, Bemowo.",
-    "en": "Group recreational run along park paths at an easy pace for everyone. Tickets from 35 PLN. Warsaw, Bemowo."
+    "pl": "Wspólny bieg rekreacyjny po parkowych alejkach, tempo dla każdego. Bilety od 35 zł. Warszawa, Służewiec.",
+    "en": "Group recreational run along park paths at an easy pace for everyone. Tickets from 35 PLN. Warsaw, Służewiec."
    },
    "categories": [
     "SPORT"
@@ -8705,10 +8705,10 @@
     "currency": "PLN"
    },
    "city": "warsaw",
-   "venue": "Fort Bema",
-   "address": "Fort Bema, Warszawa",
-   "latitude": 52.2561,
-   "longitude": 20.9249,
+   "venue": "Park Dreszera",
+   "address": "Park Dreszera, Warszawa",
+   "latitude": 52.1811,
+   "longitude": 20.9949,
    "outdoor": true,
    "schedule": {
     "dayOffset": 17,
@@ -8758,12 +8758,12 @@
    "key": "gen-botanical-garden-warsaw-004",
    "image": "botanical-garden",
    "title": {
-    "pl": "Spacer po ogrodzie botanicznym: Las Bielański",
-    "en": "Botanical garden walk: Bielany Forest"
+    "pl": "Spacer przyrodniczy: Park Natoliński",
+    "en": "Nature walk: Natolin Park"
    },
    "description": {
-    "pl": "Spacer przyrodniczy z opowieścią o roślinach ogrodu i pielęgnacji zieleni. Bilety od 10 zł. Warszawa, Bielany.",
-    "en": "Nature walk with stories about the garden plants and green care. Tickets from 10 PLN. Warsaw, Bielany."
+    "pl": "Spacer przyrodniczy z opowieścią o roślinach i pielęgnacji miejskiej zieleni. Bilety od 10 zł. Warszawa, Natolin.",
+    "en": "Nature walk with stories about plants and the care of urban greenery. Tickets from 10 PLN. Warsaw, Natolin."
    },
    "categories": [
     "CITY_TRIP"
@@ -8775,10 +8775,10 @@
     "currency": "PLN"
    },
    "city": "warsaw",
-   "venue": "Las Bielański",
-   "address": "Las Bielański, Warszawa",
-   "latitude": 52.2933,
-   "longitude": 20.9579,
+   "venue": "Park Natoliński",
+   "address": "Park Natoliński, Warszawa",
+   "latitude": 52.1403,
+   "longitude": 21.0699,
    "outdoor": true,
    "schedule": {
     "dayOffset": 17,
@@ -8855,12 +8855,12 @@
    "key": "gen-cycling-krakow-001",
    "image": "cycling",
    "title": {
-    "pl": "Wycieczka rowerowa: Bulwar Podolski",
-    "en": "Bike tour: Podolski Boulevard"
+    "pl": "Wycieczka rowerowa: Zalew Nowohucki",
+    "en": "Bike tour: Nowa Huta Lagoon"
    },
    "description": {
-    "pl": "Rekreacyjny przejazd rowerowy z przewodnikiem po ścieżkach dzielnicy. Bilety od 20 zł. Kraków, Zabłocie.",
-    "en": "Guided recreational bike ride along the district cycle paths. Tickets from 20 PLN. Krakow, Zabłocie."
+    "pl": "Rekreacyjny przejazd rowerowy z przewodnikiem po ścieżkach dzielnicy. Bilety od 20 zł. Kraków, Nowa Huta.",
+    "en": "Guided recreational bike ride along the district cycle paths. Tickets from 20 PLN. Krakow, Nowa Huta."
    },
    "categories": [
     "SPORT"
@@ -8872,10 +8872,10 @@
     "currency": "PLN"
    },
    "city": "krakow",
-   "venue": "Bulwar Podolski",
-   "address": "Bulwar Podolski, Kraków",
-   "latitude": 50.049,
-   "longitude": 19.9632,
+   "venue": "Zalew Nowohucki",
+   "address": "Zalew Nowohucki, Kraków",
+   "latitude": 50.073,
+   "longitude": 20.0362,
    "outdoor": true,
    "schedule": {
     "dayOffset": 17,
@@ -9086,8 +9086,8 @@
     "en": "Wheel throwing class: Synthetic Ceramics Studio Mokotów"
    },
    "description": {
-    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał w cenie. Bilety od 80 zł. Warszawa, Mokotów.",
-    "en": "Beginner clay workshop, kiln firing included. Tickets from 80 PLN. Warsaw, Mokotów."
+    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał prac w pracowni. Bilety od 80 zł. Warszawa, Mokotów.",
+    "en": "Beginner clay workshop, pieces are fired in the studio kiln. Tickets from 80 PLN. Warsaw, Mokotów."
    },
    "categories": [
     "PAINT"
@@ -9191,8 +9191,8 @@
     "en": "Wheel throwing class: Synthetic Ceramics Studio Bemowo"
    },
    "description": {
-    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał w cenie. Bilety od 95 zł. Warszawa, Bemowo.",
-    "en": "Beginner clay workshop, kiln firing included. Tickets from 95 PLN. Warsaw, Bemowo."
+    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał prac w pracowni. Bilety od 95 zł. Warszawa, Bemowo.",
+    "en": "Beginner clay workshop, pieces are fired in the studio kiln. Tickets from 95 PLN. Warsaw, Bemowo."
    },
    "categories": [
     "PAINT"
@@ -9288,12 +9288,12 @@
    "key": "gen-running-warsaw-006",
    "image": "running",
    "title": {
-    "pl": "Bieg na 5 km: Park Arkadia",
-    "en": "5 km run: Arkadia Park"
+    "pl": "Bieg na 5 km: Fort Bema",
+    "en": "5 km run: Fort Bem"
    },
    "description": {
-    "pl": "Wspólny bieg rekreacyjny po parkowych alejkach, tempo dla każdego. Wstęp wolny. Warszawa, Mokotów.",
-    "en": "Group recreational run along park paths at an easy pace for everyone. Free entry. Warsaw, Mokotów."
+    "pl": "Wspólny bieg rekreacyjny po parkowych alejkach, tempo dla każdego. Wstęp wolny. Warszawa, Bemowo.",
+    "en": "Group recreational run along park paths at an easy pace for everyone. Free entry. Warsaw, Bemowo."
    },
    "categories": [
     "SPORT"
@@ -9301,10 +9301,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Park Arkadia",
-   "address": "Park Arkadia, Warszawa",
-   "latitude": 52.1978,
-   "longitude": 21.0258,
+   "venue": "Fort Bema",
+   "address": "Fort Bema, Warszawa",
+   "latitude": 52.2538,
+   "longitude": 20.9268,
    "outdoor": true,
    "schedule": {
     "dayOffset": 18,
@@ -9452,12 +9452,12 @@
    "key": "gen-exhibition-wroclaw-003",
    "image": "exhibition",
    "title": {
-    "pl": "Oprowadzanie po wystawie: Galeria Synthetic Psie Pole",
-    "en": "Guided exhibition tour: Synthetic Gallery Psie Pole"
+    "pl": "Oprowadzanie po galerii rzeźby: Galeria Synthetic Psie Pole",
+    "en": "Guided sculpture gallery tour: Synthetic Gallery Psie Pole"
    },
    "description": {
-    "pl": "Wystawa prac współczesnych artystów z oprowadzaniem kuratorskim. Bilety od 15 zł. Wrocław, Psie Pole.",
-    "en": "Exhibition of contemporary artists with a curator-led tour. Tickets from 15 PLN. Wroclaw, Psie Pole."
+    "pl": "Wystawa rzeźby z oprowadzaniem kuratorskim. Bilety od 15 zł. Wrocław, Psie Pole.",
+    "en": "Sculpture exhibition with a curator-led tour. Tickets from 15 PLN. Wroclaw, Psie Pole."
    },
    "categories": [
     "PAINT"
@@ -9485,12 +9485,12 @@
    "key": "gen-yoga-krakow-003",
    "image": "yoga",
    "title": {
-    "pl": "Joga w parku: Park Krowoderski",
-    "en": "Yoga in the park: Krowodrza Park"
+    "pl": "Joga w parku: Park Młynówka Królewska",
+    "en": "Yoga in the park: Royal Młynówka Park"
    },
    "description": {
-    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Bilety od 35 zł. Kraków, Krowodrza.",
-    "en": "Outdoor yoga class for all levels. Bring a mat. Tickets from 35 PLN. Krakow, Krowodrza."
+    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Bilety od 35 zł. Kraków, Bronowice.",
+    "en": "Outdoor yoga class for all levels. Bring a mat. Tickets from 35 PLN. Krakow, Bronowice."
    },
    "categories": [
     "FITNESS"
@@ -9502,10 +9502,10 @@
     "currency": "PLN"
    },
    "city": "krakow",
-   "venue": "Park Krowoderski",
-   "address": "Park Krowoderski, Kraków",
-   "latitude": 50.0768,
-   "longitude": 19.9212,
+   "venue": "Park Młynówka Królewska",
+   "address": "Park Młynówka Królewska, Kraków",
+   "latitude": 50.0808,
+   "longitude": 19.8912,
    "outdoor": true,
    "schedule": {
     "dayOffset": 18,
@@ -9644,12 +9644,12 @@
    "key": "gen-botanical-garden-warsaw-005",
    "image": "botanical-garden",
    "title": {
-    "pl": "Spacer po ogrodzie botanicznym: Górka Szczęśliwicka",
-    "en": "Botanical garden walk: Szczęśliwice Hill"
+    "pl": "Spacer przyrodniczy: Park Krasińskich",
+    "en": "Nature walk: Krasiński Garden"
    },
    "description": {
-    "pl": "Spacer przyrodniczy z opowieścią o roślinach ogrodu i pielęgnacji zieleni. Bilety od 15 zł. Warszawa, Szczęśliwice.",
-    "en": "Nature walk with stories about the garden plants and green care. Tickets from 15 PLN. Warsaw, Szczęśliwice."
+    "pl": "Spacer przyrodniczy z opowieścią o roślinach i pielęgnacji miejskiej zieleni. Bilety od 15 zł. Warszawa, Muranów.",
+    "en": "Nature walk with stories about plants and the care of urban greenery. Tickets from 15 PLN. Warsaw, Muranów."
    },
    "categories": [
     "CITY_TRIP"
@@ -9661,10 +9661,10 @@
     "currency": "PLN"
    },
    "city": "warsaw",
-   "venue": "Górka Szczęśliwicka",
-   "address": "Górka Szczęśliwicka, Warszawa",
-   "latitude": 52.2111,
-   "longitude": 20.9682,
+   "venue": "Park Krasińskich",
+   "address": "Park Krasińskich, Warszawa",
+   "latitude": 52.2471,
+   "longitude": 20.9912,
    "outdoor": true,
    "schedule": {
     "dayOffset": 19,
@@ -9710,12 +9710,12 @@
    "key": "gen-tennis-warsaw-006",
    "image": "tennis",
    "title": {
-    "pl": "Turniej tenisa amatorskiego: Park Picassa",
-    "en": "Amateur tennis tournament: Picasso Park"
+    "pl": "Turniej tenisa amatorskiego: Park Polińskiego",
+    "en": "Amateur tennis tournament: Poliński Park"
    },
    "description": {
-    "pl": "Gra w tenisa dla amatorów, rakiety do wypożyczenia na miejscu. Bilety od 30 zł. Warszawa, Białołęka.",
-    "en": "Amateur tennis session, rackets available to borrow on site. Tickets from 30 PLN. Warsaw, Białołęka."
+    "pl": "Gra w tenisa dla amatorów, rakiety do wypożyczenia na miejscu. Bilety od 30 zł. Warszawa, Saska Kępa.",
+    "en": "Amateur tennis session, rackets available to borrow on site. Tickets from 30 PLN. Warsaw, Saska Kępa."
    },
    "categories": [
     "SPORT"
@@ -9727,10 +9727,10 @@
     "currency": "PLN"
    },
    "city": "warsaw",
-   "venue": "Park Picassa",
-   "address": "Park Picassa, Warszawa",
-   "latitude": 52.3154,
-   "longitude": 20.9726,
+   "venue": "Park Polińskiego",
+   "address": "Park Polińskiego, Warszawa",
+   "latitude": 52.2334,
+   "longitude": 21.0636,
    "outdoor": true,
    "schedule": {
     "dayOffset": 19,
@@ -9745,12 +9745,12 @@
    "key": "gen-exhibition-warsaw-002",
    "image": "exhibition",
    "title": {
-    "pl": "Wystawa malarstwa: Galeria Synthetic Wola",
-    "en": "Painting exhibition: Synthetic Gallery Wola"
+    "pl": "Wystawa rzeźby: Galeria Synthetic Wola",
+    "en": "Sculpture exhibition: Synthetic Gallery Wola"
    },
    "description": {
-    "pl": "Wystawa prac współczesnych artystów z oprowadzaniem kuratorskim. Bilety od 25 zł. Warszawa, Wola.",
-    "en": "Exhibition of contemporary artists with a curator-led tour. Tickets from 25 PLN. Warsaw, Wola."
+    "pl": "Wystawa rzeźby z oprowadzaniem kuratorskim. Bilety od 25 zł. Warszawa, Wola.",
+    "en": "Sculpture exhibition with a curator-led tour. Tickets from 25 PLN. Warsaw, Wola."
    },
    "categories": [
     "PAINT"
@@ -9846,12 +9846,12 @@
    "key": "gen-botanical-garden-warsaw-006",
    "image": "botanical-garden",
    "title": {
-    "pl": "Rośliny w mieście: Park Znicza",
-    "en": "Plants in the city: Znicz Park"
+    "pl": "Rośliny w mieście: Park Polińskiego",
+    "en": "Plants in the city: Poliński Park"
    },
    "description": {
-    "pl": "Spacer przyrodniczy z opowieścią o roślinach ogrodu i pielęgnacji zieleni. Bilety od 15 zł. Warszawa, Kamionek.",
-    "en": "Nature walk with stories about the garden plants and green care. Tickets from 15 PLN. Warsaw, Kamionek."
+    "pl": "Spacer przyrodniczy z opowieścią o roślinach i pielęgnacji miejskiej zieleni. Bilety od 15 zł. Warszawa, Saska Kępa.",
+    "en": "Nature walk with stories about plants and the care of urban greenery. Tickets from 15 PLN. Warsaw, Saska Kępa."
    },
    "categories": [
     "CITY_TRIP"
@@ -9863,10 +9863,10 @@
     "currency": "PLN"
    },
    "city": "warsaw",
-   "venue": "Park Znicza",
-   "address": "Park Znicza, Warszawa",
-   "latitude": 52.2452,
-   "longitude": 21.0628,
+   "venue": "Park Polińskiego",
+   "address": "Park Polińskiego, Warszawa",
+   "latitude": 52.2332,
+   "longitude": 21.0618,
    "outdoor": true,
    "schedule": {
     "dayOffset": 19,
@@ -9881,12 +9881,12 @@
    "key": "gen-yoga-warsaw-006",
    "image": "yoga",
    "title": {
-    "pl": "Poranna joga: Las Bielański",
-    "en": "Morning yoga: Bielany Forest"
+    "pl": "Poranna joga: Park Czechowicki",
+    "en": "Morning yoga: Czechowice Park"
    },
    "description": {
-    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Wstęp wolny. Warszawa, Bielany.",
-    "en": "Outdoor yoga class for all levels. Bring a mat. Free entry. Warsaw, Bielany."
+    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Wstęp wolny. Warszawa, Ursus.",
+    "en": "Outdoor yoga class for all levels. Bring a mat. Free entry. Warsaw, Ursus."
    },
    "categories": [
     "FITNESS"
@@ -9894,10 +9894,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Las Bielański",
-   "address": "Las Bielański, Warszawa",
-   "latitude": 52.2912,
-   "longitude": 20.9584,
+   "venue": "Park Czechowicki",
+   "address": "Park Czechowicki, Warszawa",
+   "latitude": 52.1932,
+   "longitude": 20.8854,
    "outdoor": true,
    "schedule": {
     "dayOffset": 19,
@@ -9943,12 +9943,12 @@
    "key": "gen-tennis-krakow-002",
    "image": "tennis",
    "title": {
-    "pl": "Turniej tenisa amatorskiego: Park Bednarskiego",
-    "en": "Amateur tennis tournament: Bednarski Park"
+    "pl": "Turniej tenisa amatorskiego: Park Krowoderski",
+    "en": "Amateur tennis tournament: Krowodrza Park"
    },
    "description": {
-    "pl": "Gra w tenisa dla amatorów, rakiety do wypożyczenia na miejscu. Bilety od 65 zł. Kraków, Podgórze.",
-    "en": "Amateur tennis session, rackets available to borrow on site. Tickets from 65 PLN. Krakow, Podgórze."
+    "pl": "Gra w tenisa dla amatorów, rakiety do wypożyczenia na miejscu. Bilety od 65 zł. Kraków, Krowodrza.",
+    "en": "Amateur tennis session, rackets available to borrow on site. Tickets from 65 PLN. Krakow, Krowodrza."
    },
    "categories": [
     "SPORT"
@@ -9960,10 +9960,10 @@
     "currency": "PLN"
    },
    "city": "krakow",
-   "venue": "Park Bednarskiego",
-   "address": "Park Bednarskiego, Kraków",
-   "latitude": 50.0455,
-   "longitude": 19.9563,
+   "venue": "Park Krowoderski",
+   "address": "Park Krowoderski, Kraków",
+   "latitude": 50.0805,
+   "longitude": 19.9183,
    "outdoor": true,
    "schedule": {
     "dayOffset": 19,
@@ -10140,8 +10140,8 @@
     "en": "Wheel throwing class: Synthetic Ceramics Studio Wawer"
    },
    "description": {
-    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał w cenie. Bilety od 140 zł. Warszawa, Wawer.",
-    "en": "Beginner clay workshop, kiln firing included. Tickets from 140 PLN. Warsaw, Wawer."
+    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał prac w pracowni. Bilety od 140 zł. Warszawa, Wawer.",
+    "en": "Beginner clay workshop, pieces are fired in the studio kiln. Tickets from 140 PLN. Warsaw, Wawer."
    },
    "categories": [
     "PAINT"
@@ -10206,12 +10206,12 @@
    "key": "gen-kayak-warsaw-006",
    "image": "kayak",
    "title": {
-    "pl": "Kajaki dla początkujących: Park Krasińskich",
-    "en": "Kayaking for beginners: Krasiński Garden"
+    "pl": "Kajaki dla początkujących: Bulwar Flotylli Wiślanej (4. edycja)",
+    "en": "Kayaking for beginners: Vistula Flotilla Boulevard (edition 4)"
    },
    "description": {
-    "pl": "Spływ kajakowy z instruktorem, kapoki i sprzęt w cenie. Zasady wejścia poda organizator. Warszawa, Muranów.",
-    "en": "Guided kayak trip, life jackets and equipment included. Entry details from the organiser. Warsaw, Muranów."
+    "pl": "Spływ kajakowy z instruktorem, kapoki i sprzęt na miejscu. Zasady wejścia poda organizator. Warszawa, Powiśle.",
+    "en": "Guided kayak trip, life jackets and equipment provided on site. Entry details from the organiser. Warsaw, Powiśle."
    },
    "categories": [
     "SPORT"
@@ -10219,10 +10219,10 @@
    "access": "UNKNOWN",
    "price": null,
    "city": "warsaw",
-   "venue": "Park Krasińskich",
-   "address": "Park Krasińskich, Warszawa",
-   "latitude": 52.2486,
-   "longitude": 20.9959,
+   "venue": "Bulwar Flotylli Wiślanej",
+   "address": "Bulwar Flotylli Wiślanej, Warszawa",
+   "latitude": 52.2396,
+   "longitude": 21.0359,
    "outdoor": true,
    "schedule": {
     "dayOffset": 20,
@@ -10307,8 +10307,8 @@
     "en": "Wheel throwing class: Synthetic Ceramics Studio Saska Kępa"
    },
    "description": {
-    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał w cenie. Bilety od 130 zł. Warszawa, Saska Kępa.",
-    "en": "Beginner clay workshop, kiln firing included. Tickets from 130 PLN. Warsaw, Saska Kępa."
+    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał prac w pracowni. Bilety od 130 zł. Warszawa, Saska Kępa.",
+    "en": "Beginner clay workshop, pieces are fired in the studio kiln. Tickets from 130 PLN. Warsaw, Saska Kępa."
    },
    "categories": [
     "PAINT"
@@ -10373,12 +10373,12 @@
    "key": "gen-running-warsaw-007",
    "image": "running",
    "title": {
-    "pl": "Trening biegowy: Park Dreszera",
-    "en": "Running training: Dreszer Park"
+    "pl": "Trening biegowy: Fort Bema",
+    "en": "Running training: Fort Bem"
    },
    "description": {
-    "pl": "Wspólny bieg rekreacyjny po parkowych alejkach, tempo dla każdego. Wstęp wolny. Warszawa, Służewiec.",
-    "en": "Group recreational run along park paths at an easy pace for everyone. Free entry. Warsaw, Służewiec."
+    "pl": "Wspólny bieg rekreacyjny po parkowych alejkach, tempo dla każdego. Wstęp wolny. Warszawa, Bemowo.",
+    "en": "Group recreational run along park paths at an easy pace for everyone. Free entry. Warsaw, Bemowo."
    },
    "categories": [
     "SPORT"
@@ -10386,10 +10386,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Park Dreszera",
-   "address": "Park Dreszera, Warszawa",
-   "latitude": 52.179,
-   "longitude": 20.9951,
+   "venue": "Fort Bema",
+   "address": "Fort Bema, Warszawa",
+   "latitude": 52.254,
+   "longitude": 20.9251,
    "outdoor": true,
    "schedule": {
     "dayOffset": 20,
@@ -10627,12 +10627,12 @@
    "key": "gen-kayak-krakow-001",
    "image": "kayak",
    "title": {
-    "pl": "Spływ kajakowy: Zalew Nowohucki",
-    "en": "Kayak trip: Nowa Huta Lagoon"
+    "pl": "Spływ kajakowy: Bulwar Podolski",
+    "en": "Kayak trip: Podolski Boulevard"
    },
    "description": {
-    "pl": "Spływ kajakowy z instruktorem, kapoki i sprzęt w cenie. Bilety od 40 zł. Kraków, Nowa Huta.",
-    "en": "Guided kayak trip, life jackets and equipment included. Tickets from 40 PLN. Krakow, Nowa Huta."
+    "pl": "Spływ kajakowy z instruktorem, kapoki i sprzęt na miejscu. Bilety od 40 zł. Kraków, Zabłocie.",
+    "en": "Guided kayak trip, life jackets and equipment provided on site. Tickets from 40 PLN. Krakow, Zabłocie."
    },
    "categories": [
     "SPORT"
@@ -10644,10 +10644,10 @@
     "currency": "PLN"
    },
    "city": "krakow",
-   "venue": "Zalew Nowohucki",
-   "address": "Zalew Nowohucki, Kraków",
-   "latitude": 50.0711,
-   "longitude": 20.0354,
+   "venue": "Bulwar Podolski",
+   "address": "Bulwar Podolski, Kraków",
+   "latitude": 50.0471,
+   "longitude": 19.9624,
    "outdoor": true,
    "schedule": {
     "dayOffset": 20,
@@ -10660,12 +10660,12 @@
    "key": "gen-kayak-warsaw-007",
    "image": "kayak",
    "title": {
-    "pl": "Spływ kajakowy: Fort Bema",
-    "en": "Kayak trip: Fort Bem"
+    "pl": "Spływ kajakowy: Bulwar Flotylli Wiślanej (3. edycja)",
+    "en": "Kayak trip: Vistula Flotilla Boulevard (edition 3)"
    },
    "description": {
-    "pl": "Spływ kajakowy z instruktorem, kapoki i sprzęt w cenie. Bilety od 60 zł. Warszawa, Bemowo.",
-    "en": "Guided kayak trip, life jackets and equipment included. Tickets from 60 PLN. Warsaw, Bemowo."
+    "pl": "Spływ kajakowy z instruktorem, kapoki i sprzęt na miejscu. Bilety od 60 zł. Warszawa, Powiśle.",
+    "en": "Guided kayak trip, life jackets and equipment provided on site. Tickets from 60 PLN. Warsaw, Powiśle."
    },
    "categories": [
     "SPORT"
@@ -10677,10 +10677,10 @@
     "currency": "PLN"
    },
    "city": "warsaw",
-   "venue": "Fort Bema",
-   "address": "Fort Bema, Warszawa",
-   "latitude": 52.2575,
-   "longitude": 20.9255,
+   "venue": "Bulwar Flotylli Wiślanej",
+   "address": "Bulwar Flotylli Wiślanej, Warszawa",
+   "latitude": 52.2405,
+   "longitude": 21.0335,
    "outdoor": true,
    "schedule": {
     "dayOffset": 21,
@@ -10789,12 +10789,12 @@
    "key": "gen-kayak-warsaw-008",
    "image": "kayak",
    "title": {
-    "pl": "Kajaki dla początkujących: Bulwar Flotylli Wiślanej",
-    "en": "Kayaking for beginners: Vistula Flotilla Boulevard"
+    "pl": "Kajaki dla początkujących: Bulwar Flotylli Wiślanej (5. edycja)",
+    "en": "Kayaking for beginners: Vistula Flotilla Boulevard (edition 5)"
    },
    "description": {
-    "pl": "Spływ kajakowy z instruktorem, kapoki i sprzęt w cenie. Bilety od 60 zł. Warszawa, Powiśle.",
-    "en": "Guided kayak trip, life jackets and equipment included. Tickets from 60 PLN. Warsaw, Powiśle."
+    "pl": "Spływ kajakowy z instruktorem, kapoki i sprzęt na miejscu. Bilety od 60 zł. Warszawa, Powiśle.",
+    "en": "Guided kayak trip, life jackets and equipment provided on site. Tickets from 60 PLN. Warsaw, Powiśle."
    },
    "categories": [
     "SPORT"
@@ -10929,12 +10929,12 @@
    "key": "gen-exhibition-warsaw-003",
    "image": "exhibition",
    "title": {
-    "pl": "Wystawa malarstwa: Galeria Synthetic Ursynów",
-    "en": "Painting exhibition: Synthetic Gallery Ursynów"
+    "pl": "Wystawa rzeźby: Galeria Synthetic Ursynów",
+    "en": "Sculpture exhibition: Synthetic Gallery Ursynów"
    },
    "description": {
-    "pl": "Wystawa prac współczesnych artystów z oprowadzaniem kuratorskim. Bilety od 15 zł. Warszawa, Ursynów.",
-    "en": "Exhibition of contemporary artists with a curator-led tour. Tickets from 15 PLN. Warsaw, Ursynów."
+    "pl": "Wystawa rzeźby z oprowadzaniem kuratorskim. Bilety od 15 zł. Warszawa, Ursynów.",
+    "en": "Sculpture exhibition with a curator-led tour. Tickets from 15 PLN. Warsaw, Ursynów."
    },
    "categories": [
     "PAINT"
@@ -10999,12 +10999,12 @@
    "key": "gen-botanical-garden-warsaw-007",
    "image": "botanical-garden",
    "title": {
-    "pl": "Spacer po ogrodzie botanicznym: Podzamcze",
-    "en": "Botanical garden walk: Podzamcze Gardens"
+    "pl": "Spacer przyrodniczy: Park Szczęśliwicki",
+    "en": "Nature walk: Szczęśliwicki Park"
    },
    "description": {
-    "pl": "Spacer przyrodniczy z opowieścią o roślinach ogrodu i pielęgnacji zieleni. Bilety od 10 zł. Warszawa, Stare Miasto.",
-    "en": "Nature walk with stories about the garden plants and green care. Tickets from 10 PLN. Warsaw, Stare Miasto."
+    "pl": "Spacer przyrodniczy z opowieścią o roślinach i pielęgnacji miejskiej zieleni. Bilety od 10 zł. Warszawa, Ochota.",
+    "en": "Nature walk with stories about plants and the care of urban greenery. Tickets from 10 PLN. Warsaw, Ochota."
    },
    "categories": [
     "CITY_TRIP"
@@ -11016,10 +11016,10 @@
     "currency": "PLN"
    },
    "city": "warsaw",
-   "venue": "Podzamcze",
-   "address": "Podzamcze, Warszawa",
-   "latitude": 52.2489,
-   "longitude": 21.0104,
+   "venue": "Park Szczęśliwicki",
+   "address": "Park Szczęśliwicki, Warszawa",
+   "latitude": 52.2179,
+   "longitude": 20.9604,
    "outdoor": true,
    "schedule": {
     "dayOffset": 21,
@@ -11034,12 +11034,12 @@
    "key": "gen-football-warsaw-006",
    "image": "football",
    "title": {
-    "pl": "Amatorski mecz piłki nożnej: Park Szczęśliwicki (2. edycja)",
-    "en": "Amateur football match: Szczęśliwicki Park (edition 2)"
+    "pl": "Amatorski mecz piłki nożnej: Park Znicza (2. edycja)",
+    "en": "Amateur football match: Znicz Park (edition 2)"
    },
    "description": {
-    "pl": "Mecz piłki nożnej dla amatorów na boisku dzielnicowym. Zasady wejścia poda organizator. Warszawa, Ochota.",
-    "en": "Amateur football match on the district pitch. Entry details from the organiser. Warsaw, Ochota."
+    "pl": "Mecz piłki nożnej dla amatorów na boisku dzielnicowym. Zasady wejścia poda organizator. Warszawa, Kamionek.",
+    "en": "Amateur football match on the district pitch. Entry details from the organiser. Warsaw, Kamionek."
    },
    "categories": [
     "SPORT_GAMES"
@@ -11047,10 +11047,10 @@
    "access": "UNKNOWN",
    "price": null,
    "city": "warsaw",
-   "venue": "Park Szczęśliwicki",
-   "address": "Park Szczęśliwicki, Warszawa",
-   "latitude": 52.2156,
-   "longitude": 20.9609,
+   "venue": "Park Znicza",
+   "address": "Park Znicza, Warszawa",
+   "latitude": 52.2426,
+   "longitude": 21.0609,
    "outdoor": true,
    "schedule": {
     "dayOffset": 21,
@@ -11136,8 +11136,8 @@
     "en": "Pottery workshop: Synthetic Ceramics Studio Kazimierz"
    },
    "description": {
-    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał w cenie. Bilety od 125 zł. Kraków, Kazimierz.",
-    "en": "Beginner clay workshop, kiln firing included. Tickets from 125 PLN. Krakow, Kazimierz."
+    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał prac w pracowni. Bilety od 125 zł. Kraków, Kazimierz.",
+    "en": "Beginner clay workshop, pieces are fired in the studio kiln. Tickets from 125 PLN. Krakow, Kazimierz."
    },
    "categories": [
     "PAINT"
@@ -11232,8 +11232,8 @@
     "en": "Wheel throwing class: Synthetic Ceramics Studio Gocław"
    },
    "description": {
-    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał w cenie. Bilety od 145 zł. Warszawa, Gocław.",
-    "en": "Beginner clay workshop, kiln firing included. Tickets from 145 PLN. Warsaw, Gocław."
+    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał prac w pracowni. Bilety od 145 zł. Warszawa, Gocław.",
+    "en": "Beginner clay workshop, pieces are fired in the studio kiln. Tickets from 145 PLN. Warsaw, Gocław."
    },
    "categories": [
     "PAINT"
@@ -11399,12 +11399,12 @@
    "key": "gen-kayak-warsaw-009",
    "image": "kayak",
    "title": {
-    "pl": "Kajaki dla początkujących: Fort Bema",
-    "en": "Kayaking for beginners: Fort Bem"
+    "pl": "Kajaki dla początkujących: Bulwar Flotylli Wiślanej (6. edycja)",
+    "en": "Kayaking for beginners: Vistula Flotilla Boulevard (edition 6)"
    },
    "description": {
-    "pl": "Spływ kajakowy z instruktorem, kapoki i sprzęt w cenie. Bilety od 70 zł. Warszawa, Bemowo.",
-    "en": "Guided kayak trip, life jackets and equipment included. Tickets from 70 PLN. Warsaw, Bemowo."
+    "pl": "Spływ kajakowy z instruktorem, kapoki i sprzęt na miejscu. Bilety od 70 zł. Warszawa, Powiśle.",
+    "en": "Guided kayak trip, life jackets and equipment provided on site. Tickets from 70 PLN. Warsaw, Powiśle."
    },
    "categories": [
     "SPORT"
@@ -11416,10 +11416,10 @@
     "currency": "PLN"
    },
    "city": "warsaw",
-   "venue": "Fort Bema",
-   "address": "Fort Bema, Warszawa",
-   "latitude": 52.2546,
-   "longitude": 20.9234,
+   "venue": "Bulwar Flotylli Wiślanej",
+   "address": "Bulwar Flotylli Wiślanej, Warszawa",
+   "latitude": 52.2376,
+   "longitude": 21.0314,
    "outdoor": true,
    "schedule": {
     "dayOffset": 22,
@@ -11684,12 +11684,12 @@
    "key": "gen-botanical-garden-wroclaw-001",
    "image": "botanical-garden",
    "title": {
-    "pl": "Spacer po ogrodzie botanicznym: Park Leśnicki",
-    "en": "Botanical garden walk: Leśnica Park"
+    "pl": "Spacer przyrodniczy: Park Słowackiego",
+    "en": "Nature walk: Słowacki Park"
    },
    "description": {
-    "pl": "Spacer przyrodniczy z opowieścią o roślinach ogrodu i pielęgnacji zieleni. Bilety od 20 zł. Wrocław, Leśnica.",
-    "en": "Nature walk with stories about the garden plants and green care. Tickets from 20 PLN. Wroclaw, Leśnica."
+    "pl": "Spacer przyrodniczy z opowieścią o roślinach i pielęgnacji miejskiej zieleni. Bilety od 20 zł. Wrocław, Ołbin.",
+    "en": "Nature walk with stories about plants and the care of urban greenery. Tickets from 20 PLN. Wroclaw, Ołbin."
    },
    "categories": [
     "CITY_TRIP"
@@ -11701,10 +11701,10 @@
     "currency": "PLN"
    },
    "city": "wroclaw",
-   "venue": "Park Leśnicki",
-   "address": "Park Leśnicki, Wrocław",
-   "latitude": 51.1471,
-   "longitude": 16.8634,
+   "venue": "Park Słowackiego",
+   "address": "Park Słowackiego, Wrocław",
+   "latitude": 51.1141,
+   "longitude": 17.0434,
    "outdoor": true,
    "schedule": {
     "dayOffset": 22,
@@ -11717,12 +11717,12 @@
    "key": "gen-yoga-krakow-004",
    "image": "yoga",
    "title": {
-    "pl": "Joga w parku: Park Bednarskiego",
-    "en": "Yoga in the park: Bednarski Park"
+    "pl": "Joga w parku: Błonia Krakowskie",
+    "en": "Yoga in the park: Kraków Common"
    },
    "description": {
-    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Wstęp wolny. Kraków, Podgórze.",
-    "en": "Outdoor yoga class for all levels. Bring a mat. Free entry. Krakow, Podgórze."
+    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Wstęp wolny. Kraków, Błonia.",
+    "en": "Outdoor yoga class for all levels. Bring a mat. Free entry. Krakow, Błonia."
    },
    "categories": [
     "FITNESS"
@@ -11730,10 +11730,10 @@
    "access": "FREE",
    "price": null,
    "city": "krakow",
-   "venue": "Park Bednarskiego",
-   "address": "Park Bednarskiego, Kraków",
-   "latitude": 50.0419,
-   "longitude": 19.9568,
+   "venue": "Błonia Krakowskie",
+   "address": "Błonia Krakowskie, Kraków",
+   "latitude": 50.0589,
+   "longitude": 19.9088,
    "outdoor": true,
    "schedule": {
     "dayOffset": 22,
@@ -11746,12 +11746,12 @@
    "key": "gen-exhibition-krakow-003",
    "image": "exhibition",
    "title": {
-    "pl": "Oprowadzanie po wystawie: Galeria Synthetic Kazimierz",
-    "en": "Guided exhibition tour: Synthetic Gallery Kazimierz"
+    "pl": "Oprowadzanie po galerii rzeźby: Galeria Synthetic Kazimierz",
+    "en": "Guided sculpture gallery tour: Synthetic Gallery Kazimierz"
    },
    "description": {
-    "pl": "Wystawa prac współczesnych artystów z oprowadzaniem kuratorskim. Bilety od 30 zł. Kraków, Kazimierz.",
-    "en": "Exhibition of contemporary artists with a curator-led tour. Tickets from 30 PLN. Krakow, Kazimierz."
+    "pl": "Wystawa rzeźby z oprowadzaniem kuratorskim. Bilety od 30 zł. Kraków, Kazimierz.",
+    "en": "Sculpture exhibition with a curator-led tour. Tickets from 30 PLN. Krakow, Kazimierz."
    },
    "categories": [
     "PAINT"
@@ -11810,12 +11810,12 @@
    "key": "gen-kayak-warsaw-010",
    "image": "kayak",
    "title": {
-    "pl": "Spływ kajakowy: Park Kaskada",
-    "en": "Kayak trip: Kaskada Park"
+    "pl": "Spływ kajakowy: Bulwar Flotylli Wiślanej (4. edycja)",
+    "en": "Kayak trip: Vistula Flotilla Boulevard (edition 4)"
    },
    "description": {
-    "pl": "Spływ kajakowy z instruktorem, kapoki i sprzęt w cenie. Wstęp wolny. Warszawa, Żoliborz.",
-    "en": "Guided kayak trip, life jackets and equipment included. Free entry. Warsaw, Żoliborz."
+    "pl": "Spływ kajakowy z instruktorem, kapoki i sprzęt na miejscu. Wstęp wolny. Warszawa, Powiśle.",
+    "en": "Guided kayak trip, life jackets and equipment provided on site. Free entry. Warsaw, Powiśle."
    },
    "categories": [
     "SPORT"
@@ -11823,10 +11823,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Park Kaskada",
-   "address": "Park Kaskada, Warszawa",
-   "latitude": 52.2663,
-   "longitude": 20.9822,
+   "venue": "Bulwar Flotylli Wiślanej",
+   "address": "Bulwar Flotylli Wiślanej, Warszawa",
+   "latitude": 52.2353,
+   "longitude": 21.0302,
    "outdoor": true,
    "schedule": {
     "dayOffset": 23,
@@ -11916,8 +11916,8 @@
     "en": "Wheel throwing class: Synthetic Ceramics Studio Muranów"
    },
    "description": {
-    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał w cenie. Bilety od 95 zł. Warszawa, Muranów.",
-    "en": "Beginner clay workshop, kiln firing included. Tickets from 95 PLN. Warsaw, Muranów."
+    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał prac w pracowni. Bilety od 95 zł. Warszawa, Muranów.",
+    "en": "Beginner clay workshop, pieces are fired in the studio kiln. Tickets from 95 PLN. Warsaw, Muranów."
    },
    "categories": [
     "PAINT"
@@ -12014,12 +12014,12 @@
    "key": "gen-cycling-warsaw-004",
    "image": "cycling",
    "title": {
-    "pl": "Wycieczka rowerowa: Park Dreszera",
-    "en": "Bike tour: Dreszer Park"
+    "pl": "Wycieczka rowerowa: Park Polińskiego",
+    "en": "Bike tour: Poliński Park"
    },
    "description": {
-    "pl": "Rekreacyjny przejazd rowerowy z przewodnikiem po ścieżkach dzielnicy. Wstęp wolny. Warszawa, Służewiec.",
-    "en": "Guided recreational bike ride along the district cycle paths. Free entry. Warsaw, Służewiec."
+    "pl": "Rekreacyjny przejazd rowerowy z przewodnikiem po ścieżkach dzielnicy. Wstęp wolny. Warszawa, Saska Kępa.",
+    "en": "Guided recreational bike ride along the district cycle paths. Free entry. Warsaw, Saska Kępa."
    },
    "categories": [
     "SPORT"
@@ -12027,10 +12027,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Park Dreszera",
-   "address": "Park Dreszera, Warszawa",
-   "latitude": 52.1805,
-   "longitude": 20.9947,
+   "venue": "Park Polińskiego",
+   "address": "Park Polińskiego, Warszawa",
+   "latitude": 52.2335,
+   "longitude": 21.0607,
    "outdoor": true,
    "schedule": {
     "dayOffset": 23,
@@ -12080,12 +12080,12 @@
    "key": "gen-cycling-warsaw-005",
    "image": "cycling",
    "title": {
-    "pl": "Wycieczka rowerowa: Park Picassa",
-    "en": "Bike tour: Picasso Park"
+    "pl": "Wycieczka rowerowa: Błonia Wilanowskie",
+    "en": "Bike tour: Wilanów Meadows"
    },
    "description": {
-    "pl": "Rekreacyjny przejazd rowerowy z przewodnikiem po ścieżkach dzielnicy. Bilety od 35 zł. Warszawa, Białołęka.",
-    "en": "Guided recreational bike ride along the district cycle paths. Tickets from 35 PLN. Warsaw, Białołęka."
+    "pl": "Rekreacyjny przejazd rowerowy z przewodnikiem po ścieżkach dzielnicy. Bilety od 35 zł. Warszawa, Wilanów.",
+    "en": "Guided recreational bike ride along the district cycle paths. Tickets from 35 PLN. Warsaw, Wilanów."
    },
    "categories": [
     "SPORT"
@@ -12097,10 +12097,10 @@
     "currency": "PLN"
    },
    "city": "warsaw",
-   "venue": "Park Picassa",
-   "address": "Park Picassa, Warszawa",
-   "latitude": 52.3145,
-   "longitude": 20.9697,
+   "venue": "Błonia Wilanowskie",
+   "address": "Błonia Wilanowskie, Warszawa",
+   "latitude": 52.1605,
+   "longitude": 21.0877,
    "outdoor": true,
    "schedule": {
     "dayOffset": 23,
@@ -12115,12 +12115,12 @@
    "key": "gen-yoga-warsaw-007",
    "image": "yoga",
    "title": {
-    "pl": "Joga dla początkujących: Park Bródnowski",
-    "en": "Yoga for beginners: Bródno Park"
+    "pl": "Joga dla początkujących: Bulwar Flotylli Wiślanej",
+    "en": "Yoga for beginners: Vistula Flotilla Boulevard"
    },
    "description": {
-    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Wstęp wolny. Warszawa, Targówek.",
-    "en": "Outdoor yoga class for all levels. Bring a mat. Free entry. Warsaw, Targówek."
+    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Wstęp wolny. Warszawa, Powiśle.",
+    "en": "Outdoor yoga class for all levels. Bring a mat. Free entry. Warsaw, Powiśle."
    },
    "categories": [
     "FITNESS"
@@ -12128,9 +12128,9 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Park Bródnowski",
-   "address": "Park Bródnowski, Warszawa",
-   "latitude": 52.2858,
+   "venue": "Bulwar Flotylli Wiślanej",
+   "address": "Bulwar Flotylli Wiślanej, Warszawa",
+   "latitude": 52.2378,
    "longitude": 21.0309,
    "outdoor": true,
    "schedule": {
@@ -12177,12 +12177,12 @@
    "key": "gen-cycling-krakow-002",
    "image": "cycling",
    "title": {
-    "pl": "Wycieczka rowerowa: Zalew Nowohucki",
-    "en": "Bike tour: Nowa Huta Lagoon"
+    "pl": "Wycieczka rowerowa: Park Młynówka Królewska",
+    "en": "Bike tour: Royal Młynówka Park"
    },
    "description": {
-    "pl": "Rekreacyjny przejazd rowerowy z przewodnikiem po ścieżkach dzielnicy. Wstęp wolny. Kraków, Nowa Huta.",
-    "en": "Guided recreational bike ride along the district cycle paths. Free entry. Krakow, Nowa Huta."
+    "pl": "Rekreacyjny przejazd rowerowy z przewodnikiem po ścieżkach dzielnicy. Wstęp wolny. Kraków, Bronowice.",
+    "en": "Guided recreational bike ride along the district cycle paths. Free entry. Krakow, Bronowice."
    },
    "categories": [
     "SPORT"
@@ -12190,10 +12190,10 @@
    "access": "FREE",
    "price": null,
    "city": "krakow",
-   "venue": "Zalew Nowohucki",
-   "address": "Zalew Nowohucki, Kraków",
-   "latitude": 50.075,
-   "longitude": 20.0379,
+   "venue": "Park Młynówka Królewska",
+   "address": "Park Młynówka Królewska, Kraków",
+   "latitude": 50.085,
+   "longitude": 19.8909,
    "outdoor": true,
    "schedule": {
     "dayOffset": 23,
@@ -12235,12 +12235,12 @@
    "key": "gen-botanical-garden-krakow-002",
    "image": "botanical-garden",
    "title": {
-    "pl": "Rośliny w mieście: Zalew Nowohucki",
-    "en": "Plants in the city: Nowa Huta Lagoon"
+    "pl": "Rośliny w mieście: Park Młynówka Królewska",
+    "en": "Plants in the city: Royal Młynówka Park"
    },
    "description": {
-    "pl": "Spacer przyrodniczy z opowieścią o roślinach ogrodu i pielęgnacji zieleni. Bilety od 15 zł. Kraków, Nowa Huta.",
-    "en": "Nature walk with stories about the garden plants and green care. Tickets from 15 PLN. Krakow, Nowa Huta."
+    "pl": "Spacer przyrodniczy z opowieścią o roślinach i pielęgnacji miejskiej zieleni. Bilety od 15 zł. Kraków, Bronowice.",
+    "en": "Nature walk with stories about plants and the care of urban greenery. Tickets from 15 PLN. Krakow, Bronowice."
    },
    "categories": [
     "CITY_TRIP"
@@ -12252,10 +12252,10 @@
     "currency": "PLN"
    },
    "city": "krakow",
-   "venue": "Zalew Nowohucki",
-   "address": "Zalew Nowohucki, Kraków",
-   "latitude": 50.0745,
-   "longitude": 20.0395,
+   "venue": "Park Młynówka Królewska",
+   "address": "Park Młynówka Królewska, Kraków",
+   "latitude": 50.0845,
+   "longitude": 19.8925,
    "outdoor": true,
    "schedule": {
     "dayOffset": 23,
@@ -12466,12 +12466,12 @@
    "key": "gen-cycling-warsaw-006",
    "image": "cycling",
    "title": {
-    "pl": "Rodzinny przejazd rowerowy: Błonia Wilanowskie",
-    "en": "Family bike ride: Wilanów Meadows"
+    "pl": "Rodzinny przejazd rowerowy: Park Kaskada",
+    "en": "Family bike ride: Kaskada Park"
    },
    "description": {
-    "pl": "Rekreacyjny przejazd rowerowy z przewodnikiem po ścieżkach dzielnicy. Zasady wejścia poda organizator. Warszawa, Wilanów.",
-    "en": "Guided recreational bike ride along the district cycle paths. Entry details from the organiser. Warsaw, Wilanów."
+    "pl": "Rekreacyjny przejazd rowerowy z przewodnikiem po ścieżkach dzielnicy. Zasady wejścia poda organizator. Warszawa, Żoliborz.",
+    "en": "Guided recreational bike ride along the district cycle paths. Entry details from the organiser. Warsaw, Żoliborz."
    },
    "categories": [
     "SPORT"
@@ -12479,10 +12479,10 @@
    "access": "UNKNOWN",
    "price": null,
    "city": "warsaw",
-   "venue": "Błonia Wilanowskie",
-   "address": "Błonia Wilanowskie, Warszawa",
-   "latitude": 52.1612,
-   "longitude": 21.0876,
+   "venue": "Park Kaskada",
+   "address": "Park Kaskada, Warszawa",
+   "latitude": 52.2692,
+   "longitude": 20.9846,
    "outdoor": true,
    "schedule": {
     "dayOffset": 24,
@@ -12497,12 +12497,12 @@
    "key": "gen-botanical-garden-warsaw-008",
    "image": "botanical-garden",
    "title": {
-    "pl": "Spacer po ogrodzie botanicznym: Park Krasińskich",
-    "en": "Botanical garden walk: Krasiński Garden"
+    "pl": "Spacer przyrodniczy: Park Arkadia",
+    "en": "Nature walk: Arkadia Park"
    },
    "description": {
-    "pl": "Spacer przyrodniczy z opowieścią o roślinach ogrodu i pielęgnacji zieleni. Zasady wejścia poda organizator. Warszawa, Muranów.",
-    "en": "Nature walk with stories about the garden plants and green care. Entry details from the organiser. Warsaw, Muranów."
+    "pl": "Spacer przyrodniczy z opowieścią o roślinach i pielęgnacji miejskiej zieleni. Zasady wejścia poda organizator. Warszawa, Mokotów.",
+    "en": "Nature walk with stories about plants and the care of urban greenery. Entry details from the organiser. Warsaw, Mokotów."
    },
    "categories": [
     "CITY_TRIP"
@@ -12510,10 +12510,10 @@
    "access": "UNKNOWN",
    "price": null,
    "city": "warsaw",
-   "venue": "Park Krasińskich",
-   "address": "Park Krasińskich, Warszawa",
-   "latitude": 52.247,
-   "longitude": 20.9936,
+   "venue": "Park Arkadia",
+   "address": "Park Arkadia, Warszawa",
+   "latitude": 52.199,
+   "longitude": 21.0246,
    "outdoor": true,
    "schedule": {
     "dayOffset": 24,
@@ -12696,12 +12696,12 @@
    "key": "gen-cycling-warsaw-007",
    "image": "cycling",
    "title": {
-    "pl": "Wycieczka rowerowa: Park Natoliński",
-    "en": "Bike tour: Natolin Park"
+    "pl": "Wycieczka rowerowa: Park Znicza",
+    "en": "Bike tour: Znicz Park"
    },
    "description": {
-    "pl": "Rekreacyjny przejazd rowerowy z przewodnikiem po ścieżkach dzielnicy. Wstęp wolny. Warszawa, Natolin.",
-    "en": "Guided recreational bike ride along the district cycle paths. Free entry. Warsaw, Natolin."
+    "pl": "Rekreacyjny przejazd rowerowy z przewodnikiem po ścieżkach dzielnicy. Wstęp wolny. Warszawa, Kamionek.",
+    "en": "Guided recreational bike ride along the district cycle paths. Free entry. Warsaw, Kamionek."
    },
    "categories": [
     "SPORT"
@@ -12709,10 +12709,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Park Natoliński",
-   "address": "Park Natoliński, Warszawa",
-   "latitude": 52.1385,
-   "longitude": 21.0727,
+   "venue": "Park Znicza",
+   "address": "Park Znicza, Warszawa",
+   "latitude": 52.2435,
+   "longitude": 21.0647,
    "outdoor": true,
    "schedule": {
     "dayOffset": 24,
@@ -12727,12 +12727,12 @@
    "key": "gen-picnic-warsaw-008",
    "image": "picnic",
    "title": {
-    "pl": "Piknik rodzinny: Fort Bema",
-    "en": "Family picnic: Fort Bem"
+    "pl": "Piknik rodzinny: Park Rembertowski",
+    "en": "Family picnic: Rembertów Park"
    },
    "description": {
-    "pl": "Piknik na trawie z grami dla dzieci i muzyką na żywo. Wstęp wolny. Warszawa, Bemowo.",
-    "en": "Picnic on the grass with games for children and live music. Free entry. Warsaw, Bemowo."
+    "pl": "Piknik na trawie z grami dla dzieci i muzyką na żywo. Wstęp wolny. Warszawa, Rembertów.",
+    "en": "Picnic on the grass with games for children and live music. Free entry. Warsaw, Rembertów."
    },
    "categories": [
     "OTHER"
@@ -12740,10 +12740,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Fort Bema",
-   "address": "Fort Bema, Warszawa",
-   "latitude": 52.2554,
-   "longitude": 20.926,
+   "venue": "Park Rembertowski",
+   "address": "Park Rembertowski, Warszawa",
+   "latitude": 52.2604,
+   "longitude": 21.151,
    "outdoor": true,
    "schedule": {
     "dayOffset": 24,
@@ -12911,12 +12911,12 @@
    "key": "gen-astronomy-warsaw-003",
    "image": "astronomy",
    "title": {
-    "pl": "Noc astronomiczna: Park Krasińskich",
-    "en": "Astronomy night: Krasiński Garden"
+    "pl": "Noc astronomiczna: Park Picassa",
+    "en": "Astronomy night: Picasso Park"
    },
    "description": {
-    "pl": "Obserwacje nieba przez teleskopy z komentarzem popularyzatora astronomii. Bilety od 20 zł. Warszawa, Muranów.",
-    "en": "Stargazing through telescopes with commentary from an astronomy educator. Tickets from 20 PLN. Warsaw, Muranów."
+    "pl": "Obserwacje nieba przez teleskopy z komentarzem popularyzatora astronomii. Bilety od 20 zł. Warszawa, Białołęka.",
+    "en": "Stargazing through telescopes with commentary from an astronomy educator. Tickets from 20 PLN. Warsaw, Białołęka."
    },
    "categories": [
     "CHILDREN_EDUCATION"
@@ -12928,10 +12928,10 @@
     "currency": "PLN"
    },
    "city": "warsaw",
-   "venue": "Park Krasińskich",
-   "address": "Park Krasińskich, Warszawa",
-   "latitude": 52.2447,
-   "longitude": 20.9935,
+   "venue": "Park Picassa",
+   "address": "Park Picassa, Warszawa",
+   "latitude": 52.3127,
+   "longitude": 20.9705,
    "outdoor": true,
    "schedule": {
     "dayOffset": 25,
@@ -13113,12 +13113,12 @@
    "key": "gen-exhibition-warsaw-004",
    "image": "exhibition",
    "title": {
-    "pl": "Oprowadzanie po wystawie: Galeria Synthetic Bemowo",
-    "en": "Guided exhibition tour: Synthetic Gallery Bemowo"
+    "pl": "Oprowadzanie po galerii rzeźby: Galeria Synthetic Bemowo",
+    "en": "Guided sculpture gallery tour: Synthetic Gallery Bemowo"
    },
    "description": {
-    "pl": "Wystawa prac współczesnych artystów z oprowadzaniem kuratorskim. Wstęp wolny. Warszawa, Bemowo.",
-    "en": "Exhibition of contemporary artists with a curator-led tour. Free entry. Warsaw, Bemowo."
+    "pl": "Wystawa rzeźby z oprowadzaniem kuratorskim. Wstęp wolny. Warszawa, Bemowo.",
+    "en": "Sculpture exhibition with a curator-led tour. Free entry. Warsaw, Bemowo."
    },
    "categories": [
     "PAINT"
@@ -13144,12 +13144,12 @@
    "key": "gen-running-warsaw-008",
    "image": "running",
    "title": {
-    "pl": "Trening biegowy: Fort Bema",
-    "en": "Running training: Fort Bem"
+    "pl": "Trening biegowy: Park Dreszera",
+    "en": "Running training: Dreszer Park"
    },
    "description": {
-    "pl": "Wspólny bieg rekreacyjny po parkowych alejkach, tempo dla każdego. Wstęp wolny. Warszawa, Bemowo.",
-    "en": "Group recreational run along park paths at an easy pace for everyone. Free entry. Warsaw, Bemowo."
+    "pl": "Wspólny bieg rekreacyjny po parkowych alejkach, tempo dla każdego. Wstęp wolny. Warszawa, Służewiec.",
+    "en": "Group recreational run along park paths at an easy pace for everyone. Free entry. Warsaw, Służewiec."
    },
    "categories": [
     "SPORT"
@@ -13157,10 +13157,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Fort Bema",
-   "address": "Fort Bema, Warszawa",
-   "latitude": 52.2521,
-   "longitude": 20.9279,
+   "venue": "Park Dreszera",
+   "address": "Park Dreszera, Warszawa",
+   "latitude": 52.1771,
+   "longitude": 20.9979,
    "outdoor": true,
    "schedule": {
     "dayOffset": 25,
@@ -13473,12 +13473,12 @@
    "key": "gen-cycling-warsaw-008",
    "image": "cycling",
    "title": {
-    "pl": "Wycieczka rowerowa: Bulwar Flotylli Wiślanej",
-    "en": "Bike tour: Vistula Flotilla Boulevard"
+    "pl": "Wycieczka rowerowa: Park Polińskiego (2. edycja)",
+    "en": "Bike tour: Poliński Park (edition 2)"
    },
    "description": {
-    "pl": "Rekreacyjny przejazd rowerowy z przewodnikiem po ścieżkach dzielnicy. Wstęp wolny. Warszawa, Powiśle.",
-    "en": "Guided recreational bike ride along the district cycle paths. Free entry. Warsaw, Powiśle."
+    "pl": "Rekreacyjny przejazd rowerowy z przewodnikiem po ścieżkach dzielnicy. Wstęp wolny. Warszawa, Saska Kępa.",
+    "en": "Guided recreational bike ride along the district cycle paths. Free entry. Warsaw, Saska Kępa."
    },
    "categories": [
     "SPORT"
@@ -13486,10 +13486,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Bulwar Flotylli Wiślanej",
-   "address": "Bulwar Flotylli Wiślanej, Warszawa",
-   "latitude": 52.2368,
-   "longitude": 21.03,
+   "venue": "Park Polińskiego",
+   "address": "Park Polińskiego, Warszawa",
+   "latitude": 52.2318,
+   "longitude": 21.058,
    "outdoor": true,
    "schedule": {
     "dayOffset": 26,
@@ -13535,12 +13535,12 @@
    "key": "gen-yoga-warsaw-008",
    "image": "yoga",
    "title": {
-    "pl": "Poranna joga: Park Polińskiego",
-    "en": "Morning yoga: Poliński Park"
+    "pl": "Poranna joga: Park Moczydło",
+    "en": "Morning yoga: Moczydło Park"
    },
    "description": {
-    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Wstęp wolny. Warszawa, Saska Kępa.",
-    "en": "Outdoor yoga class for all levels. Bring a mat. Free entry. Warsaw, Saska Kępa."
+    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Wstęp wolny. Warszawa, Wola.",
+    "en": "Outdoor yoga class for all levels. Bring a mat. Free entry. Warsaw, Wola."
    },
    "categories": [
     "FITNESS"
@@ -13548,10 +13548,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Park Polińskiego",
-   "address": "Park Polińskiego, Warszawa",
-   "latitude": 52.2318,
-   "longitude": 21.0586,
+   "venue": "Park Moczydło",
+   "address": "Park Moczydło, Warszawa",
+   "latitude": 52.2378,
+   "longitude": 20.9496,
    "outdoor": true,
    "schedule": {
     "dayOffset": 26,
@@ -13667,12 +13667,12 @@
    "key": "gen-picnic-warsaw-009",
    "image": "picnic",
    "title": {
-    "pl": "Piknik rodzinny: Park Arkadia",
-    "en": "Family picnic: Arkadia Park"
+    "pl": "Piknik rodzinny: Park Szczęśliwicki",
+    "en": "Family picnic: Szczęśliwicki Park"
    },
    "description": {
-    "pl": "Piknik na trawie z grami dla dzieci i muzyką na żywo. Wstęp wolny. Warszawa, Mokotów.",
-    "en": "Picnic on the grass with games for children and live music. Free entry. Warsaw, Mokotów."
+    "pl": "Piknik na trawie z grami dla dzieci i muzyką na żywo. Wstęp wolny. Warszawa, Ochota.",
+    "en": "Picnic on the grass with games for children and live music. Free entry. Warsaw, Ochota."
    },
    "categories": [
     "OTHER"
@@ -13680,10 +13680,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Park Arkadia",
-   "address": "Park Arkadia, Warszawa",
-   "latitude": 52.2007,
-   "longitude": 21.0267,
+   "venue": "Park Szczęśliwicki",
+   "address": "Park Szczęśliwicki, Warszawa",
+   "latitude": 52.2197,
+   "longitude": 20.9647,
    "outdoor": true,
    "schedule": {
     "dayOffset": 26,
@@ -13729,12 +13729,12 @@
    "key": "gen-exhibition-warsaw-005",
    "image": "exhibition",
    "title": {
-    "pl": "Wernisaż młodych artystów: Galeria Synthetic Służewiec",
-    "en": "Young artists opening: Synthetic Gallery Służewiec"
+    "pl": "Rzeźba dawna i nowa: Galeria Synthetic Służewiec",
+    "en": "Old and new sculpture: Synthetic Gallery Służewiec"
    },
    "description": {
-    "pl": "Wystawa prac współczesnych artystów z oprowadzaniem kuratorskim. Wstęp wolny. Warszawa, Służewiec.",
-    "en": "Exhibition of contemporary artists with a curator-led tour. Free entry. Warsaw, Służewiec."
+    "pl": "Wystawa rzeźby z oprowadzaniem kuratorskim. Wstęp wolny. Warszawa, Służewiec.",
+    "en": "Sculpture exhibition with a curator-led tour. Free entry. Warsaw, Służewiec."
    },
    "categories": [
     "PAINT"
@@ -13760,12 +13760,12 @@
    "key": "gen-cycling-warsaw-009",
    "image": "cycling",
    "title": {
-    "pl": "Wycieczka rowerowa: Górka Szczęśliwicka",
-    "en": "Bike tour: Szczęśliwice Hill"
+    "pl": "Wycieczka rowerowa: Park Rembertowski",
+    "en": "Bike tour: Rembertów Park"
    },
    "description": {
-    "pl": "Rekreacyjny przejazd rowerowy z przewodnikiem po ścieżkach dzielnicy. Wstęp wolny. Warszawa, Szczęśliwice.",
-    "en": "Guided recreational bike ride along the district cycle paths. Free entry. Warsaw, Szczęśliwice."
+    "pl": "Rekreacyjny przejazd rowerowy z przewodnikiem po ścieżkach dzielnicy. Wstęp wolny. Warszawa, Rembertów.",
+    "en": "Guided recreational bike ride along the district cycle paths. Free entry. Warsaw, Rembertów."
    },
    "categories": [
     "SPORT"
@@ -13773,10 +13773,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Górka Szczęśliwicka",
-   "address": "Górka Szczęśliwicka, Warszawa",
-   "latitude": 52.2106,
-   "longitude": 20.9687,
+   "venue": "Park Rembertowski",
+   "address": "Park Rembertowski, Warszawa",
+   "latitude": 52.2596,
+   "longitude": 21.1487,
    "outdoor": true,
    "schedule": {
     "dayOffset": 26,
@@ -13791,12 +13791,12 @@
    "key": "gen-picnic-warsaw-010",
    "image": "picnic",
    "title": {
-    "pl": "Piknik rodzinny: Bulwar Flotylli Wiślanej",
-    "en": "Family picnic: Vistula Flotilla Boulevard"
+    "pl": "Piknik rodzinny: Fort Czerniakowski",
+    "en": "Family picnic: Czerniaków Fort"
    },
    "description": {
-    "pl": "Piknik na trawie z grami dla dzieci i muzyką na żywo. Wstęp wolny. Warszawa, Powiśle.",
-    "en": "Picnic on the grass with games for children and live music. Free entry. Warsaw, Powiśle."
+    "pl": "Piknik na trawie z grami dla dzieci i muzyką na żywo. Wstęp wolny. Warszawa, Sadyba.",
+    "en": "Picnic on the grass with games for children and live music. Free entry. Warsaw, Sadyba."
    },
    "categories": [
     "OTHER"
@@ -13804,10 +13804,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Bulwar Flotylli Wiślanej",
-   "address": "Bulwar Flotylli Wiślanej, Warszawa",
-   "latitude": 52.2391,
-   "longitude": 21.031,
+   "venue": "Fort Czerniakowski",
+   "address": "Fort Czerniakowski, Warszawa",
+   "latitude": 52.1891,
+   "longitude": 21.06,
    "outdoor": true,
    "schedule": {
     "dayOffset": 26,
@@ -13822,8 +13822,8 @@
    "key": "gen-picnic-warsaw-011",
    "image": "picnic",
    "title": {
-    "pl": "Piknik sąsiedzki: Park Czechowicki (2. edycja)",
-    "en": "Neighbourhood picnic: Czechowice Park (edition 2)"
+    "pl": "Piknik sąsiedzki: Park Czechowicki",
+    "en": "Neighbourhood picnic: Czechowice Park"
    },
    "description": {
     "pl": "Piknik na trawie z grami dla dzieci i muzyką na żywo. Wstęp wolny. Warszawa, Ursus.",
@@ -13882,12 +13882,12 @@
    "key": "gen-botanical-garden-wroclaw-002",
    "image": "botanical-garden",
    "title": {
-    "pl": "Spacer po ogrodzie botanicznym: Park Słowackiego",
-    "en": "Botanical garden walk: Słowacki Park"
+    "pl": "Spacer przyrodniczy: Park Szczytnicki od strony Biskupina",
+    "en": "Nature walk: Szczytnicki Park, Biskupin side"
    },
    "description": {
-    "pl": "Spacer przyrodniczy z opowieścią o roślinach ogrodu i pielęgnacji zieleni. Bilety od 20 zł. Wrocław, Ołbin.",
-    "en": "Nature walk with stories about the garden plants and green care. Tickets from 20 PLN. Wroclaw, Ołbin."
+    "pl": "Spacer przyrodniczy z opowieścią o roślinach i pielęgnacji miejskiej zieleni. Bilety od 20 zł. Wrocław, Biskupin.",
+    "en": "Nature walk with stories about plants and the care of urban greenery. Tickets from 20 PLN. Wroclaw, Biskupin."
    },
    "categories": [
     "CITY_TRIP"
@@ -13899,10 +13899,10 @@
     "currency": "PLN"
    },
    "city": "wroclaw",
-   "venue": "Park Słowackiego",
-   "address": "Park Słowackiego, Wrocław",
-   "latitude": 51.1111,
-   "longitude": 17.0453,
+   "venue": "Park Szczytnicki od strony Biskupina",
+   "address": "Park Szczytnicki od strony Biskupina, Wrocław",
+   "latitude": 51.1011,
+   "longitude": 17.1053,
    "outdoor": true,
    "schedule": {
     "dayOffset": 26,
@@ -14010,12 +14010,12 @@
    "key": "gen-kayak-warsaw-011",
    "image": "kayak",
    "title": {
-    "pl": "Kajaki dla początkujących: Park Dreszera",
-    "en": "Kayaking for beginners: Dreszer Park"
+    "pl": "Kajaki dla początkujących: Bulwar Flotylli Wiślanej (7. edycja)",
+    "en": "Kayaking for beginners: Vistula Flotilla Boulevard (edition 7)"
    },
    "description": {
-    "pl": "Spływ kajakowy z instruktorem, kapoki i sprzęt w cenie. Bilety od 50 zł. Warszawa, Służewiec.",
-    "en": "Guided kayak trip, life jackets and equipment included. Tickets from 50 PLN. Warsaw, Służewiec."
+    "pl": "Spływ kajakowy z instruktorem, kapoki i sprzęt na miejscu. Bilety od 50 zł. Warszawa, Powiśle.",
+    "en": "Guided kayak trip, life jackets and equipment provided on site. Tickets from 50 PLN. Warsaw, Powiśle."
    },
    "categories": [
     "SPORT"
@@ -14027,10 +14027,10 @@
     "currency": "PLN"
    },
    "city": "warsaw",
-   "venue": "Park Dreszera",
-   "address": "Park Dreszera, Warszawa",
-   "latitude": 52.1814,
-   "longitude": 20.9951,
+   "venue": "Bulwar Flotylli Wiślanej",
+   "address": "Bulwar Flotylli Wiślanej, Warszawa",
+   "latitude": 52.2394,
+   "longitude": 21.0331,
    "outdoor": true,
    "schedule": {
     "dayOffset": 27,
@@ -14182,12 +14182,12 @@
    "key": "gen-astronomy-warsaw-004",
    "image": "astronomy",
    "title": {
-    "pl": "Noc astronomiczna: Park Arkadia",
-    "en": "Astronomy night: Arkadia Park"
+    "pl": "Noc astronomiczna: Park Czechowicki",
+    "en": "Astronomy night: Czechowice Park"
    },
    "description": {
-    "pl": "Obserwacje nieba przez teleskopy z komentarzem popularyzatora astronomii. Wstęp wolny. Warszawa, Mokotów.",
-    "en": "Stargazing through telescopes with commentary from an astronomy educator. Free entry. Warsaw, Mokotów."
+    "pl": "Obserwacje nieba przez teleskopy z komentarzem popularyzatora astronomii. Wstęp wolny. Warszawa, Ursus.",
+    "en": "Stargazing through telescopes with commentary from an astronomy educator. Free entry. Warsaw, Ursus."
    },
    "categories": [
     "CHILDREN_EDUCATION"
@@ -14195,10 +14195,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Park Arkadia",
-   "address": "Park Arkadia, Warszawa",
-   "latitude": 52.2016,
-   "longitude": 21.023,
+   "venue": "Park Czechowicki",
+   "address": "Park Czechowicki, Warszawa",
+   "latitude": 52.1976,
+   "longitude": 20.884,
    "outdoor": true,
    "schedule": {
     "dayOffset": 27,
@@ -14248,12 +14248,12 @@
    "key": "gen-yoga-warsaw-009",
    "image": "yoga",
    "title": {
-    "pl": "Joga dla początkujących: Park Szczęśliwicki",
-    "en": "Yoga for beginners: Szczęśliwicki Park"
+    "pl": "Joga dla początkujących: Park Czechowicki",
+    "en": "Yoga for beginners: Czechowice Park"
    },
    "description": {
-    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Bilety od 25 zł. Warszawa, Ochota.",
-    "en": "Outdoor yoga class for all levels. Bring a mat. Tickets from 25 PLN. Warsaw, Ochota."
+    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Bilety od 25 zł. Warszawa, Ursus.",
+    "en": "Outdoor yoga class for all levels. Bring a mat. Tickets from 25 PLN. Warsaw, Ursus."
    },
    "categories": [
     "FITNESS"
@@ -14265,10 +14265,10 @@
     "currency": "PLN"
    },
    "city": "warsaw",
-   "venue": "Park Szczęśliwicki",
-   "address": "Park Szczęśliwicki, Warszawa",
-   "latitude": 52.22,
-   "longitude": 20.9622,
+   "venue": "Park Czechowicki",
+   "address": "Park Czechowicki, Warszawa",
+   "latitude": 52.197,
+   "longitude": 20.8852,
    "outdoor": true,
    "schedule": {
     "dayOffset": 27,
@@ -14318,12 +14318,12 @@
    "key": "gen-astronomy-warsaw-005",
    "image": "astronomy",
    "title": {
-    "pl": "Pokaz nieba przez teleskop: Park Arkadia",
-    "en": "Telescope sky show: Arkadia Park"
+    "pl": "Pokaz nieba przez teleskop: Park Picassa",
+    "en": "Telescope sky show: Picasso Park"
    },
    "description": {
-    "pl": "Obserwacje nieba przez teleskopy z komentarzem popularyzatora astronomii. Bilety od 15 zł. Warszawa, Mokotów.",
-    "en": "Stargazing through telescopes with commentary from an astronomy educator. Tickets from 15 PLN. Warsaw, Mokotów."
+    "pl": "Obserwacje nieba przez teleskopy z komentarzem popularyzatora astronomii. Bilety od 15 zł. Warszawa, Białołęka.",
+    "en": "Stargazing through telescopes with commentary from an astronomy educator. Tickets from 15 PLN. Warsaw, Białołęka."
    },
    "categories": [
     "CHILDREN_EDUCATION"
@@ -14335,10 +14335,10 @@
     "currency": "PLN"
    },
    "city": "warsaw",
-   "venue": "Park Arkadia",
-   "address": "Park Arkadia, Warszawa",
-   "latitude": 52.1964,
-   "longitude": 21.0215,
+   "venue": "Park Picassa",
+   "address": "Park Picassa, Warszawa",
+   "latitude": 52.3124,
+   "longitude": 20.9675,
    "outdoor": true,
    "schedule": {
     "dayOffset": 27,
@@ -14485,8 +14485,8 @@
     "en": "Pottery workshop: Synthetic Ceramics Studio Krowodrza"
    },
    "description": {
-    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał w cenie. Bilety od 140 zł. Kraków, Krowodrza.",
-    "en": "Beginner clay workshop, kiln firing included. Tickets from 140 PLN. Krakow, Krowodrza."
+    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał prac w pracowni. Bilety od 140 zł. Kraków, Krowodrza.",
+    "en": "Beginner clay workshop, pieces are fired in the studio kiln. Tickets from 140 PLN. Krakow, Krowodrza."
    },
    "categories": [
     "PAINT"
@@ -14580,12 +14580,12 @@
    "key": "gen-yoga-warsaw-010",
    "image": "yoga",
    "title": {
-    "pl": "Joga w parku: Las Bielański",
-    "en": "Yoga in the park: Bielany Forest"
+    "pl": "Joga w parku: Park Rembertowski",
+    "en": "Yoga in the park: Rembertów Park"
    },
    "description": {
-    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Bilety od 20 zł. Warszawa, Bielany.",
-    "en": "Outdoor yoga class for all levels. Bring a mat. Tickets from 20 PLN. Warsaw, Bielany."
+    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Bilety od 20 zł. Warszawa, Rembertów.",
+    "en": "Outdoor yoga class for all levels. Bring a mat. Tickets from 20 PLN. Warsaw, Rembertów."
    },
    "categories": [
     "FITNESS"
@@ -14597,10 +14597,10 @@
     "currency": "PLN"
    },
    "city": "warsaw",
-   "venue": "Las Bielański",
-   "address": "Las Bielański, Warszawa",
-   "latitude": 52.2915,
-   "longitude": 20.9609,
+   "venue": "Park Rembertowski",
+   "address": "Park Rembertowski, Warszawa",
+   "latitude": 52.2585,
+   "longitude": 21.1529,
    "outdoor": true,
    "schedule": {
     "dayOffset": 28,
@@ -14619,8 +14619,8 @@
     "en": "Wheel throwing class: Synthetic Ceramics Studio Muranów (edition 2)"
    },
    "description": {
-    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał w cenie. Bilety od 105 zł. Warszawa, Muranów.",
-    "en": "Beginner clay workshop, kiln firing included. Tickets from 105 PLN. Warsaw, Muranów."
+    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał prac w pracowni. Bilety od 105 zł. Warszawa, Muranów.",
+    "en": "Beginner clay workshop, pieces are fired in the studio kiln. Tickets from 105 PLN. Warsaw, Muranów."
    },
    "categories": [
     "PAINT"
@@ -14702,7 +14702,7 @@
    "venue": "Teatr Lalek Synthetic Służewiec",
    "address": "ul. Syntetyczna 328, Warszawa",
    "latitude": 52.1811,
-   "longitude": 20.9949,
+   "longitude": 20.995,
    "outdoor": false,
    "schedule": {
     "dayOffset": 28,
@@ -14876,12 +14876,12 @@
    "key": "gen-cycling-warsaw-010",
    "image": "cycling",
    "title": {
-    "pl": "Wycieczka rowerowa: Park Krasińskich",
-    "en": "Bike tour: Krasiński Garden"
+    "pl": "Wycieczka rowerowa: Park Czechowicki",
+    "en": "Bike tour: Czechowice Park"
    },
    "description": {
-    "pl": "Rekreacyjny przejazd rowerowy z przewodnikiem po ścieżkach dzielnicy. Wstęp wolny. Warszawa, Muranów.",
-    "en": "Guided recreational bike ride along the district cycle paths. Free entry. Warsaw, Muranów."
+    "pl": "Rekreacyjny przejazd rowerowy z przewodnikiem po ścieżkach dzielnicy. Wstęp wolny. Warszawa, Ursus.",
+    "en": "Guided recreational bike ride along the district cycle paths. Free entry. Warsaw, Ursus."
    },
    "categories": [
     "SPORT"
@@ -14889,10 +14889,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Park Krasińskich",
-   "address": "Park Krasińskich, Warszawa",
-   "latitude": 52.2457,
-   "longitude": 20.9935,
+   "venue": "Park Czechowicki",
+   "address": "Park Czechowicki, Warszawa",
+   "latitude": 52.1937,
+   "longitude": 20.8855,
    "outdoor": true,
    "schedule": {
     "dayOffset": 28,
@@ -14942,12 +14942,12 @@
    "key": "gen-exhibition-warsaw-006",
    "image": "exhibition",
    "title": {
-    "pl": "Wernisaż młodych artystów: Galeria Synthetic Muranów",
-    "en": "Young artists opening: Synthetic Gallery Muranów"
+    "pl": "Rzeźba dawna i nowa: Galeria Synthetic Muranów",
+    "en": "Old and new sculpture: Synthetic Gallery Muranów"
    },
    "description": {
-    "pl": "Wystawa prac współczesnych artystów z oprowadzaniem kuratorskim. Zasady wejścia poda organizator. Warszawa, Muranów.",
-    "en": "Exhibition of contemporary artists with a curator-led tour. Entry details from the organiser. Warsaw, Muranów."
+    "pl": "Wystawa rzeźby z oprowadzaniem kuratorskim. Zasady wejścia poda organizator. Warszawa, Muranów.",
+    "en": "Sculpture exhibition with a curator-led tour. Entry details from the organiser. Warsaw, Muranów."
    },
    "categories": [
     "PAINT"
@@ -14973,12 +14973,12 @@
    "key": "gen-botanical-garden-wroclaw-003",
    "image": "botanical-garden",
    "title": {
-    "pl": "Rośliny w mieście: Park Grabiszyński",
-    "en": "Plants in the city: Grabiszyn Park"
+    "pl": "Rośliny w mieście: Park Szczytnicki",
+    "en": "Plants in the city: Szczytnicki Park"
    },
    "description": {
-    "pl": "Spacer przyrodniczy z opowieścią o roślinach ogrodu i pielęgnacji zieleni. Bilety od 15 zł. Wrocław, Grabiszyn.",
-    "en": "Nature walk with stories about the garden plants and green care. Tickets from 15 PLN. Wroclaw, Grabiszyn."
+    "pl": "Spacer przyrodniczy z opowieścią o roślinach i pielęgnacji miejskiej zieleni. Bilety od 15 zł. Wrocław, Szczytniki.",
+    "en": "Nature walk with stories about plants and the care of urban greenery. Tickets from 15 PLN. Wroclaw, Szczytniki."
    },
    "categories": [
     "CITY_TRIP"
@@ -14990,10 +14990,10 @@
     "currency": "PLN"
    },
    "city": "wroclaw",
-   "venue": "Park Grabiszyński",
-   "address": "Park Grabiszyński, Wrocław",
-   "latitude": 51.093,
-   "longitude": 16.9879,
+   "venue": "Park Szczytnicki",
+   "address": "Park Szczytnicki, Wrocław",
+   "latitude": 51.116,
+   "longitude": 17.0759,
    "outdoor": true,
    "schedule": {
     "dayOffset": 28,
@@ -15068,12 +15068,12 @@
    "key": "gen-yoga-krakow-005",
    "image": "yoga",
    "title": {
-    "pl": "Joga w parku: Plac Nowy",
-    "en": "Yoga in the park: Nowy Square"
+    "pl": "Joga w parku: Bulwar Poleski",
+    "en": "Yoga in the park: Poleski Boulevard"
    },
    "description": {
-    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Wstęp wolny. Kraków, Kazimierz.",
-    "en": "Outdoor yoga class for all levels. Bring a mat. Free entry. Krakow, Kazimierz."
+    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Wstęp wolny. Kraków, Dębniki.",
+    "en": "Outdoor yoga class for all levels. Bring a mat. Free entry. Krakow, Dębniki."
    },
    "categories": [
     "FITNESS"
@@ -15081,10 +15081,10 @@
    "access": "FREE",
    "price": null,
    "city": "krakow",
-   "venue": "Plac Nowy",
-   "address": "Plac Nowy, Kraków",
-   "latitude": 50.0472,
-   "longitude": 19.9444,
+   "venue": "Bulwar Poleski",
+   "address": "Bulwar Poleski, Kraków",
+   "latitude": 50.0422,
+   "longitude": 19.9274,
    "outdoor": true,
    "schedule": {
     "dayOffset": 28,
@@ -15130,12 +15130,12 @@
    "key": "gen-tennis-warsaw-007",
    "image": "tennis",
    "title": {
-    "pl": "Otwarte korty tenisowe: Górka Szczęśliwicka",
-    "en": "Open tennis courts: Szczęśliwice Hill"
+    "pl": "Otwarte korty tenisowe: Park Znicza",
+    "en": "Open tennis courts: Znicz Park"
    },
    "description": {
-    "pl": "Gra w tenisa dla amatorów, rakiety do wypożyczenia na miejscu. Wstęp wolny. Warszawa, Szczęśliwice.",
-    "en": "Amateur tennis session, rackets available to borrow on site. Free entry. Warsaw, Szczęśliwice."
+    "pl": "Gra w tenisa dla amatorów, rakiety do wypożyczenia na miejscu. Wstęp wolny. Warszawa, Kamionek.",
+    "en": "Amateur tennis session, rackets available to borrow on site. Free entry. Warsaw, Kamionek."
    },
    "categories": [
     "SPORT"
@@ -15143,10 +15143,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Górka Szczęśliwicka",
-   "address": "Górka Szczęśliwicka, Warszawa",
-   "latitude": 52.2115,
-   "longitude": 20.9723,
+   "venue": "Park Znicza",
+   "address": "Park Znicza, Warszawa",
+   "latitude": 52.2455,
+   "longitude": 21.0643,
    "outdoor": true,
    "schedule": {
     "dayOffset": 29,
@@ -15329,12 +15329,12 @@
    "key": "gen-botanical-garden-warsaw-009",
    "image": "botanical-garden",
    "title": {
-    "pl": "Rośliny w mieście: Park Dreszera",
-    "en": "Plants in the city: Dreszer Park"
+    "pl": "Rośliny w mieście: Błonia Wilanowskie (2. edycja)",
+    "en": "Plants in the city: Wilanów Meadows (edition 2)"
    },
    "description": {
-    "pl": "Spacer przyrodniczy z opowieścią o roślinach ogrodu i pielęgnacji zieleni. Bilety od 15 zł. Warszawa, Służewiec.",
-    "en": "Nature walk with stories about the garden plants and green care. Tickets from 15 PLN. Warsaw, Służewiec."
+    "pl": "Spacer przyrodniczy z opowieścią o roślinach i pielęgnacji miejskiej zieleni. Bilety od 15 zł. Warszawa, Wilanów.",
+    "en": "Nature walk with stories about plants and the care of urban greenery. Tickets from 15 PLN. Warsaw, Wilanów."
    },
    "categories": [
     "CITY_TRIP"
@@ -15346,10 +15346,10 @@
     "currency": "PLN"
    },
    "city": "warsaw",
-   "venue": "Park Dreszera",
-   "address": "Park Dreszera, Warszawa",
-   "latitude": 52.1779,
-   "longitude": 20.9971,
+   "venue": "Błonia Wilanowskie",
+   "address": "Błonia Wilanowskie, Warszawa",
+   "latitude": 52.1589,
+   "longitude": 21.0901,
    "outdoor": true,
    "schedule": {
     "dayOffset": 29,
@@ -15395,12 +15395,12 @@
    "key": "gen-football-warsaw-007",
    "image": "football",
    "title": {
-    "pl": "Amatorski mecz piłki nożnej: Park Szczęśliwicki (3. edycja)",
-    "en": "Amateur football match: Szczęśliwicki Park (edition 3)"
+    "pl": "Amatorski mecz piłki nożnej: Błonia Wilanowskie",
+    "en": "Amateur football match: Wilanów Meadows"
    },
    "description": {
-    "pl": "Mecz piłki nożnej dla amatorów na boisku dzielnicowym. Wstęp wolny. Warszawa, Ochota.",
-    "en": "Amateur football match on the district pitch. Free entry. Warsaw, Ochota."
+    "pl": "Mecz piłki nożnej dla amatorów na boisku dzielnicowym. Wstęp wolny. Warszawa, Wilanów.",
+    "en": "Amateur football match on the district pitch. Free entry. Warsaw, Wilanów."
    },
    "categories": [
     "SPORT_GAMES"
@@ -15408,10 +15408,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Park Szczęśliwicki",
-   "address": "Park Szczęśliwicki, Warszawa",
-   "latitude": 52.2181,
-   "longitude": 20.9645,
+   "venue": "Błonia Wilanowskie",
+   "address": "Błonia Wilanowskie, Warszawa",
+   "latitude": 52.1611,
+   "longitude": 21.0905,
    "outdoor": true,
    "schedule": {
     "dayOffset": 29,
@@ -15560,8 +15560,8 @@
     "en": "Pottery workshop: Synthetic Ceramics Studio Błonia"
    },
    "description": {
-    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał w cenie. Bilety od 130 zł. Kraków, Błonia.",
-    "en": "Beginner clay workshop, kiln firing included. Tickets from 130 PLN. Krakow, Błonia."
+    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał prac w pracowni. Bilety od 130 zł. Kraków, Błonia.",
+    "en": "Beginner clay workshop, pieces are fired in the studio kiln. Tickets from 130 PLN. Krakow, Błonia."
    },
    "categories": [
     "PAINT"
@@ -15593,8 +15593,8 @@
     "en": "Wheel throwing class: Synthetic Ceramics Studio Kazimierz"
    },
    "description": {
-    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał w cenie. Bilety od 105 zł. Kraków, Kazimierz.",
-    "en": "Beginner clay workshop, kiln firing included. Tickets from 105 PLN. Krakow, Kazimierz."
+    "pl": "Warsztaty lepienia z gliny dla początkujących, wypał prac w pracowni. Bilety od 105 zł. Kraków, Kazimierz.",
+    "en": "Beginner clay workshop, pieces are fired in the studio kiln. Tickets from 105 PLN. Krakow, Kazimierz."
    },
    "categories": [
     "PAINT"
@@ -15684,12 +15684,12 @@
    "key": "gen-exhibition-warsaw-007",
    "image": "exhibition",
    "title": {
-    "pl": "Oprowadzanie po wystawie: Galeria Synthetic Ursynów",
-    "en": "Guided exhibition tour: Synthetic Gallery Ursynów"
+    "pl": "Oprowadzanie po galerii rzeźby: Galeria Synthetic Ursynów",
+    "en": "Guided sculpture gallery tour: Synthetic Gallery Ursynów"
    },
    "description": {
-    "pl": "Wystawa prac współczesnych artystów z oprowadzaniem kuratorskim. Bilety od 20 zł. Warszawa, Ursynów.",
-    "en": "Exhibition of contemporary artists with a curator-led tour. Tickets from 20 PLN. Warsaw, Ursynów."
+    "pl": "Wystawa rzeźby z oprowadzaniem kuratorskim. Bilety od 20 zł. Warszawa, Ursynów.",
+    "en": "Sculpture exhibition with a curator-led tour. Tickets from 20 PLN. Warsaw, Ursynów."
    },
    "categories": [
     "PAINT"
@@ -15719,12 +15719,12 @@
    "key": "gen-picnic-warsaw-012",
    "image": "picnic",
    "title": {
-    "pl": "Piknik rodzinny: Podzamcze",
-    "en": "Family picnic: Podzamcze Gardens"
+    "pl": "Piknik rodzinny: Park im. Romana Kozłowskiego",
+    "en": "Family picnic: Kozłowski Park"
    },
    "description": {
-    "pl": "Piknik na trawie z grami dla dzieci i muzyką na żywo. Wstęp wolny. Warszawa, Stare Miasto.",
-    "en": "Picnic on the grass with games for children and live music. Free entry. Warsaw, Stare Miasto."
+    "pl": "Piknik na trawie z grami dla dzieci i muzyką na żywo. Wstęp wolny. Warszawa, Ursynów.",
+    "en": "Picnic on the grass with games for children and live music. Free entry. Warsaw, Ursynów."
    },
    "categories": [
     "OTHER"
@@ -15732,10 +15732,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Podzamcze",
-   "address": "Podzamcze, Warszawa",
-   "latitude": 52.249,
-   "longitude": 21.0147,
+   "venue": "Park im. Romana Kozłowskiego",
+   "address": "Park im. Romana Kozłowskiego, Warszawa",
+   "latitude": 52.147,
+   "longitude": 21.0477,
    "outdoor": true,
    "schedule": {
     "dayOffset": 30,
@@ -15781,12 +15781,12 @@
    "key": "gen-picnic-warsaw-013",
    "image": "picnic",
    "title": {
-    "pl": "Piknik rodzinny: Park Polińskiego",
-    "en": "Family picnic: Poliński Park"
+    "pl": "Piknik rodzinny: Park Picassa",
+    "en": "Family picnic: Picasso Park"
    },
    "description": {
-    "pl": "Piknik na trawie z grami dla dzieci i muzyką na żywo. Zasady wejścia poda organizator. Warszawa, Saska Kępa.",
-    "en": "Picnic on the grass with games for children and live music. Entry details from the organiser. Warsaw, Saska Kępa."
+    "pl": "Piknik na trawie z grami dla dzieci i muzyką na żywo. Zasady wejścia poda organizator. Warszawa, Białołęka.",
+    "en": "Picnic on the grass with games for children and live music. Entry details from the organiser. Warsaw, Białołęka."
    },
    "categories": [
     "OTHER"
@@ -15794,10 +15794,10 @@
    "access": "UNKNOWN",
    "price": null,
    "city": "warsaw",
-   "venue": "Park Polińskiego",
-   "address": "Park Polińskiego, Warszawa",
-   "latitude": 52.2326,
-   "longitude": 21.0635,
+   "venue": "Park Picassa",
+   "address": "Park Picassa, Warszawa",
+   "latitude": 52.3146,
+   "longitude": 20.9725,
    "outdoor": true,
    "schedule": {
     "dayOffset": 30,
@@ -15913,12 +15913,12 @@
    "key": "gen-botanical-garden-warsaw-010",
    "image": "botanical-garden",
    "title": {
-    "pl": "Spacer po ogrodzie botanicznym: Górka Szczęśliwicka (2. edycja)",
-    "en": "Botanical garden walk: Szczęśliwice Hill (edition 2)"
+    "pl": "Spacer przyrodniczy: Park Krasińskich (2. edycja)",
+    "en": "Nature walk: Krasiński Garden (edition 2)"
    },
    "description": {
-    "pl": "Spacer przyrodniczy z opowieścią o roślinach ogrodu i pielęgnacji zieleni. Wstęp wolny. Warszawa, Szczęśliwice.",
-    "en": "Nature walk with stories about the garden plants and green care. Free entry. Warsaw, Szczęśliwice."
+    "pl": "Spacer przyrodniczy z opowieścią o roślinach i pielęgnacji miejskiej zieleni. Wstęp wolny. Warszawa, Muranów.",
+    "en": "Nature walk with stories about plants and the care of urban greenery. Free entry. Warsaw, Muranów."
    },
    "categories": [
     "CITY_TRIP"
@@ -15926,10 +15926,10 @@
    "access": "FREE",
    "price": null,
    "city": "warsaw",
-   "venue": "Górka Szczęśliwicka",
-   "address": "Górka Szczęśliwicka, Warszawa",
-   "latitude": 52.2097,
-   "longitude": 20.9714,
+   "venue": "Park Krasińskich",
+   "address": "Park Krasińskich, Warszawa",
+   "latitude": 52.2457,
+   "longitude": 20.9944,
    "outdoor": true,
    "schedule": {
     "dayOffset": 30,
@@ -16080,12 +16080,12 @@
    "key": "gen-yoga-warsaw-011",
    "image": "yoga",
    "title": {
-    "pl": "Joga dla początkujących: Park Bródnowski (2. edycja)",
-    "en": "Yoga for beginners: Bródno Park (edition 2)"
+    "pl": "Joga dla początkujących: Górka Szczęśliwicka (2. edycja)",
+    "en": "Yoga for beginners: Szczęśliwice Hill (edition 2)"
    },
    "description": {
-    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Bilety od 20 zł. Warszawa, Targówek.",
-    "en": "Outdoor yoga class for all levels. Bring a mat. Tickets from 20 PLN. Warsaw, Targówek."
+    "pl": "Zajęcia jogi na świeżym powietrzu dla wszystkich poziomów. Weź matę. Bilety od 20 zł. Warszawa, Szczęśliwice.",
+    "en": "Outdoor yoga class for all levels. Bring a mat. Tickets from 20 PLN. Warsaw, Szczęśliwice."
    },
    "categories": [
     "FITNESS"
@@ -16097,10 +16097,10 @@
     "currency": "PLN"
    },
    "city": "warsaw",
-   "venue": "Park Bródnowski",
-   "address": "Park Bródnowski, Warszawa",
-   "latitude": 52.2848,
-   "longitude": 21.0358,
+   "venue": "Górka Szczęśliwicka",
+   "address": "Górka Szczęśliwicka, Warszawa",
+   "latitude": 52.2098,
+   "longitude": 20.9728,
    "outdoor": true,
    "schedule": {
     "dayOffset": 30,
