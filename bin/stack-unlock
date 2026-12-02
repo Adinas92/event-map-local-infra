@@ -5,8 +5,9 @@ Stops only processes that hold stack.lock open AND are named docker-credential-*
 AND have PPID 1 (orphaned) AND belong to the current user. Prints each PID it
 stops. Never touches any other process; other holders are listed and left alone.
 
-Exit codes: 0 the lock is free afterwards, 1 the lock is still held by other
-processes (an operation is running), 2 the lock could not be inspected.
+Exit codes: 0 the lock file is not open in any other process afterwards,
+1 other processes still have it open (an operation is running or waiting; with
+--dry-run: any process has it open), 2 the lock could not be inspected.
 Usage: ./bin/stack-unlock [--dry-run]
 """
 import os
@@ -62,9 +63,12 @@ def main(argv):
             stopped = True
         if stopped:
             print(f"STOPPED: PID {holder['pid']} ({holder['name']})")
-    others = [holder for holder in holders if not is_orphaned_helper(holder)]
+    if dry_run:
+        return 1 if holders else 0
+    # Fresh view after stopping helpers: processes that still have the lock file open.
+    others = [holder for holder in lock_holders(path) if not is_orphaned_helper(holder)]
     for holder in others:
-        print(f"LEFT RUNNING: PID {holder['pid']} ({holder['name']}, PPID {holder['ppid']}) holds the stack lock")
+        print(f"LEFT RUNNING: PID {holder['pid']} ({holder['name']}, PPID {holder['ppid']}) has the stack lock open")
     if others:
         return 1
     if not targets:

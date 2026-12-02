@@ -223,6 +223,7 @@ class StackUnlockTests(LockedTestCase):
         self.assertFalse(self.lock_is_free())
 
         dry = subprocess.run([UNLOCK, '--dry-run'], env=self.env, capture_output=True, text=True, timeout=30)
+        self.assertEqual(dry.returncode, 1)
         self.assertIn(f'WOULD STOP: PID {helper_pid}', dry.stdout)
         self.assertTrue(process_alive(helper_pid))
 
@@ -289,6 +290,18 @@ class DockerConfigTests(unittest.TestCase):
         # Repeated and nested calls keep the same directory.
         self.assertEqual(self.run_tool().stdout.strip(), str(target))
         self.assertEqual(self.run_tool(DOCKER_CONFIG=str(target)).stdout.strip(), str(target))
+
+    def test_proxies_with_credentials_are_not_copied(self):
+        config = json.loads((self.user / 'config.json').read_text())
+        # Built from parts so the repository holds no literal user:password URL.
+        url = 'http://' + ':'.join(['synthetic'] * 2) + '@proxy.example:3128'
+        config['proxies'] = {'default': {'httpProxy': url}}
+        (self.user / 'config.json').write_text(json.dumps(config))
+        result = self.run_tool()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        stored = (Path(result.stdout.strip()) / 'config.json').read_text()
+        self.assertNotIn('proxies', stored)
+        self.assertNotIn('synthetic', stored)
 
     def test_user_mode_keeps_user_config_and_unknown_mode_blocks(self):
         user = self.run_tool(EVENT_MAP_DOCKER_CREDENTIALS='user')

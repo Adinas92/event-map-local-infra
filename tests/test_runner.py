@@ -37,7 +37,7 @@ def setUpModule():
     # The host lock may be held by another checkout running Compose; tests must not contend with it.
     global _LOCK_TMP
     _LOCK_TMP = tempfile.TemporaryDirectory(prefix='event-map-test-lock-')
-    for key in (stack_lock_module.DIR_KEY, stack_lock_module.KEY, 'XDG_CACHE_HOME'):
+    for key in (stack_lock_module.DIR_KEY, stack_lock_module.KEY, 'XDG_CACHE_HOME', 'DOCKER_CONFIG'):
         _SAVED_LOCK_ENV[key] = os.environ.pop(key, None)
     os.environ[stack_lock_module.DIR_KEY] = str(Path(_LOCK_TMP.name) / 'stack-lock')
     # bin/compose prepares the stack Docker config under XDG_CACHE_HOME; keep it out of the real home.
@@ -478,6 +478,9 @@ class InvocationTests(unittest.TestCase):
         self.assertEqual(adapter.run(self.args), 0)
         invocation = next(c for c in self.calls if c[:2] == ['docker', 'run'])
         self.assertFalse(any('/run/index-state' in arg for arg in invocation))
+        # Direct docker calls (Playwright image) use the private stack Docker config, as bin/compose does.
+        self.assertEqual(os.environ['DOCKER_CONFIG'],
+                         str(Path(os.environ['XDG_CACHE_HOME']) / 'event-map' / 'docker-config'))
 
 
 class WrapperTests(unittest.TestCase):

@@ -13,7 +13,8 @@ EVENT_MAP_DOCKER_CREDENTIALS=user keeps the user's own configuration, e.g. for
 a private registry or when anonymous Docker Hub pull limits are reached.
 
 Prints the directory to use as DOCKER_CONFIG. Never reads or prints secrets
-beyond loading config.json, from which only non-credential keys are copied.
+beyond loading config.json, from which only non-credential keys are copied;
+proxies with credentials in their URL are left out.
 """
 import json
 import os
@@ -50,6 +51,9 @@ def mode():
 
 def stack_config(user_config, source):
     config = {key: user_config[key] for key in KEPT_KEYS if key in user_config}
+    if '@' in json.dumps(config.get('proxies', {})):
+        # A proxy URL with user:password@ is a credential; never copy it.
+        config.pop('proxies')
     extra = [str(Path(path)) for path in user_config.get('cliPluginsExtraDirs', [])]
     config['cliPluginsExtraDirs'] = [str(source / 'cli-plugins'), *extra]
     return config
@@ -95,12 +99,16 @@ def prepare(source, target):
     return target
 
 
+def config_dir():
+    """DOCKER_CONFIG for stack operations according to EVENT_MAP_DOCKER_CREDENTIALS."""
+    if mode() == 'user':
+        return user_config_dir()
+    return prepare(user_config_dir(), stack_config_dir())
+
+
 def main():
     try:
-        if mode() == 'user':
-            print(user_config_dir())
-            return 0
-        print(prepare(user_config_dir(), stack_config_dir()))
+        print(config_dir())
         return 0
     except (OSError, ValueError) as error:
         print(f'BLOCKED: stack Docker config: {error}', file=sys.stderr)
