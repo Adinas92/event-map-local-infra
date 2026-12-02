@@ -55,12 +55,13 @@ pokazuje pełną tabelę oczekiwanych nazw jako `SET` albo `MISSING`.
    lokalnego klucza `CARTO_BASEMAPS_API_KEY`,
 3. kontrolę kompletu `make secrets-check PROFILE=full-ai` (brak klucza LLM albo klientów
    `oauth-local` zatrzymuje start; bez klucza: `EVENT_MAP_AI_MODE=deterministic`),
-4. start stacku, odtworzenie serwisów ze zmienioną konfiguracją i oczekiwanie na healthchecki,
+4. start stacku, odtworzenie serwisów ze zmienioną konfiguracją, seed danych referencyjnych
+   (miasta i role, serwis `reference-seed`, także przy `SEED=0`) i oczekiwanie na healthchecki,
 5. seed 51 syntetycznych wydarzeń z datami od jutra (`make seed-synthetic`).
 
 | Przełącznik | Działanie |
 | --- | --- |
-| `SEED=0` | bez seeda |
+| `SEED=0` | bez seeda wydarzeń (miasta i role nadal się seedują) |
 | `CONFIG_SOURCE=local` | bez OCI: tylko lokalny katalog sekretów (`make secrets-set`) |
 | `CONFIG_FALLBACK=last-valid` | przy błędzie OCI ostatnia ważna, pobrana wcześniej generacja |
 | `CONFIG_OVERWRITE=1` | nadpisuje plik zmieniony ręcznie wartością z OCI |
@@ -176,6 +177,8 @@ make logs        # zbiorcze logi z ograniczonym backlogiem
 make logs SERVICE=event-ai
 make status
 make down
+make seed-reference                # ponów seed miast i ról (PROJECT=<projekt>)
+make grant-admin EMAIL=<adres>     # rola ADMIN dla istniejącego konta (PROJECT=<projekt>)
 make test-e2e E2E_REPO=/sciezka/event-map-e2e  # nowa suita entry
 make test-e2e-mocked  # zachowane regresje UI z mockami
 ```
@@ -229,6 +232,11 @@ Treść jest wersjonowana, a daty przesuwają się w przyszłość przy każdym 
 Seed jest idempotentny w bazie i w Qdrant i zapisuje katalog
 `.synthetic-seed/catalog.json` dla e2e. Szczegóły i mapa scenariuszy:
 [syntetyczny zestaw wydarzeń](docs/synthetic-events.md).
+
+Miasta zestawu i role `ROLE_USER`/`ROLE_ADMIN` wstawia przy każdym starcie stacku,
+także izolowanego i bez `event-ai`, serwis `reference-seed`. Rolę ADMIN dla konta
+założonego przez UI nadaje `make grant-admin`. Szczegóły:
+[dane referencyjne stacku](docs/reference-seed.md).
 
 Usunięcie wolumenów jest chronione jawnym potwierdzeniem:
 

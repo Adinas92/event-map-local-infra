@@ -217,6 +217,28 @@ services:
     logging: *bounded-logging
     networks: [event-map]
 
+  # Jednorazowy seed danych referencyjnych (miasta, role) przy każdym starcie, także
+  # izolowanego projektu i przy SEED=0; bez event-ai i Qdrant. Opis: docs/reference-seed.md.
+  reference-seed:
+    # Obraz budowany przez serwis postgres; seed potrzebuje tylko psql.
+    image: localhost/event-map/postgis:16.15-3.5.7-alpine
+    pull_policy: never
+    restart: "no"
+    entrypoint: ["psql"]
+    command: ["-h", "postgres", "-U", "postgres", "-d", "next_to_you", "-X", "-q", "-A", "-t",
+              "-v", "ON_ERROR_STOP=1", "-f", "/reference/reference-data.sql"]
+    environment:
+      PGPASSWORD: postgres # pragma: allowlist secret -- synthetic local/test fixture; no external credential
+      PGCONNECT_TIMEOUT: "10"
+    volumes:
+      - ./docker/reference-seed/reference-data.sql:/reference/reference-data.sql:ro
+      - ./fixtures/synthetic-events.json:/reference/synthetic-events.json:ro
+    depends_on:
+      next-to-you:
+        condition: service_healthy
+    logging: *bounded-logging
+    networks: [event-map]
+
   next-to-you-ui:
     build:
       context: ${NEXT_TO_YOU_UI_PATH:-../next-to-you-ui}
@@ -232,6 +254,9 @@ services:
     depends_on:
       next-to-you:
         condition: service_healthy
+      # Ta zależność pozwala `up --wait` przyjąć zakończony seed; błąd seedu zatrzymuje start.
+      reference-seed:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1/"]
       interval: 10s
