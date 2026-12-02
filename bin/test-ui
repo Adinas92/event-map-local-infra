@@ -17,7 +17,7 @@ import uuid
 from datetime import datetime, timezone
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from stack_lock import stack_lock, inherited_fd
+from stack_lock import stack_lock
 
 ROOT = Path(__file__).resolve().parents[1]
 SYNTHETIC_DIR = ROOT / '.synthetic-seed'
@@ -33,8 +33,7 @@ class Blocked(Exception):
 def command(args, timeout=30, cwd=None, capture=True):
     # Never forward raw engine/build/test output: it may contain application data.
     try:
-        fd = inherited_fd()
-        return subprocess.run(args, cwd=cwd, text=True, pass_fds=(fd,) if fd is not None else (), stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
+        return subprocess.run(args, cwd=cwd, text=True, stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
                               stderr=subprocess.DEVNULL, timeout=timeout, check=False)
     except (OSError, subprocess.TimeoutExpired):
         raise Blocked('TOOL_UNAVAILABLE_OR_TIMEOUT') from None

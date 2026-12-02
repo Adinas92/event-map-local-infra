@@ -35,6 +35,7 @@ class IsolatedEnv(unittest.TestCase):
         self.env.update(
             EVENT_MAP_SECRETS_DIR=str(self.secrets),
             EVENT_MAP_STACK_LOCK_DIR=str(self.lock),
+            XDG_CACHE_HOME=str(self.root / "cache"),
             EVENT_MAP_ENV_FILE=str(self.env_file),
             CONTAINER_ENGINE="docker",
         )
