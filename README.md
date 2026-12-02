@@ -252,7 +252,7 @@ Konfigurację klienta, listę zapisywanych atrybutów i retencję opisuje [docs/
 
 - https://github.com/Adinas92/event-map-docs
 - https://github.com/Adinas92/event-ai
-- https://gitlab.com/adriansieradzan/next-to-you
+- https://gitlab.com/event-map-group/next-to-you
 - https://gitlab.com/adriansieradzan/next-to-you-ui
 
 ## Wyłączność stacku podczas testu
