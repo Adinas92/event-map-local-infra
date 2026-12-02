@@ -39,6 +39,9 @@ make seed-reference                       # projekt z .env albo event-map-local
 make seed-reference PROJECT=event-map-<x> # izolowany projekt
 ```
 
+Uruchamiaj go z tymi samymi zmiennymi co start projektu (`EVENT_MAP_SECRETS_DIR`,
+ścieżki `*_PATH`), bo Compose sprawdza konfigurację wszystkich serwisów.
+
 ## Konto ADMIN
 
 Konto nie powstaje w seedzie, bo wymagałoby hasła w repo. Załóż syntetyczne konto

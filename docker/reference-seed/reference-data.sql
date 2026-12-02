@@ -50,9 +50,13 @@ WHERE NOT EXISTS (SELECT 1 FROM city_translations x WHERE x.city_id = c.id AND x
 
 -- Backend nadaje role.id z sekwencji; baza po ręcznym przepisie MAX(id)+1 może mieć
 -- sekwencję za tabelą, więc najpierw ją wyrównaj, potem wstawiaj tylko przez nextval.
-SELECT setval('role_id_sequence', (SELECT max(id) FROM role))
-WHERE (SELECT max(id) FROM role) >= (SELECT CASE WHEN is_called THEN last_value + 1 ELSE last_value END
-                                     FROM role_id_sequence);
+DO $$
+BEGIN
+    IF (SELECT max(id) FROM role) >= (SELECT CASE WHEN is_called THEN last_value + 1 ELSE last_value END
+                                      FROM role_id_sequence) THEN
+        PERFORM setval('role_id_sequence', (SELECT max(id) FROM role));
+    END IF;
+END $$;
 
 INSERT INTO role (id, name)
 SELECT nextval('role_id_sequence'), wanted.name

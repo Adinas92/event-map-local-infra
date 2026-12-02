@@ -39,7 +39,12 @@ BEGIN
         RAISE EXCEPTION 'GRANT_ADMIN_USER_AMBIGUOUS';
     END IF;
     LOCK TABLE role IN SHARE ROW EXCLUSIVE MODE;
-    -- Rola zwykle istnieje dzięki reference-seed; brakującą tworzy z sekwencji backendu.
+    -- Rola zwykle istnieje dzięki reference-seed; brakującą tworzy z sekwencji backendu,
+    -- wyrównanej jak w seedzie, gdy jest za najwyższym role.id (np. po ręcznym MAX(id)+1).
+    IF (SELECT max(id) FROM role) >= (SELECT CASE WHEN is_called THEN last_value + 1 ELSE last_value END
+                                      FROM role_id_sequence) THEN
+        PERFORM setval('role_id_sequence', (SELECT max(id) FROM role));
+    END IF;
     INSERT INTO role (id, name)
     SELECT nextval('role_id_sequence'), 'ROLE_ADMIN'
     WHERE NOT EXISTS (SELECT 1 FROM role WHERE name = 'ROLE_ADMIN');

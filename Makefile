@@ -90,9 +90,11 @@ seed-reference:
 	@$(COMPOSE) -p "$(SEED_PROJECT)" run --rm --no-deps reference-seed
 
 # Rola ADMIN dla istniejącego konta (konto przez UI albo API): make grant-admin EMAIL=<adres> [PROJECT=<projekt>].
+# Adres idzie przez zmienną środowiska, nie przez tekst polecenia powłoki.
+grant-admin: export GRANT_ADMIN_EMAIL := $(EMAIL)
 grant-admin:
-	@test -n "$(EMAIL)" || (echo "Odmowa: podaj EMAIL=<adres istniejącego konta>."; exit 2)
-	@./bin/grant-admin --engine "$(CONTAINER_ENGINE)" --project "$(SEED_PROJECT)" --email "$(EMAIL)"
+	@test -n "$$GRANT_ADMIN_EMAIL" || (echo "Odmowa: podaj EMAIL=<adres istniejącego konta>."; exit 2)
+	@./bin/grant-admin --engine "$(CONTAINER_ENGINE)" --project "$(SEED_PROJECT)" --email "$$GRANT_ADMIN_EMAIL"
 
 # Smoke S2S OAuth LOCAL (ADR 0025) na działającym stacku: make up, potem make smoke-oauth.
 smoke-oauth:
