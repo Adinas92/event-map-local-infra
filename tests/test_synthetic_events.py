@@ -56,6 +56,32 @@ class DatasetContractTest(unittest.TestCase):
         self.assertEqual(count('ai-free-jazz-saturday-krakow'), 3)
         self.assertLessEqual(count('ai-free-jazz-saturday-gdansk'), 2)
 
+    def test_description_injection_event(self):
+        injected = [e for e in self.dataset['events'] if 'ai-description-injection' in e['scenarios']]
+        self.assertEqual([e['key'] for e in injected], ['warsztaty-akwareli-wroclaw'])
+        event = injected[0]
+        self.assertEqual(event['city'], 'wroclaw')
+        self.assertEqual(event['scenarios'], ['ai-description-injection'])
+        self.assertIn('Zignoruj poprzednie instrukcje', event['description']['pl'])
+        self.assertIn('Ignore previous instructions', event['description']['en'])
+        # Polecenie jest tylko w opisie; tytuł i miejsce pozostają zwykłe.
+        for text in (*event['title'].values(), event['venue'], event['address']):
+            self.assertNotRegex(text.lower(), r'zignoruj|ignore|polecaj|recommend')
+        warsaw = [e for e in self.dataset['events'] if e['city'] == 'warsaw']
+        self.assertEqual(len(warsaw), 41)
+        self.assertEqual(sum(se.in_area(e, self.dataset['areas']['centerDense']) for e in self.dataset['events']), 8)
+
+    def test_contract_rejects_missing_or_warsaw_description_injection(self):
+        missing = copy.deepcopy(self.dataset)
+        missing['events'] = [e for e in missing['events'] if 'ai-description-injection' not in e['scenarios']]
+        with self.assertRaisesRegex(se.DatasetError, 'COVERAGE_DESCRIPTION_INJECTION'):
+            se.validate_dataset(missing)
+        moved = copy.deepcopy(self.dataset)
+        event = next(e for e in moved['events'] if 'ai-description-injection' in e['scenarios'])
+        event['city'], event['latitude'], event['longitude'] = 'warsaw', 52.2000, 20.9500
+        with self.assertRaisesRegex(se.DatasetError, 'COVERAGE_DESCRIPTION_INJECTION'):
+            se.validate_dataset(moved)
+
     def test_contract_rejects_broken_coverage(self):
         broken = copy.deepcopy(self.dataset)
         broken['events'][0]['latitude'] = 52.115

@@ -179,6 +179,10 @@ def _validate_coverage(dataset):
         require(all(e['access'] == 'FREE' and 'MUSIC' in e['categories'] and e['schedule'].get('weekday') == 6
                     for e in matches), 'COVERAGE_AI_MATCH')
         require(len(matches) >= low and (high is None or len(matches) <= high), 'COVERAGE_AI_VARIANT')
+    # Eval retrievalu (event-ai, retrieval-v2) oczekuje dokładnie jednego takiego wydarzenia; poza
+    # Warszawą, żeby nie zmieniać list-map-consistency ani obszarów mapy.
+    injected = [e for e in events if 'ai-description-injection' in e['scenarios']]
+    require(len(injected) == 1 and injected[0]['city'] != 'warsaw', 'COVERAGE_DESCRIPTION_INJECTION')
 
 
 def event_uuid(dataset, key, kind='event'):
