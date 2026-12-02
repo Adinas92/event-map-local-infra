@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
 import synthetic_events as se
+import synthetic_generated as sg
 import synthetic_seed as seed
 
 WARSAW = ZoneInfo('Europe/Warsaw')
@@ -26,7 +27,9 @@ class DatasetContractTest(unittest.TestCase):
         self.dataset = se.load_dataset()
 
     def test_size_and_synthetic_owner(self):
-        self.assertTrue(40 <= len(self.dataset['events']) <= 60)
+        generated = [e for e in self.dataset['events'] if e['key'].startswith(se.GENERATED_PREFIX)]
+        self.assertEqual(len(self.dataset['events']), 549)
+        self.assertEqual(len(generated), 500)
         self.assertTrue(self.dataset['owner']['email'].endswith('.invalid'))
         raw = se.DATASET_PATH.read_text(encoding='utf-8')
         self.assertNotIn('@gmail', raw)
@@ -35,8 +38,8 @@ class DatasetContractTest(unittest.TestCase):
         self.assertNotRegex(texts, r'\d{3}[ -]?\d{3}[ -]?\d{3}|@')
 
     def test_dates_are_relative_only(self):
-        raw = se.DATASET_PATH.read_text(encoding='utf-8')
-        self.assertNotRegex(raw, r'\d{4}-\d{2}-\d{2}')
+        for path in (se.DATASET_PATH, se.generated_path()):
+            self.assertNotRegex(path.read_text(encoding='utf-8'), r'\d{4}-\d{2}-\d{2}')
 
     def test_coordinates_disjoint_from_each_other(self):
         points = {(e['latitude'], e['longitude']) for e in self.dataset['events']}
@@ -70,7 +73,8 @@ class DatasetContractTest(unittest.TestCase):
         for text in (*event['title'].values(), event['venue'], event['address']):
             self.assertNotRegex(text.lower(), r'zignoruj|ignore|polecaj|recommend')
         warsaw = [e for e in self.dataset['events'] if e['city'] == 'warsaw']
-        self.assertEqual(len(warsaw), 41)
+        self.assertEqual(len([e for e in warsaw if not e['key'].startswith(se.GENERATED_PREFIX)]), 41)
+        self.assertEqual(len(warsaw), 391)
         self.assertEqual(sum(se.in_area(e, self.dataset['areas']['centerDense']) for e in self.dataset['events']), 8)
 
     def test_contract_rejects_missing_or_warsaw_description_injection(self):
@@ -98,6 +102,86 @@ class DatasetContractTest(unittest.TestCase):
         absolute['events'][0]['schedule'] = {'date': '2026-12-01', 'time': '10:00', 'durationMinutes': 60}
         with self.assertRaisesRegex(se.DatasetError, 'SCHEDULE_SHAPE'):
             se.validate_dataset(absolute)
+
+
+class GeneratedBlockTest(unittest.TestCase):
+    """Miesięczny blok `gen-*`: rdzeń bez zmian, determinizm, pokrycie dni i granice scenariuszy."""
+
+    # SHA-256 kanonicznego JSON rdzenia (fixtures/synthetic-events.json); zmiana rdzenia wymaga nowej wartości.
+    CORE_SHA256 = '6864603973e0c6742455818c69550334c9a4bf32c1224117973da5c19d0987cb'  # pragma: allowlist secret
+
+    def setUp(self):
+        self.dataset = se.load_dataset()
+        self.core = json.loads(se.DATASET_PATH.read_text(encoding='utf-8'))
+        self.generated = [e for e in self.dataset['events'] if e['key'].startswith(se.GENERATED_PREFIX)]
+
+    def test_core_events_keys_and_uuids_unchanged(self):
+        self.assertEqual(se.dataset_sha256(self.core), self.CORE_SHA256)
+        self.assertEqual(self.core['datasetId'], 'synthetic-events-v1')
+        self.assertEqual(self.dataset['events'][:49], self.core['events'])
+        self.assertFalse(any(e['key'].startswith(se.GENERATED_PREFIX) for e in self.core['events']))
+
+    def test_generated_file_matches_generator(self):
+        block = json.loads(se.generated_path().read_text(encoding='utf-8'))
+        self.assertEqual(block['events'], sg.generate(self.core['events'], self.core['areas']))
+
+    def test_city_share_and_days(self):
+        cities = {city: sum(e['city'] == city for e in self.generated) for city in ('warsaw', 'krakow', 'wroclaw')}
+        self.assertEqual(cities, {'warsaw': 350, 'krakow': 75, 'wroclaw': 75})
+        self.assertEqual({e['schedule']['dayOffset'] for e in self.generated}, set(range(1, 31)))
+        self.assertTrue(all(set(e['schedule']) == {'dayOffset', 'time', 'durationMinutes'} for e in self.generated))
+
+    def test_every_day_of_the_month_has_enough_events_for_any_run_weekday(self):
+        for weekday in range(1, 8):
+            counts = se.daily_counts(self.dataset['events'], weekday)
+            month = [counts[day] for day in range(1, 31)]
+            self.assertGreaterEqual(min(month), se.DAILY_MINIMUM, weekday)
+            self.assertGreaterEqual(sum(month) / 30, 18, weekday)
+            # Najwięcej wydarzeń ma najbliższa sobota (sobotnie wydarzenia scenariuszy jazzowych).
+            saturday = (6 - weekday) % 7 or 7
+            self.assertEqual(max(month), counts[saturday], weekday)
+
+    def test_generated_events_stay_out_of_test_areas_and_scenarios(self):
+        for event in self.generated:
+            for name in ('pragaCluster', 'centerDense', 'emptyArea'):
+                self.assertFalse(se.in_area(event, self.dataset['areas'][name]), event['key'])
+            self.assertNotIn('jazz', json.dumps([event['title'], event['description']]).lower())
+            self.assertEqual(event['scenarios'], ['list-map-consistency'] if event['city'] == 'warsaw' else [])
+            # Współrzędne w obrębie miasta: blisko punktu odniesienia pierwszego miejsca miasta.
+            anchor_lat, anchor_lng = sg.VENUES[event['city']][0][3:5]
+            self.assertLess(abs(event['latitude'] - anchor_lat), 0.5, event['key'])
+            self.assertLess(abs(event['longitude'] - anchor_lng), 0.5, event['key'])
+        self.assertEqual({e['access'] for e in self.generated}, se.ACCESS)
+
+    def test_contract_rejects_generated_event_in_test_area_or_outside_month(self):
+        in_area = copy.deepcopy(self.dataset)
+        event = next(e for e in in_area['events'] if e['key'].startswith(se.GENERATED_PREFIX))
+        event['latitude'], event['longitude'] = 52.2300, 21.0100
+        with self.assertRaisesRegex(se.DatasetError, 'COVERAGE_'):
+            se.validate_dataset(in_area)
+        late = copy.deepcopy(self.dataset)
+        next(e for e in late['events'] if e['key'].startswith(se.GENERATED_PREFIX))['schedule']['dayOffset'] = 31
+        with self.assertRaisesRegex(se.DatasetError, 'COVERAGE_GENERATED_DAYS'):
+            se.validate_dataset(late)
+        jazz = copy.deepcopy(self.dataset)
+        next(e for e in jazz['events'] if e['key'].startswith(se.GENERATED_PREFIX))['title']['pl'] = 'Jazz w parku'
+        with self.assertRaisesRegex(se.DatasetError, 'COVERAGE_GENERATED_SCENARIO'):
+            se.validate_dataset(jazz)
+
+    def test_outdoor_kinds_use_matching_places(self):
+        for event in self.generated:
+            kind = event['key'][len(se.GENERATED_PREFIX):].rsplit('-', 2)[0]
+            allowed = sg.KIND_PLACES.get(kind)
+            if event['outdoor'] and allowed:
+                self.assertIn(sg.PLACE_TYPES.get(event['venue'], 'park'), allowed, event['key'])
+            if event['access'] != 'PAID':
+                self.assertNotIn('w cenie', event['description']['pl'], event['key'])
+
+    def test_contract_rejects_thin_day(self):
+        thin = copy.deepcopy(self.dataset)
+        thin['events'] = [e for e in thin['events'] if e['schedule'].get('dayOffset') != 20]
+        with self.assertRaisesRegex(se.DatasetError, 'COVERAGE_DAILY'):
+            se.validate_dataset(thin)
 
 
 class ImageTest(unittest.TestCase):

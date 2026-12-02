@@ -18,6 +18,12 @@ na zdjęciu; `off-road.jpg` (US Army) i `cinema.jpg` (U.S. Embassy) mają autora
 a podgląd nie pokazuje flag ani symboli; `volleyball.jpg` to ujęcie hali z daleka, bez rozpoznawalnych
 osób i czytelnych symboli. Pozostałe pliki wymagają takiego przeglądu przed użyciem zestawu na DEV.
 
+Dwadzieścia plików dodanych 2026-12-02 dla rodzajów bloku miesięcznego (ostatnie 20 wierszy
+tabeli, od `ceramics.jpg` do `first-aid.jpg`) obejrzano według tej samej reguły przed dodaniem:
+bez osób rozpoznawalnych (pojedyncze sylwetki z daleka, od tyłu albo nieostre), bez flag,
+symboli i wyraźnych logo marek. `photo-walk.jpg` i `cycling.jpg` mają mały podpis autora
+zdjęcia w rogu, a `fitness-workout.jpg` napis „Fitness” na stopniu do ćwiczeń.
+
 | Plik | Tytuł na Commons | Autor | Licencja | Link do licencji | Strona źródłowa |
 | --- | --- | --- | --- | --- | --- |
 | board-games.jpg | Azul board game.jpg | Gepsimos | CC0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en | https://commons.wikimedia.org/wiki/File:Azul_board_game.jpg |
@@ -44,3 +50,23 @@ osób i czytelnych symboli. Pozostałe pliki wymagają takiego przeglądu przed 
 | theatre.jpg | Lyric Theatre Sydney - Wicked 2023 - front stage 2.jpg | Chris.sherlock2 | CC BY-SA 4.0 | https://creativecommons.org/licenses/by-sa/4.0 | https://commons.wikimedia.org/wiki/File:Lyric_Theatre_Sydney_-_Wicked_2023_-_front_stage_2.jpg |
 | volleyball.jpg | Netherlands - Poland women's volleyball match 09.01.2020.jpg | Olos88 | CC0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en | https://commons.wikimedia.org/wiki/File:Netherlands_-_Poland_women%27s_volleyball_match_09.01.2020.jpg |
 | yoga.jpg | Group practicing yoga under the Arch (7f0514bb-aeba-d592-ee11-cc28f82d2896).jpg | NPS | Public domain (PD-USGov-NPS) | https://commons.wikimedia.org/wiki/Template:PD-USGov-NPS | https://commons.wikimedia.org/wiki/File:Group_practicing_yoga_under_the_Arch_(7f0514bb-aeba-d592-ee11-cc28f82d2896).jpg |
+| ceramics.jpg | Large sculptural vase in red and green glazes.jpg | Tangerineduel | CC BY-SA 4.0 | https://creativecommons.org/licenses/by-sa/4.0 | https://commons.wikimedia.org/wiki/File:Large_sculptural_vase_in_red_and_green_glazes.jpg |
+| cooking-class.jpg | Freshly chopped vegetables on a wooden cutting board.jpg | Shixart1985 | CC BY 2.0 | https://creativecommons.org/licenses/by/2.0 | https://commons.wikimedia.org/wiki/File:Freshly_chopped_vegetables_on_a_wooden_cutting_board.jpg |
+| photo-walk.jpg | Photographer And City (25993755).jpeg | Engin Asil | CC BY-SA 3.0 | https://creativecommons.org/licenses/by-sa/3.0 | https://commons.wikimedia.org/wiki/File:Photographer_And_City_(25993755).jpeg |
+| book-club.jpg | Library stacks of books and bookshelf.jpg | Shixart1985 | CC BY 2.0 | https://creativecommons.org/licenses/by/2.0 | https://commons.wikimedia.org/wiki/File:Library_stacks_of_books_and_bookshelf.jpg |
+| exhibition.jpg | Room with sculptures in the Vatican museum pic1.JPG | AlfvanBeem | CC0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en | https://commons.wikimedia.org/wiki/File:Room_with_sculptures_in_the_Vatican_museum_pic1.JPG |
+| opera.jpg | War Memorial Opera House auditorium upper levels.jpg | Andreas Praefcke | Public domain (PD-self) | https://commons.wikimedia.org/wiki/Template:PD-self | https://commons.wikimedia.org/wiki/File:War_Memorial_Opera_House_auditorium_upper_levels.jpg |
+| organ-concert.jpg | Pipe Organ Hall of Chengdu City Concert Hall.jpg | MspreilsCN | CC0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en | https://commons.wikimedia.org/wiki/File:Pipe_Organ_Hall_of_Chengdu_City_Concert_Hall.jpg |
+| cycling.jpg | Bicycle Path in Liepāja City Park.jpg | ---=XEON=--- | CC BY 3.0 | https://creativecommons.org/licenses/by/3.0 | https://commons.wikimedia.org/wiki/File:Bicycle_Path_in_Liep%C4%81ja_City_Park.jpg |
+| climbing.jpg | Climbing wall 20211103 145408.jpg | Ka23 13 | CC BY-SA 4.0 | https://creativecommons.org/licenses/by-sa/4.0 | https://commons.wikimedia.org/wiki/File:Climbing_wall_20211103_145408.jpg |
+| chess.jpg | Chess board with pieces.jpg | Aaaatu | CC BY-SA 4.0 | https://creativecommons.org/licenses/by-sa/4.0 | https://commons.wikimedia.org/wiki/File:Chess_board_with_pieces.jpg |
+| astronomy.jpg | AT4 under the night sky (eso-paranal-lv3).jpg | ESO | CC BY 4.0 | https://creativecommons.org/licenses/by/4.0 | https://commons.wikimedia.org/wiki/File:AT4_under_the_night_sky_(eso-paranal-lv3).jpg |
+| kayak.jpg | Kayaks on the Brokenhead River MB 5 June 2016.jpg | Felspar13 | CC BY-SA 4.0 | https://creativecommons.org/licenses/by-sa/4.0 | https://commons.wikimedia.org/wiki/File:Kayaks_on_the_Brokenhead_River_MB_5_June_2016.jpg |
+| football.jpg | DZ6 2354 Empty bleachers and a covered grandstand overlook a quiet artificial-turf sports field at dusk.jpg | PattayaPatrol | CC BY-SA 4.0 | https://creativecommons.org/licenses/by-sa/4.0 | https://commons.wikimedia.org/wiki/File:DZ6_2354_Empty_bleachers_and_a_covered_grandstand_overlook_a_quiet_artificial-turf_sports_field_at_dusk.jpg |
+| tennis.jpg | An empty tennis court showcases an umpire chair positioned behind the net.jpg | Shixart1985 | CC BY 2.0 | https://creativecommons.org/licenses/by/2.0 | https://commons.wikimedia.org/wiki/File:An_empty_tennis_court_showcases_an_umpire_chair_positioned_behind_the_net.jpg |
+| coffee-meetup.jpg | Coffee in Montreal (Unsplash).jpg | Luke Chesser lukechesser | CC0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en | https://commons.wikimedia.org/wiki/File:Coffee_in_Montreal_(Unsplash).jpg |
+| open-air-cinema.jpg | Drive-in (3439524162).jpg | Christopher Michel | CC BY 2.0 | https://creativecommons.org/licenses/by/2.0 | https://commons.wikimedia.org/wiki/File:Drive-in_(3439524162).jpg |
+| puppet-theatre.jpg | Marionettes in line.jpg | Herzi Pinki | CC BY-SA 3.0 | https://creativecommons.org/licenses/by-sa/3.0 | https://commons.wikimedia.org/wiki/File:Marionettes_in_line.jpg |
+| botanical-garden.jpg | RO Bucharest Botanical Garden new greenhouse 02.jpg | Whitepixels | CC0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en | https://commons.wikimedia.org/wiki/File:RO_Bucharest_Botanical_Garden_new_greenhouse_02.jpg |
+| fitness-workout.jpg | Kettlebell and dumbbell in front of a woman in the gym.jpg | Shixart1985 | CC BY 2.0 | https://creativecommons.org/licenses/by/2.0 | https://commons.wikimedia.org/wiki/File:Kettlebell_and_dumbbell_in_front_of_a_woman_in_the_gym.jpg |
+| first-aid.jpg | Automated external defibrillator (AED) Automatyczny defibrylator zewnętrzny, Tomaszów Mazowiecki, Poland.jpg | WrS.tm.pl | CC0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en | https://commons.wikimedia.org/wiki/File:Automated_external_defibrillator_(AED)_Automatyczny_defibrylator_zewn%C4%99trzny,_Tomasz%C3%B3w_Mazowiecki,_Poland.jpg |
