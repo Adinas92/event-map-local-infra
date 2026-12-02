@@ -160,7 +160,9 @@ pustych plików sekretów, ponieważ mogłyby nadpisywać bezpieczne wartości d
 pustym stringiem.
 
 Jawne wartości w `config/next-to-you/local-defaults` nie są sekretami. Pozwalają
-uruchomić aplikację bez konfigurowania opcjonalnego Google OAuth. Pliki z lokalnego
+uruchomić aplikację bez konfigurowania opcjonalnego Google OAuth i włączają pulę
+kandydatów AI Event Search w Redis (`AI_SEARCH_CANDIDATE_POOL_HMAC_KEY`) bez
+osobnego klucza. Pliki z lokalnego
 katalogu sekretów mają nad nimi pierwszeństwo, więc ustawione dane Google są
 wczytywane automatycznie bez zmiany Compose ani plików śledzonych przez Git.
 
