@@ -9,6 +9,12 @@ if [[ "$engine" == podman ]]; then
   export PODMAN_COMPOSE_PROVIDER="${PODMAN_COMPOSE_PROVIDER:-podman-compose}"
 fi
 command -v "$engine" >/dev/null || { echo 'BLOCKED: selected container engine unavailable.' >&2; exit 2; }
+if [[ "$engine" == docker ]]; then
+  # Stack builds use public images only: a private DOCKER_CONFIG without credsStore keeps
+  # docker-credential-desktop out of every pull. EVENT_MAP_DOCKER_CREDENTIALS=user opts out.
+  DOCKER_CONFIG="$(python3 "${repo_dir}/bin/docker_config.py")" || exit 2
+  export DOCKER_CONFIG
+fi
 cd "${repo_dir}"
 # Publiczny klucz mapy z projekcji OCI (make up). Pierwszeństwo: zmienna procesu > OCI > .env.
 carto_file="${EVENT_MAP_SECRETS_DIR}/next-to-you-ui/CARTO_BASEMAPS_API_KEY"

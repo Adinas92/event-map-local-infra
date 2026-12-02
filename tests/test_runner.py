@@ -37,9 +37,11 @@ def setUpModule():
     # The host lock may be held by another checkout running Compose; tests must not contend with it.
     global _LOCK_TMP
     _LOCK_TMP = tempfile.TemporaryDirectory(prefix='event-map-test-lock-')
-    for key in (stack_lock_module.DIR_KEY, stack_lock_module.KEY):
+    for key in (stack_lock_module.DIR_KEY, stack_lock_module.KEY, 'XDG_CACHE_HOME', 'DOCKER_CONFIG'):
         _SAVED_LOCK_ENV[key] = os.environ.pop(key, None)
     os.environ[stack_lock_module.DIR_KEY] = str(Path(_LOCK_TMP.name) / 'stack-lock')
+    # bin/compose prepares the stack Docker config under XDG_CACHE_HOME; keep it out of the real home.
+    os.environ['XDG_CACHE_HOME'] = str(Path(_LOCK_TMP.name) / 'cache')
 
 
 def tearDownModule():
@@ -102,18 +104,20 @@ class StackLockTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertIn(stack_lock_module.DIR_KEY, result.stderr)
 
-    def test_second_process_is_blocked_but_verified_inheritance_can_reenter(self):
+    def test_second_process_is_blocked_but_holder_token_can_reenter(self):
         from stack_lock import stack_lock, KEY
         helper = str(Path(__file__).resolve().parents[1] / 'bin/stack_lock.py')
-        with stack_lock() as fd:
-            # No inherited fd or key: this is an independent stack operation.
+        with stack_lock():
+            # No token: this is an independent stack operation.
             independent = subprocess.run([sys.executable, helper, sys.executable, '-c', 'pass'],
                                          env=self.isolated_env(), capture_output=True)
             self.assertEqual(independent.returncode, 2)
-            inherited = subprocess.run([sys.executable, helper, sys.executable, '-c', 'pass'],
-                                       env=self.isolated_env(**{KEY: str(fd)}),
-                                       pass_fds=(fd,), capture_output=True)
-            self.assertEqual(inherited.returncode, 0)
+            forged = subprocess.run([sys.executable, helper, sys.executable, '-c', 'pass'],
+                                    env=self.isolated_env(**{KEY: 'not-the-holder-token'}), capture_output=True)
+            self.assertEqual(forged.returncode, 2)
+            nested = subprocess.run([sys.executable, helper, sys.executable, '-c', 'pass'],
+                                    env=self.isolated_env(**{KEY: os.environ[KEY]}), capture_output=True)
+            self.assertEqual(nested.returncode, 0)
         after = subprocess.run([sys.executable, helper, sys.executable, '-c', 'pass'],
                                env=self.isolated_env(), capture_output=True)
         self.assertEqual(after.returncode, 0)
@@ -474,6 +478,9 @@ class InvocationTests(unittest.TestCase):
         self.assertEqual(adapter.run(self.args), 0)
         invocation = next(c for c in self.calls if c[:2] == ['docker', 'run'])
         self.assertFalse(any('/run/index-state' in arg for arg in invocation))
+        # Direct docker calls (Playwright image) use the private stack Docker config, as bin/compose does.
+        self.assertEqual(os.environ['DOCKER_CONFIG'],
+                         str(Path(os.environ['XDG_CACHE_HOME']) / 'event-map' / 'docker-config'))
 
 
 class WrapperTests(unittest.TestCase):

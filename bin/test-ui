@@ -17,7 +17,8 @@ import uuid
 from datetime import datetime, timezone
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from stack_lock import stack_lock, inherited_fd
+import docker_config
+from stack_lock import describe_holders, stack_lock, wait_seconds
 
 ROOT = Path(__file__).resolve().parents[1]
 SYNTHETIC_DIR = ROOT / '.synthetic-seed'
@@ -33,8 +34,7 @@ class Blocked(Exception):
 def command(args, timeout=30, cwd=None, capture=True):
     # Never forward raw engine/build/test output: it may contain application data.
     try:
-        fd = inherited_fd()
-        return subprocess.run(args, cwd=cwd, text=True, pass_fds=(fd,) if fd is not None else (), stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
+        return subprocess.run(args, cwd=cwd, text=True, stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
                               stderr=subprocess.DEVNULL, timeout=timeout, check=False)
     except (OSError, subprocess.TimeoutExpired):
         raise Blocked('TOOL_UNAVAILABLE_OR_TIMEOUT') from None
@@ -191,9 +191,19 @@ def run(args):
         for path in (workspace, fixture, attestation_dir, synthetic, locks, ROOT):
             if path and (',' in str(path) or '\n' in str(path)):
                 raise Blocked('UNSUPPORTED_MOUNT_PATH')
+        if args.engine == 'docker':
+            # Same private Docker config as bin/compose: no credential helper for public images.
+            try:
+                os.environ['DOCKER_CONFIG'] = str(docker_config.config_dir())
+            except (OSError, ValueError):
+                raise Blocked('DOCKER_CONFIG_INVALID') from None
         try:
-            lease = stack_lock()
+            lease = stack_lock(wait_seconds())
             lease.__enter__()
+        except BlockingIOError:
+            lease = None
+            describe_holders()
+            raise Blocked('STACK_BUSY_OR_LOCK_INVALID') from None
         except (OSError, ValueError):
             lease = None
             raise Blocked('STACK_BUSY_OR_LOCK_INVALID') from None

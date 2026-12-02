@@ -12,8 +12,9 @@ config_only=0
 repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${repo_dir}"
 # Jedna blokada stacku na cały przebieg: inny checkout nie wejdzie między start a seed.
-# Wywołania bin/compose dziedziczą deskryptor blokady (EVENT_MAP_STACK_LOCK_FD).
-if [[ -z "${EVENT_MAP_STACK_LOCK_FD:-}" && -f bin/stack_lock.py ]]; then
+# Blokadę trzyma wyłącznie nadzorca stack_lock.py; wywołania bin/compose dołączają do niej
+# przez token EVENT_MAP_STACK_LOCK_TOKEN, a procesy potomne nie dziedziczą deskryptora.
+if [[ -z "${EVENT_MAP_STACK_LOCK_TOKEN:-}" && -f bin/stack_lock.py ]]; then
   exec python3 bin/stack_lock.py "${repo_dir}/bin/local-up" "$@"
 fi
 config_dir="${XDG_CONFIG_HOME:-${HOME}/.config}/event-map"

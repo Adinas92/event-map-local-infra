@@ -548,7 +548,7 @@ class LocalUpTest(unittest.TestCase):
 
     def test_whole_run_holds_one_stack_lock(self):
         shutil.copy(REPO / "bin/stack_lock.py", self.repo / "bin/stack_lock.py")
-        self.stub("compose", 'echo "compose lock=${EVENT_MAP_STACK_LOCK_FD:-none}" >> "$LOG"')
+        self.stub("compose", 'echo "compose lock=${EVENT_MAP_STACK_LOCK_TOKEN:-none}" >> "$LOG"')
         lock_dir = self.repo / "lock"
         lock_dir.mkdir(mode=0o700)
         result, calls = self.run_up(SEED="0", EVENT_MAP_STACK_LOCK_DIR=str(lock_dir))
