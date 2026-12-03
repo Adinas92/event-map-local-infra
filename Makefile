@@ -17,7 +17,7 @@ TELEMETRY_UID ?= $(shell id -u)
 TELEMETRY_GID ?= $(shell id -g)
 export EVENT_MAP_TELEMETRY_DIR TELEMETRY_UID TELEMETRY_GID
 
-.PHONY: telemetry-up telemetry-down telemetry-status telemetry-logs setup config-sync secrets-init secrets-list secrets-status secrets-check secrets-set secrets-remove config build up postgis-image infra-up down reset logs status test-e2e test-e2e-mocked test-runner seed-synthetic seed-reference grant-admin smoke-oauth
+.PHONY: telemetry-up telemetry-down telemetry-status telemetry-logs setup config-sync secrets-init secrets-list secrets-status secrets-check secrets-set secrets-remove config build up postgis-image infra-up down reset logs status test-e2e test-e2e-mocked test-runner seed-synthetic seed-reference grant-admin test-accounts smoke-oauth
 
 setup:
 	@test -f .env || cp .env.example .env
@@ -95,6 +95,11 @@ grant-admin: export GRANT_ADMIN_EMAIL := $(EMAIL)
 grant-admin:
 	@test -n "$$GRANT_ADMIN_EMAIL" || (echo "Odmowa: podaj EMAIL=<adres istniejącego konta>."; exit 2)
 	@./bin/grant-admin --engine "$(CONTAINER_ENGINE)" --project "$(SEED_PROJECT)" --email "$$GRANT_ADMIN_EMAIL"
+
+# Konta testowe USER i ADMIN dla smoke i Playwright: make test-accounts [PROJECT=<projekt>].
+# Hasła i stan sesji tylko w prywatnym katalogu poza repo (EVENT_MAP_TEST_ACCOUNTS_DIR).
+test-accounts:
+	@./bin/test-accounts --engine "$(CONTAINER_ENGINE)" --project "$(SEED_PROJECT)"
 
 # Smoke S2S OAuth LOCAL (ADR 0025) na działającym stacku: make up, potem make smoke-oauth.
 smoke-oauth:
