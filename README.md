@@ -201,6 +201,38 @@ make test-e2e CONTAINER_ENGINE=podman STACK_MODE=existing E2E_REPO=/sciezka/even
 make test-runner
 ```
 
+#### Tryb AI w `make test-e2e`
+
+Domyślnie `make test-e2e` nigdy nie trafia do prawdziwego LLM: `E2E_AI_MODE=deterministic`
+wymusza profil deterministyczny (nakładka `compose.deterministic-ai.yaml`, provider
+`scripted`). Przy `STACK_MODE=start` adapter uruchamia `compose up` z
+`EVENT_MAP_AI_MODE=deterministic`, `LLM_SCRIPT_FILE=ai-specific-event.json` i
+`LLM_SCRIPTS_DIR=` wskazującym `config/llm-scripts` w prywatnej kopii repo E2E
+(`<workspace>/event-map-e2e`). Skrypt jest z repo E2E; zestawy `entry`, `business`
+i `discovery` nie wykonują tur AI.
+
+```sh
+make test-e2e                    # deterministic (domyślnie)
+make test-e2e E2E_AI_MODE=live   # tylko na żądanie; nic nie wymusza, zostaje konfiguracja operatora
+```
+
+Przebiegi `live` prowadzi się na zbiorczej liście testów z prawdziwym LLM, nie jako
+domyślny zestaw. Przed uruchomieniem zestawu (po readiness, dla obu `STACK_MODE`) adapter
+odczytuje etykietę `com.event-map.ai-mode` kontenera `event-ai` (nigdy `Config.Env`);
+nakładka ustawia ją na `deterministic`, brak etykiety oznacza `live`. Raport ma
+`aiMode: {requested, observed}`. Kody `BLOCKED` (kontener zestawu się nie uruchamia):
+
+| Kod | Znaczenie |
+| --- | --- |
+| `AI_MODE_INVALID` | `E2E_AI_MODE` (albo `--ai-mode`) inne niż `deterministic` i `live`. |
+| `AI_MODE_UNCONFIRMED` | Żądany `deterministic`, a `event-ai` nie ma etykiety `deterministic` (albo nie da się jej odczytać). |
+| `AI_MODE_MISMATCH` | Żądany `live`, a `event-ai` działa w trybie `deterministic`. |
+| `AI_SCRIPT_MISSING` | Brak `config/llm-scripts/ai-specific-event.json` w kopii repo E2E (start deterministyczny). |
+
+Stack uruchomiony przed tą zmianą nie ma etykiety. Przy `STACK_MODE=existing` odtwórz
+`event-ai` z nakładką, np. `make up EVENT_MAP_AI_MODE=deterministic LLM_SCRIPT_FILE=<plik>.json`
+(recreate), albo uruchom `make test-e2e` ze `STACK_MODE=start`.
+
 Raport i ograniczona diagnostyka pozostają prywatnie w `reports/<run>/` na hoście.
 Dla jawnie wybranego Podmana wrapper używa `podman-compose`.
 Inny provider Podmana można wskazać przez `PODMAN_COMPOSE_PROVIDER`.

@@ -4,6 +4,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import shutil
 import signal
 import subprocess
 import tempfile
@@ -146,7 +147,9 @@ class OutcomeTests(unittest.TestCase):
         self.assertEqual(adapter.assess(successful_report(), 0, 'entry', set(), 'http://127.0.0.1:4200'), ('BLOCKED', 2))
 
 
-class InvocationTests(unittest.TestCase):
+class InvocationBase(unittest.TestCase):
+    """Atrapy silnika i runnera wspólne dla testów wywołania adaptera."""
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -163,9 +166,11 @@ class InvocationTests(unittest.TestCase):
         self.not_ready = False
         self.runtime_drift = False
         self.runner_completed = False
+        self.ai_label = 'deterministic'
+        self.up_env = []
         self.args = type('Args', (), dict(engine='docker', project='isolated', suite='entry',
               e2e_repo=str(self.source), stack_mode='existing', fixture=None, base_url='http://127.0.0.1:4200', lock_dir=str(self.root / 'locks'),
-              readiness_timeout=1, test_timeout=1, start_timeout=1))()
+              readiness_timeout=1, test_timeout=1, start_timeout=1, ai_mode='deterministic'))()
         self.addCleanup(patch.stopall)
         patch.dict(os.environ).start()
         patch.object(adapter.sys, 'stdout', new_callable=io.StringIO).start()
@@ -186,14 +191,22 @@ class InvocationTests(unittest.TestCase):
             dest = Path(args[-1]); (dest / 'config').mkdir(parents=True)
             if self.suite_config:
                 (dest / 'config/suites.json').write_text(json.dumps(self.suite_config))
+            (dest / 'config/llm-scripts').mkdir()
+            (dest / 'config/llm-scripts/ai-specific-event.json').write_text('{}')
             if self.active_contract is not None:
                 (dest / 'config/dependencies.json').write_text(json.dumps({'activeAttestationContract': self.active_contract}))
             (dest / 'config/scenarios.json').write_text(json.dumps({'scenarios': [
                 {'id': 'UI-ENTRY', 'required': True, 'profiles': ['local'], 'suites': [self.args.suite]}]}))
+        if 'up' in args:
+            self.up_env.append(dict(os.environ))
         if 'ps' in args:
             output = ('d' if self.runtime_drift and self.runner_completed else 'a') * 64
         if args[:3] == [self.args.engine, 'image', 'inspect']:
             output = 'b' * 40
+        elif 'inspect' in args and 'com.event-map.ai-mode' in args[3]:
+            # Tryb AI wolno czytać tylko z etykiety, nigdy z Config.Env.
+            self.assertNotIn('Config.Env', args[3])
+            output = self.ai_label
         elif 'inspect' in args and args[3] == '{{.Image}}':
             output = 'sha256:' + 'c' * 64
         elif 'inspect' in args:
@@ -231,6 +244,8 @@ class InvocationTests(unittest.TestCase):
         self.assertEqual(files[0].parent.stat().st_mode & 0o777, 0o700)
         return json.loads(files[0].read_text())
 
+
+class InvocationTests(InvocationBase):
     def test_runtime_recreation_during_suite_cannot_claim_pass(self):
         self.runtime_drift = True
         self.assertEqual(adapter.run(self.args), 2)
@@ -481,6 +496,88 @@ class InvocationTests(unittest.TestCase):
         # Direct docker calls (Playwright image) use the private stack Docker config, as bin/compose does.
         self.assertEqual(os.environ['DOCKER_CONFIG'],
                          str(Path(os.environ['XDG_CACHE_HOME']) / 'event-map' / 'docker-config'))
+
+
+class AiModeTests(InvocationBase):
+    """Przełącznik trybu AI: domyślnie deterministic, live tylko na żądanie, potwierdzenie etykietą."""
+
+    def run_adapter(self, **changes):
+        for key, value in changes.items():
+            setattr(self.args, key, value)
+        return adapter.run(self.args), self.result()
+
+    def runner_started(self):
+        return any(c[:2] == ['docker', 'run'] for c in self.calls)
+
+    def test_start_defaults_to_deterministic_stack_env(self):
+        code, report = self.run_adapter(stack_mode='start')
+        self.assertEqual(code, 0)
+        env = self.up_env[0]
+        self.assertEqual(env['EVENT_MAP_AI_MODE'], 'deterministic')
+        self.assertEqual(env['LLM_SCRIPT_FILE'], 'ai-specific-event.json')
+        self.assertTrue(env['LLM_SCRIPTS_DIR'].endswith('/workspace/config/llm-scripts'))
+        self.assertEqual(report['aiMode'], {'requested': 'deterministic', 'observed': 'deterministic'})
+
+    def test_missing_or_other_label_blocks_before_runner(self):
+        for label in ('', 'other', '<no value>'):
+            with self.subTest(label=label):
+                self.calls.clear()
+                self.ai_label = label
+                shutil.rmtree(self.root / 'reports', ignore_errors=True)
+                code, report = self.run_adapter()
+                self.assertEqual((code, report['reason']), (2, 'AI_MODE_UNCONFIRMED'))
+                self.assertFalse(self.runner_started())
+
+    def test_deterministic_label_allows_suite_and_reports_mode(self):
+        code, report = self.run_adapter()
+        self.assertEqual((code, report['status']), (0, 'PASS'))
+        self.assertEqual(report['aiMode'], {'requested': 'deterministic', 'observed': 'deterministic'})
+        self.assertTrue(self.runner_started())
+
+    def test_live_with_deterministic_label_is_mismatch(self):
+        code, report = self.run_adapter(ai_mode='live')
+        self.assertEqual((code, report['reason']), (2, 'AI_MODE_MISMATCH'))
+        self.assertEqual(report['aiMode'], {'requested': 'live', 'observed': 'deterministic'})
+        self.assertFalse(self.runner_started())
+
+    def test_live_without_label_runs_and_does_not_force_mode(self):
+        self.ai_label = ''
+        with patch.dict(os.environ):
+            for key in ('EVENT_MAP_AI_MODE', 'LLM_SCRIPTS_DIR', 'LLM_SCRIPT_FILE'):
+                os.environ.pop(key, None)
+            code, report = self.run_adapter(ai_mode='live', stack_mode='start')
+        self.assertEqual(code, 0)
+        for key in ('EVENT_MAP_AI_MODE', 'LLM_SCRIPTS_DIR', 'LLM_SCRIPT_FILE'):
+            self.assertNotIn(key, self.up_env[0])
+        self.assertEqual(report['aiMode'], {'requested': 'live', 'observed': 'live'})
+
+    def test_invalid_mode_blocks_before_any_engine_call(self):
+        code, report = self.run_adapter(ai_mode='mock')
+        self.assertEqual((code, report['reason']), (2, 'AI_MODE_INVALID'))
+        self.assertEqual(self.calls, [])
+
+    def parse_ai_mode(self, env):
+        loader = importlib.machinery.SourceFileLoader('adapter_env', str(Path(adapter.__file__)))
+        module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+        with patch.dict(os.environ, env):
+            os.environ.pop('E2E_AI_MODE', None) if 'E2E_AI_MODE' not in env else None
+            loader.exec_module(module)
+            with patch.object(module, 'run', side_effect=lambda a: a.ai_mode), \
+                    patch.object(module.sys, 'argv', ['test-ui', '--engine', 'docker', '--e2e-repo', '/x']):
+                return module.main()
+
+    def test_cli_default_comes_from_env_or_is_deterministic(self):
+        self.assertEqual(self.parse_ai_mode({}), 'deterministic')
+        self.assertEqual(self.parse_ai_mode({'E2E_AI_MODE': ''}), 'deterministic')
+        self.assertEqual(self.parse_ai_mode({'E2E_AI_MODE': 'live'}), 'live')
+        # Zła wartość dociera do run(), który zwraca BLOCKED AI_MODE_INVALID.
+        self.assertEqual(self.parse_ai_mode({'E2E_AI_MODE': 'bad'}), 'bad')
+
+    def test_missing_script_blocks_start(self):
+        self.args.stack_mode = 'start'
+        with patch.object(adapter.Path, 'is_file', return_value=False):
+            code, report = self.run_adapter()
+        self.assertEqual((code, report['reason']), (2, 'AI_SCRIPT_MISSING'))
 
 
 class WrapperTests(unittest.TestCase):

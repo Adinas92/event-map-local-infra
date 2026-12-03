@@ -25,6 +25,10 @@ SYNTHETIC_DIR = ROOT / '.synthetic-seed'
 SERVICES = ('postgres', 'qdrant', 'redis', 'mailhog', 'oauth-local', 'event-ai', 'next-to-you', 'next-to-you-ui')
 HEALTH = {'postgres', 'redis', 'oauth-local', 'event-ai', 'next-to-you', 'next-to-you-ui'}
 IMAGE = 'mcr.microsoft.com/playwright:v1.60.0-noble'
+AI_MODES = ('deterministic', 'live')
+AI_MODE_LABEL = 'com.event-map.ai-mode'
+# Skrypt tur AI z repo E2E; zestawy entry/business/discovery nie wykonują tur AI, więc wystarcza istniejący.
+DETERMINISTIC_SCRIPT = 'ai-specific-event.json'
 
 
 class Blocked(Exception):
@@ -87,6 +91,33 @@ def runtime_version(engine, container_id):
             'sourceSHA': source_sha if revision.returncode == 0 and re.fullmatch(r'[0-9a-f]{40}', source_sha) else None}
 
 
+def deterministic_stack_env(workspace):
+    """Zmienne, z którymi bin/compose dokłada nakładkę profilu deterministycznego AI."""
+    scripts = workspace / 'config/llm-scripts'
+    if not (scripts / DETERMINISTIC_SCRIPT).is_file():
+        raise Blocked('AI_SCRIPT_MISSING')
+    return {'EVENT_MAP_AI_MODE': 'deterministic', 'LLM_SCRIPTS_DIR': str(scripts),
+            'LLM_SCRIPT_FILE': DETERMINISTIC_SCRIPT}
+
+
+def observed_ai_mode(engine, compose):
+    """Tryb AI z etykiety kontenera event-ai (nigdy Config.Env); brak etykiety oznacza live."""
+    container_id = command(compose + ['ps', '-q', 'event-ai']).stdout.strip()
+    if not re.fullmatch(r'[a-f0-9]{12,64}', container_id):
+        raise Blocked('AI_MODE_UNCONFIRMED')
+    label = command([engine, 'inspect', '--format', '{{index .Config.Labels "' + AI_MODE_LABEL + '"}}', container_id])
+    if label.returncode:
+        raise Blocked('AI_MODE_UNCONFIRMED')
+    return 'deterministic' if label.stdout.strip() == 'deterministic' else 'live'
+
+
+def confirm_ai_mode(requested, observed):
+    if requested == 'deterministic' and observed != 'deterministic':
+        raise Blocked('AI_MODE_UNCONFIRMED')
+    if requested == 'live' and observed == 'deterministic':
+        raise Blocked('AI_MODE_MISMATCH')
+
+
 def run(args):
     os.umask(0o077)
     run_dir = ROOT / 'reports' / (datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + uuid.uuid4().hex[:8])
@@ -96,6 +127,7 @@ def run(args):
               'engine': args.engine, 'stackMode': args.stack_mode, 'suite': args.suite, 'target': args.base_url,
               'system': platform.platform(), 'image': IMAGE,
               'services': dict.fromkeys(('ui', 'backend', 'ai'), 'unknown (no deployment attestation)'),
+              'aiMode': {'requested': args.ai_mode, 'observed': None},
               'exitCode': 2, 'reason': 'NOT_STARTED', 'events': []}
     name = 'event-map-ui-' + uuid.uuid4().hex[:12]
     launched = False
@@ -115,6 +147,8 @@ def run(args):
 
     old_handlers = {s: signal.signal(s, interrupted) for s in (signal.SIGINT, signal.SIGTERM)}
     try:
+        if args.ai_mode not in AI_MODES:
+            raise Blocked('AI_MODE_INVALID')
         if not shutil.which(args.engine):
             raise Blocked('ENGINE_NOT_INSTALLED_NOT_RUN')
         version = command([args.engine, 'version', '--format', '{{.Client.Version}}'])
@@ -209,6 +243,10 @@ def run(args):
             raise Blocked('STACK_BUSY_OR_LOCK_INVALID') from None
         if args.stack_mode == 'start':
             # Operator owns the stack; existing mode is required during concurrent shared runs.
+            # Env zostaje w procesie, więc każde kolejne wywołanie compose (ps) widzi ten sam projekt.
+            # Przy live nic nie wymuszamy: zostaje konfiguracja operatora.
+            if args.ai_mode == 'deterministic':
+                os.environ.update(deterministic_stack_env(workspace))
             started = command(compose + ['up', '-d', '--build', *SERVICES], timeout=args.start_timeout, capture=False)
             event('stack-start', 'ok' if started.returncode == 0 else 'failed')
             if started.returncode:
@@ -240,6 +278,9 @@ def run(args):
                 raise Blocked('STACK_READINESS_TIMEOUT')
             time.sleep(min(2, max(0, deadline - time.monotonic())))
         event('readiness', 'ready')
+        report['aiMode']['observed'] = observed_ai_mode(args.engine, compose)
+        confirm_ai_mode(args.ai_mode, report['aiMode']['observed'])
+        event('ai-mode', args.ai_mode)
         report['runtimeServices'] = {}
         for service in SERVICES:
             container_id = command(compose + ['ps', '-q', service]).stdout.strip()
@@ -346,6 +387,8 @@ def main():
     parser.add_argument('--e2e-repo', required=True)
     parser.add_argument('--suite', choices=('entry', 'business', 'discovery'), default='entry')
     parser.add_argument('--stack-mode', choices=('start', 'existing'), default='start')
+    # Wartość sprawdza run(), żeby zła zmienna E2E_AI_MODE dała BLOCKED z kodem w raporcie, nie błąd argparse.
+    parser.add_argument('--ai-mode', default=os.environ.get('E2E_AI_MODE') or 'deterministic')
     parser.add_argument('--project', default='event-map-local')
     parser.add_argument('--fixture')
     parser.add_argument('--base-url', choices=('http://localhost:4200', 'http://127.0.0.1:4200'), default='http://127.0.0.1:4200')
@@ -354,6 +397,7 @@ def main():
     parser.add_argument('--start-timeout', type=positive, default=1800)
     parser.add_argument('--test-timeout', type=positive, default=None)
     args = parser.parse_args()
+    args.ai_mode = args.ai_mode or 'deterministic'
     if not re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,62}', args.project):
         parser.error('invalid local Compose project name')
     return run(args)

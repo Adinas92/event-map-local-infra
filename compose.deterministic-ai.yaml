@@ -4,6 +4,9 @@
 # Wynik tego trybu nie dowodzi jakości modelu ani integracji z Claude.
 services:
   event-ai:
+    # Sygnał trybu dla bin/test-ui i runnera e2e; odczyt wyłącznie etykiet (nigdy Config.Env).
+    labels:
+      com.event-map.ai-mode: deterministic
     environment:
       LLM_PROVIDER: scripted
       AI_EVENT_SEARCH_LLM_PROVIDER: scripted
