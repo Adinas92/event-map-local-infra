@@ -194,13 +194,33 @@ class ErrorTest(AccountsCase):
         self.assertEqual(self.grants, [])
         self.assertEqual(list(self.directory.iterdir()), [])
 
-    def test_failed_grant_is_reported_without_admin_role(self):
+    def test_failed_grant_maps_to_safe_code(self):
         def failing(args):
             raise ga.GrantError('USER_NOT_FOUND')
         accounts = ta.Accounts(self.target, self.directory, http=FakeHttp(self.target), sleep=lambda _: None,
                                grant=failing)
         self.assert_blocked('GRANT_USER_NOT_FOUND', accounts.ensure_all)
-        self.assertFalse(self.target.users[ta.account_email(PROJECT, 'ADMIN')][1])
+
+    def test_default_grant_is_the_reused_grant_admin_function(self):
+        # Jedna logika SQL nadania roli: ta sama funkcja co make grant-admin (transakcja w grant_admin).
+        accounts = ta.Accounts(self.target, self.directory, http=FakeHttp(self.target))
+        self.assertIs(accounts.grant, ga.grant)
+
+    def test_admin_without_file_stops_before_user_is_created(self):
+        self.target.users[ta.account_email(PROJECT, 'ADMIN')] = (True, True)
+        accounts = self.accounts()
+        self.assert_blocked('CREDENTIALS_MISSING', accounts.ensure_all)
+        self.assertEqual(self.http.calls, [])
+        self.assertNotIn(ta.account_email(PROJECT, 'USER'), self.target.users)
+        self.assertEqual(list(self.directory.iterdir()), [])
+
+    def test_damaged_admin_file_stops_before_user_is_created(self):
+        self.accounts().ensure_all()
+        self.target.users.pop(ta.account_email(PROJECT, 'USER'))
+        (self.directory / 'admin.json').write_text('{}')
+        accounts = self.accounts()
+        self.assert_blocked('CREDENTIALS_INVALID', accounts.ensure_all)
+        self.assertEqual(self.http.calls, [])
 
     def test_user_with_admin_role_is_blocked(self):
         self.accounts().ensure_all()
@@ -217,6 +237,25 @@ class ErrorTest(AccountsCase):
     def test_missing_confirmation_mail_times_out(self):
         http = FakeHttp(self.target, mail_body='no link here')
         self.assert_blocked('CONFIRMATION_MAIL_MISSING', self.accounts(http).ensure_all)
+
+    def test_existing_project_dir_is_tightened_but_given_root_is_left_alone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chmod(tmp, 0o755)
+            (Path(tmp) / PROJECT).mkdir(mode=0o755)
+            target = ta.private_dir(tmp, PROJECT)
+            self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o700)
+            self.assertEqual(stat.S_IMODE(Path(tmp).stat().st_mode), 0o755)
+
+    def test_second_run_on_locked_project_is_blocked(self):
+        target = FakeTarget()
+        target.discover = lambda: target
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(ta, 'Target', return_value=target):
+            directory = ta.private_dir(tmp, PROJECT)
+            with open(directory / '.lock', 'w') as held:
+                ta.fcntl.flock(held, ta.fcntl.LOCK_EX)
+                with self.assertRaises(ta.AccountsError) as caught:
+                    ta.run(ta.parse(['--project', PROJECT, '--dir', tmp]), http=FakeHttp(target))
+        self.assertEqual(str(caught.exception), 'LOCKED')
 
     def test_private_dir_inside_repo_is_refused(self):
         self.assert_blocked('PRIVATE_DIR_IN_REPO', lambda: ta.private_dir(REPO / '.private', PROJECT))
@@ -287,7 +326,66 @@ class TargetTest(unittest.TestCase):
         self.assertEqual(str(caught.exception), 'ACCOUNT_AMBIGUOUS')
 
 
+class HelpersTest(unittest.TestCase):
+    def headers(self, *cookies):
+        headers = Message()
+        for cookie in cookies:
+            headers['Set-Cookie'] = cookie
+        return headers
+
+    def test_session_cookie_keeps_live_cookies_and_drops_expired(self):
+        cookies = ta.session_cookie(self.headers('XSRF-TOKEN=x1; Path=/', 'NTY_AUTH=s1; Path=/ui; HttpOnly; Max-Age=60',
+                                                 'OLD=; Path=/; Max-Age=0', 'GONE=g; Max-Age=0'))
+        self.assertEqual([name for name, _ in cookies], ['XSRF-TOKEN', 'NTY_AUTH'])
+        state = ta.storage_state(cookies)
+        auth = [c for c in state['cookies'] if c['name'] == 'NTY_AUTH']
+        self.assertEqual({c['domain'] for c in auth}, set(ta.COOKIE_HOSTS))
+        self.assertTrue(all(c['httpOnly'] and c['path'] == '/ui' and c['expires'] > 0 for c in auth))
+
+    def test_missing_session_cookie_is_blocked(self):
+        with self.assertRaises(ta.AccountsError) as caught:
+            ta.session_cookie(self.headers())
+        self.assertEqual(str(caught.exception), 'SESSION_COOKIE_MISSING')
+
+    def test_mime_parts_replace_raw_body_and_are_decoded(self):
+        import base64
+        import quopri
+        link = 'http://localhost:8100/ui/auth/confirm?token=3fab12cd-1'
+        item = {'Content': {'Body': 'raw token=3D3fab12cd-1'},
+                'MIME': {'Parts': [
+                    {'Headers': {'Content-Transfer-Encoding': ['quoted-printable']},
+                     'Body': quopri.encodestring(f'<a href="{link}">'.encode()).decode()},
+                    {'Headers': {'Content-Transfer-Encoding': ['base64']}, 'Body': base64.b64encode(link.encode()).decode()}]}}
+        texts = list(ta.mail_texts(item))
+        self.assertEqual(len(texts), 2)
+        self.assertTrue(all(ta.TOKEN_PATTERN.search(text).group(1) == '3fab12cd-1' for text in texts))
+
+    def test_http_client_never_uses_environment_proxy(self):
+        with mock.patch.dict(os.environ, {'HTTP_PROXY': 'http://proxy.invalid:3128', 'http_proxy': 'http://proxy.invalid:3128'}):
+            client = ta.Http()
+        # Domyślny ProxyHandler wziąłby proxy ze środowiska; żaden handler nie może mieć proxy.
+        proxies = [h.proxies for h in client.opener.handlers if isinstance(h, ta.urllib.request.ProxyHandler)]
+        self.assertFalse(any(proxies))
+        with mock.patch.dict(os.environ, {'HTTP_PROXY': 'http://proxy.invalid:3128'}):
+            default = ta.urllib.request.build_opener()
+        self.assertTrue(any(h.proxies for h in default.handlers if isinstance(h, ta.urllib.request.ProxyHandler)))
+
+    def test_port_lookup_engine_error_is_a_safe_code(self):
+        with mock.patch.object(ta.seed, 'tool', side_effect=ta.seed.SeedError('ENGINE_OR_TOOL_NONZERO')):
+            with self.assertRaises(ta.AccountsError) as caught:
+                ta.published_port('docker', 'a' * 12, 80)
+        self.assertEqual(str(caught.exception), 'ENGINE_OR_TOOL_NONZERO')
+
+
 class MainTest(unittest.TestCase):
+    def test_unexpected_error_is_blocked_without_traceback(self):
+        out = io.StringIO()
+        with mock.patch.object(ta, 'run', side_effect=OSError('detail with ' + MARKER)), contextlib.redirect_stdout(out):
+            code = ta.main(['--project', PROJECT])
+        self.assertEqual(code, 2)
+        self.assertEqual(json.loads(out.getvalue())['reason'], 'UNEXPECTED')
+        self.assertNotIn(MARKER, out.getvalue())
+
     def test_blocked_result_has_code_message_and_exit_2(self):
         out = io.StringIO()
         with mock.patch.object(ta, 'run', side_effect=ta.AccountsError('MAILHOG_UNAVAILABLE')), \

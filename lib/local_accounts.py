@@ -13,6 +13,7 @@ brak konta oznacza nowe konto z nowym hasłem, konto bez pliku kończy się bł�
 Kontrole celu (projekt, MailHog, role w bazie) poprzedzają każdą zmianę.
 """
 import argparse
+import base64
 import fcntl
 import json
 import os
@@ -73,6 +74,7 @@ MESSAGES = {
     'ROLE_CHECK_FAILED': 'Sesja konta nie ma oczekiwanych ról.',
     'MODERATION_ACCESS_UNEXPECTED': 'Dostęp do moderacji różni się od oczekiwanego (ADMIN 200, USER 403).',
     'HTTP_UNAVAILABLE': 'Usługa HTTP projektu nie odpowiada.',
+    'UNEXPECTED': 'Nieoczekiwany błąd polecenia; szczegóły pominięte, bo mogą zawierać dane kont.',
 }
 
 STATE_SQL = r"""
@@ -114,8 +116,10 @@ def private_dir(root, project):
         raise AccountsError('PRIVATE_DIR_IN_REPO')
     target = root / project
     try:
+        root_created = not root.exists()
         target.mkdir(parents=True, exist_ok=True, mode=0o700)
-        os.chmod(root, 0o700)
+        if root_created:
+            os.chmod(root, 0o700)
         os.chmod(target, 0o700)
     except OSError:
         raise AccountsError('PRIVATE_DIR_UNAVAILABLE') from None
@@ -125,7 +129,8 @@ def private_dir(root, project):
 def write_private(path, payload):
     """Zapis atomowy z trybem 0600 od utworzenia pliku tymczasowego."""
     temporary = path.with_name(f'.{path.name}.{os.getpid()}.tmp')
-    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    temporary.unlink(missing_ok=True)
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
     try:
         with os.fdopen(descriptor, 'w', encoding='utf-8') as handle:
             json.dump(payload, handle, ensure_ascii=False)
@@ -152,7 +157,10 @@ def read_credentials(path, project, role):
 
 
 def published_port(engine, ident, container_port):
-    raw = seed.tool([engine, 'inspect', '--format', '{{json .NetworkSettings.Ports}}', ident])
+    try:
+        raw = seed.tool([engine, 'inspect', '--format', '{{json .NetworkSettings.Ports}}', ident])
+    except seed.SeedError as error:
+        raise AccountsError(str(error)) from None
     try:
         bindings = json.loads(raw or 'null') or {}
         port = str(bindings[f'{container_port}/tcp'][0]['HostPort'])
@@ -171,7 +179,8 @@ class Http:
             return None
 
     def __init__(self):
-        self.opener = urllib.request.build_opener(self._NoRedirect)
+        # Pusty ProxyHandler: hasła i ciasteczka idą wyłącznie na 127.0.0.1, nigdy przez proxy z otoczenia.
+        self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), self._NoRedirect)
 
     def request(self, method, url, body=None, cookie=None):
         headers = {'Accept': 'application/json'}
@@ -230,7 +239,10 @@ class Target:
         roles = set(filter(None, (lines[0] if lines else '').split(',')))
         users = {}
         for line in lines[1:]:
-            email, verified, admin = line.split('|')
+            fields = line.split('|')
+            if len(fields) != 3:
+                raise AccountsError('DATABASE_QUERY_FAILED')
+            email, verified, admin = fields
             if email in users:
                 raise AccountsError('ACCOUNT_AMBIGUOUS')
             users[email] = (verified == 'true', admin == 'true')
@@ -239,12 +251,17 @@ class Target:
 
 def mail_texts(item):
     """Treść wiadomości MailHog i jej części MIME; quoted-printable tylko według nagłówka."""
-    parts = [item.get('Content') or {}] + list((item.get('MIME') or {}).get('Parts') or [])
+    parts = list((item.get('MIME') or {}).get('Parts') or []) or [item.get('Content') or {}]
     for part in parts:
         body = part.get('Body') or ''
         encoding = ' '.join((part.get('Headers') or {}).get('Content-Transfer-Encoding') or []).lower()
         if 'quoted-printable' in encoding:
             body = quopri.decodestring(body.encode('utf-8')).decode('utf-8', 'replace')
+        elif 'base64' in encoding:
+            try:
+                body = base64.b64decode(body).decode('utf-8', 'replace')
+            except ValueError:
+                continue
         yield body
 
 
@@ -327,12 +344,21 @@ class Accounts:
             raise AccountsError('MODERATION_ACCESS_UNEXPECTED')
         return status
 
-    def ensure(self, role, users):
+    def classify(self, role, users):
+        """Stan konta i pliku bez zmian; błąd dowolnej roli zatrzymuje polecenie przed mutacją."""
+        email = account_email(self.target.project, role)
+        credentials = read_credentials(self.directory / f'{role.lower()}.json', self.target.project, role)
+        account = users.get(email)
+        if account is not None and credentials is None:
+            raise AccountsError('CREDENTIALS_MISSING')
+        if role == 'USER' and account is not None and account[1]:
+            raise AccountsError('USER_HAS_ADMIN_ROLE')
+        return credentials, account
+
+    def ensure(self, role, credentials, account):
         email = account_email(self.target.project, role)
         credentials_path = self.directory / f'{role.lower()}.json'
         state_path = self.directory / f'{role.lower()}.storage-state.json'
-        credentials = read_credentials(credentials_path, self.target.project, role)
-        account = users.get(email)
         if account is None:
             # Brak konta (świeży stack albo usunięte wolumeny): nowe hasło, stary stan sesji jest nieważny.
             state_path.unlink(missing_ok=True)
@@ -341,13 +367,9 @@ class Accounts:
             write_private(credentials_path, credentials)
             self.signup(role, email, credentials['password'])
             verified, admin, outcome = False, False, 'created'
-        elif credentials is None:
-            raise AccountsError('CREDENTIALS_MISSING')
         else:
             verified, admin = account
             outcome = 'existing'
-        if role == 'USER' and admin:
-            raise AccountsError('USER_HAS_ADMIN_ROLE')
         if not verified:
             self.confirm(email)
         if role == 'ADMIN' and not admin:
@@ -366,7 +388,8 @@ class Accounts:
         for role in ('ROLE_ADMIN', 'ROLE_USER'):
             if role not in roles:
                 raise AccountsError(f'{role}_MISSING')
-        return [self.ensure(role, users) for role in ROLES]
+        planned = {role: self.classify(role, users) for role in ROLES}
+        return [self.ensure(role, *planned[role]) for role in ROLES]
 
 
 def run(args, run_process=subprocess.run, http=None):
@@ -395,14 +418,20 @@ def message(code):
     return MESSAGES.get(code, 'Nieznany błąd.')
 
 
+def blocked(code):
+    print(json.dumps({'status': 'BLOCKED', 'reason': code, 'message': message(code)}, ensure_ascii=False))
+    return 2
+
+
 def main(argv=None):
     args = parse(argv)
     try:
         result = run(args)
     except AccountsError as error:
-        print(json.dumps({'status': 'BLOCKED', 'reason': str(error), 'message': message(str(error))},
-                         ensure_ascii=False))
-        return 2
+        return blocked(str(error))
+    except (seed.SeedError, ValueError, OSError):
+        # Nieprzewidziany błąd: stały kod bez tracebacku i bez danych wejściowych.
+        return blocked('UNEXPECTED')
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0
 
