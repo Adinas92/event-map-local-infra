@@ -38,7 +38,7 @@ class DatasetContractTest(unittest.TestCase):
         self.assertNotRegex(texts, r'\d{3}[ -]?\d{3}[ -]?\d{3}|@')
 
     def test_dates_are_relative_only(self):
-        for path in (se.DATASET_PATH, se.generated_path()):
+        for path in (se.DATASET_PATH, se.generated_path(), se.DATASET_PATH.with_name('synthetic-offers.json')):
             self.assertNotRegex(path.read_text(encoding='utf-8'), r'\d{4}-\d{2}-\d{2}')
 
     def test_coordinates_disjoint_from_each_other(self):
@@ -197,7 +197,7 @@ class ImageTest(unittest.TestCase):
         self.assertTrue(all(p.stat().st_size <= se.MAX_IMAGE_BYTES for p in files.values()))
 
     def test_unused_images_are_not_shipped(self):
-        used = {e['image'] for e in self.dataset['events']}
+        used = {e['image'] for e in self.dataset['events']} | {o['image'] for o in self.dataset['offers']}
         self.assertEqual(used, set(se.image_files()))
 
     def test_images_are_jpeg(self):
@@ -260,7 +260,8 @@ class SchemaGuardTest(unittest.TestCase):
         dataset = se.load_dataset()
         sql = se.build_sql(dataset, se.build_plan(dataset, utc(2026, 11, 30, 8)))
         import re
-        for table, columns in (('events', seed.REQUIRED_COLUMNS['events']), ('geo_point', seed.REQUIRED_COLUMNS['geo_point'])):
+        for table in ('events', 'geo_point', 'sponsored_offer'):
+            columns = seed.REQUIRED_COLUMNS[table]
             written = set()
             for match in re.finditer(rf'INSERT INTO {table} \(([^)]*)\)', sql):
                 written |= {c.strip() for c in match.group(1).split(',')}
@@ -344,7 +345,7 @@ class SqlPlanTest(unittest.TestCase):
 
     def test_sql_differs_only_by_dates_between_runs(self):
         later = se.build_plan(self.dataset, utc(2026, 12, 20, 8))
-        dates = r"'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}'"
+        dates = r"'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}Z)?'"
         import re
         normalize = lambda s: re.sub(dates, "'DATE'", s)
         self.assertEqual(normalize(se.build_sql(self.dataset, self.plan)),
@@ -530,6 +531,10 @@ class LiveSeedIdempotencyTest(unittest.TestCase):
         start = seed.psql(engine, pg, "SELECT to_char(start_date, 'YYYY-MM-DD\"T\"HH24:MI') FROM events "
                                       "WHERE source = 'synthetic-seed-v1' AND source_event_id = 'bieg-parkowy';")
         self.assertEqual(start, cat['events']['bieg-parkowy']['start'])
+        offers = seed.psql(engine, pg, "SELECT count(*), count(DISTINCT seed_key) FROM sponsored_offer "
+                                       "WHERE dataset_id = 'synthetic-events-v1';").split('|')
+        self.assertEqual((int(offers[0]), int(offers[1])), (len(cat['offers']), len(cat['offers'])))
+        self.assertEqual(first['offers'], second['offers'])
 
 
 if __name__ == '__main__':

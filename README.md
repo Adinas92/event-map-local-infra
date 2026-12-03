@@ -57,7 +57,8 @@ pokazuje pełną tabelę oczekiwanych nazw jako `SET` albo `MISSING`.
    `oauth-local` zatrzymuje start; bez klucza: `EVENT_MAP_AI_MODE=deterministic`),
 4. start stacku, odtworzenie serwisów ze zmienioną konfiguracją, seed danych referencyjnych
    (miasta i role, serwis `reference-seed`, także przy `SEED=0`) i oczekiwanie na healthchecki,
-5. seed 549 syntetycznych wydarzeń z datami od jutra na co najmniej 30 dni (`make seed-synthetic`);
+5. seed 549 syntetycznych wydarzeń z datami od jutra na co najmniej 30 dni i 13 fikcyjnych
+   ofert reklamowych (`make seed-synthetic`);
    pierwszy seed trwa ok. 4 min (embeddingi), ponowny ok. 2 min, `SEED=0` go pomija.
 
 | Przełącznik | Działanie |
@@ -230,7 +231,7 @@ indeksacji nie zastępuje weryfikacji przez UI. Kontrakt, ograniczenia i cleanup
 [procedura własnego indeksu fixture](docs/fixture-index.md).
 
 Stały syntetyczny zestaw 549 wydarzeń (49 scenariuszy i 500 wygenerowanych na 30 dni)
-do ręcznych testów i e2e ładuje `make seed-synthetic` (albo `./bin/seed-synthetic-events --project <projekt>`).
+i 13 fikcyjnych ofert reklamowych do ręcznych testów i e2e ładuje `make seed-synthetic` (albo `./bin/seed-synthetic-events --project <projekt>`).
 Treść jest wersjonowana, a daty przesuwają się w przyszłość przy każdym uruchomieniu.
 Seed jest idempotentny w bazie i w Qdrant i zapisuje katalog
 `.synthetic-seed/catalog.json` dla e2e. Szczegóły i mapa scenariuszy:
