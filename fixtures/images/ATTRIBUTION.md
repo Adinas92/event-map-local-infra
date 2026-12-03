@@ -6,11 +6,11 @@ Dobór i zakres użycia opisuje reguła
 w standardzie danych Event Map. Zestaw jest dopuszczony tylko na LOCAL i DEV. Na TEST i PROD
 trafia dopiero po zatwierdzeniu przez prawnika (zob. analizy prawne w wiki) albo po wymianie na własne zdjęcia.
 
-Pliki `offer-*.jpg` nie pochodzą z Wikimedia Commons: to własne grafiki zespołu Event Map do fikcyjnych
-ofert reklamowych zestawu (bez osób, znaków towarowych i zasobów zewnętrznych), wygenerowane z SVG
-w rozmiarze 640 × 640 px. Nie obowiązuje ich ograniczenie dotyczące zdjęć z zewnętrznych źródeł.
+Pliki `offer-*.jpg` ilustrują fikcyjne oferty reklamowe zestawu: zdjęcia z Wikimedia Commons bez marek
+ofert i bez rozpoznawalnych osób. `offer-pub.jpg` i `offer-sport-shop.jpg` są dodatkowo wykadrowane
+do 640 × 640 px. Na `offer-cafe.jpg` widać w tle dwie osoby z daleka i nieostro, bez możliwości identyfikacji.
 
-Każdy pozostały plik to kopia oryginału zmniejszona do 640 px szerokości i zapisana ponownie jako JPEG
+Każdy plik to kopia oryginału zmniejszona do 640 px szerokości i zapisana ponownie jako JPEG
 (zmiana wprowadzona przez autorów zestawu). Licencje: CC0, public domain, CC BY, CC BY-SA. Tabela podaje
 autora, tytuł, link do źródła i link do licencji. Dla domeny publicznej kolumna licencji podaje podstawę
 statusu (szablon Commons), a link prowadzi do jego opisu. Zdjęcia z CC BY-SA zachowują tę licencję.
@@ -74,9 +74,9 @@ zdjęcia w rogu, a `fitness-workout.jpg` napis „Fitness” na stopniu do ćwic
 | botanical-garden.jpg | RO Bucharest Botanical Garden new greenhouse 02.jpg | Whitepixels | CC0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en | https://commons.wikimedia.org/wiki/File:RO_Bucharest_Botanical_Garden_new_greenhouse_02.jpg |
 | fitness-workout.jpg | Kettlebell and dumbbell in front of a woman in the gym.jpg | Shixart1985 | CC BY 2.0 | https://creativecommons.org/licenses/by/2.0 | https://commons.wikimedia.org/wiki/File:Kettlebell_and_dumbbell_in_front_of_a_woman_in_the_gym.jpg |
 | first-aid.jpg | Automated external defibrillator (AED) Automatyczny defibrylator zewnętrzny, Tomaszów Mazowiecki, Poland.jpg | WrS.tm.pl | CC0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en | https://commons.wikimedia.org/wiki/File:Automated_external_defibrillator_(AED)_Automatyczny_defibrylator_zewn%C4%99trzny,_Tomasz%C3%B3w_Mazowiecki,_Poland.jpg |
-| offer-bookshop.jpg | Własna grafika oferty (bookshop) | Zespół Event Map | własna grafika, bez licencji zewnętrznej | nie dotyczy | Własna grafika (SVG wyrenderowane w Chromium do JPEG); brak zasobu zewnętrznego |
-| offer-cafe.jpg | Własna grafika oferty (cafe) | Zespół Event Map | własna grafika, bez licencji zewnętrznej | nie dotyczy | Własna grafika (SVG wyrenderowane w Chromium do JPEG); brak zasobu zewnętrznego |
-| offer-food.jpg | Własna grafika oferty (food) | Zespół Event Map | własna grafika, bez licencji zewnętrznej | nie dotyczy | Własna grafika (SVG wyrenderowane w Chromium do JPEG); brak zasobu zewnętrznego |
-| offer-hotel.jpg | Własna grafika oferty (hotel) | Zespół Event Map | własna grafika, bez licencji zewnętrznej | nie dotyczy | Własna grafika (SVG wyrenderowane w Chromium do JPEG); brak zasobu zewnętrznego |
-| offer-pub.jpg | Własna grafika oferty (pub) | Zespół Event Map | własna grafika, bez licencji zewnętrznej | nie dotyczy | Własna grafika (SVG wyrenderowane w Chromium do JPEG); brak zasobu zewnętrznego |
-| offer-sport-shop.jpg | Własna grafika oferty (sport shop) | Zespół Event Map | własna grafika, bez licencji zewnętrznej | nie dotyczy | Własna grafika (SVG wyrenderowane w Chromium do JPEG); brak zasobu zewnętrznego |
+| offer-bookshop.jpg | Shelves in Constant Reader bookshop May 2026.jpg | Nick-D | CC BY-SA 4.0 | https://creativecommons.org/licenses/by-sa/4.0 | https://commons.wikimedia.org/wiki/File:Shelves_in_Constant_Reader_bookshop_May_2026.jpg |
+| offer-cafe.jpg | Coffee in Montreal (Unsplash).jpg | Luke Chesser lukechesser | CC0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en | https://commons.wikimedia.org/wiki/File:Coffee_in_Montreal_(Unsplash).jpg |
+| offer-food.jpg | Pierogi ruskie Słupsk.jpg | MOs810 | CC BY 4.0 | https://creativecommons.org/licenses/by/4.0 | https://commons.wikimedia.org/wiki/File:Pierogi_ruskie_S%C5%82upsk.jpg |
+| offer-hotel.jpg | Bed in hotel room 2.jpg | Kurt Kaiser | CC0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en | https://commons.wikimedia.org/wiki/File:Bed_in_hotel_room_2.jpg |
+| offer-pub.jpg | Dart board.jpg | Kurt Kaiser | CC0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en | https://commons.wikimedia.org/wiki/File:Dart_board.jpg |
+| offer-sport-shop.jpg | Soccer ball on grass.jpg | Speedrunz | CC BY 4.0 | https://creativecommons.org/licenses/by/4.0 | https://commons.wikimedia.org/wiki/File:Soccer_ball_on_grass.jpg |

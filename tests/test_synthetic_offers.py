@@ -409,8 +409,9 @@ class OfferImageBoundaryTest(OffersTestCase):
             self.assertIn(f'| {name}.jpg |', attribution)
         for offer in {o['image'] for o in self.dataset['offers']}:
             row = next(line for line in attribution.splitlines() if line.startswith(f'| {offer}.jpg |'))
-            self.assertIn('Zespół Event Map', row)
-            self.assertIn('brak zasobu zewnętrznego', row)
+            # Zdjęcie z Commons: wiersz ma licencję i stronę źródłową pliku.
+            self.assertIn('https://commons.wikimedia.org/wiki/File:', row)
+            self.assertRegex(row, r'\| (CC0|CC BY(-SA)? [0-9.]+|Public domain) \|')
 
     def test_offer_images_are_small_jpeg(self):
         for offer in self.dataset['offers']:

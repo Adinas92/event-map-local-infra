@@ -108,15 +108,15 @@ przesuwa się na pierwszą istniejącą chwilę.
 
 Każde wydarzenie ma pole `image` i dopasowane zdjęcie z [`fixtures/images`](../fixtures/images):
 44 pliki JPEG (640 px) dla rodzajów wydarzeń, np. `jazz-outdoor`, `theatre`, `food-market`,
-`running`, `ceramics`, `climbing`, oraz 6 własnych grafik `offer-*` (640 × 640 px) dla ofert
+`running`, `ceramics`, `climbing`, oraz 6 zdjęć `offer-*` dla ofert
 reklamowych (`offer-pub`, `offer-cafe`, `offer-hotel`, `offer-food`, `offer-sport-shop`,
 `offer-bookshop`). Oferty tej samej kategorii dzielą plik. Wydarzenia bloku miesięcznego używają zdjęcia swojego rodzaju. Wydarzenia tego samego rodzaju dzielą plik, a koncerty jazzowe mają dwa warianty
 (plener i wnętrze). Seed ustawia `event_image_url` i obrazy punktu mapy na
 `/images/seed/<image>.jpg`, a `compose.yaml` montuje katalog w kontenerze UI
 read-only pod tą ścieżką. Po zmianie montowania odtwórz kontener `next-to-you-ui` (`make up`).
 
-Zdjęcia wydarzeń pochodzą z Wikimedia Commons (CC0, public domain, CC BY, CC BY-SA), zmniejszone do 640 px.
-Grafiki `offer-*` zespół wygenerował z SVG (bez osób, znaków towarowych i zasobów zewnętrznych).
+Zdjęcia wydarzeń i ofert pochodzą z Wikimedia Commons (CC0, public domain, CC BY, CC BY-SA), zmniejszone do 640 px.
+Zdjęcia ofert `offer-*` też pochodzą z Wikimedia Commons; dwa są wykadrowane (opis w `ATTRIBUTION.md`).
 Źródło, autor, licencja i jej link dla każdego pliku są w [`ATTRIBUTION.md`](../fixtures/images/ATTRIBUTION.md). Zestaw
 jest dopuszczony tylko na LOCAL i DEV według reguły zasobów z zewnętrznych źródeł w standardzie danych;
 na TEST i PROD trafia dopiero po zatwierdzeniu przez prawnika albo po wymianie na własne zdjęcia. Test pilnuje, że
