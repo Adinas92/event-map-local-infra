@@ -1,0 +1,7 @@
+#!/usr/bin/env python3
+"""Zakłada konta testowe USER i ADMIN w lokalnym projekcie Compose (tylko local)."""
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
+from local_accounts import main
+sys.exit(main())

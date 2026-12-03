@@ -183,6 +183,7 @@ make status
 make down
 make seed-reference                # ponów seed miast i ról (PROJECT=<projekt>)
 make grant-admin EMAIL=<adres>     # rola ADMIN dla istniejącego konta (PROJECT=<projekt>)
+make test-accounts                 # konta testowe USER i ADMIN dla smoke i Playwright (PROJECT=<projekt>)
 make test-e2e E2E_REPO=/sciezka/event-map-e2e  # nowa suita entry
 make test-e2e-mocked  # zachowane regresje UI z mockami
 ```
@@ -241,6 +242,32 @@ Miasta zestawu i role `ROLE_USER`/`ROLE_ADMIN` wstawia przy każdym starcie stac
 także izolowanego i bez `event-ai`, serwis `reference-seed`. Rolę ADMIN dla konta
 założonego przez UI nadaje `make grant-admin`. Szczegóły:
 [dane referencyjne stacku](docs/reference-seed.md).
+
+### Konta testowe USER i ADMIN
+
+`make test-accounts [PROJECT=<projekt>]` przygotowuje na działającym stacku dwa
+konta do smoke i testów Playwright: zwykłe (`<projekt>.user@example.com`)
+i administratora (`<projekt>.admin@example.com`). Polecenie zakłada konta przez
+`POST /ui/auth/signup`, potwierdza adresy linkiem z MailHog tego projektu, nadaje
+rolę ADMIN tą samą funkcją co `make grant-admin`, loguje oba konta przez port UI
+i sprawdza dostęp do moderacji (ADMIN 200, USER 403).
+
+Hasła i stan sesji trafiają wyłącznie do prywatnego katalogu
+`${EVENT_MAP_TEST_ACCOUNTS_DIR:-${XDG_CONFIG_HOME:-~/.config}/event-map/test-accounts}/<projekt>/`
+(katalog `0700`, pliki `0600`), nigdy do repo:
+
+| Plik | Zawartość |
+| --- | --- |
+| `user.json`, `admin.json` | adres, hasło i rola konta |
+| `user.storage-state.json`, `admin.storage-state.json` | stan sesji Playwright (`PLAYWRIGHT_STORAGE_STATE`) dla hostów `localhost` i `127.0.0.1` |
+
+Wydruk zawiera tylko rolę, adres, ścieżki plików, stan (`created` albo `existing`)
+i kod dostępu do moderacji. Ponowne uruchomienie używa istniejących kont bez
+zmiany hasła i roli. Po `make reset CONFIRM=yes` albo usunięciu wolumenów
+projektu polecenie zakłada konta od nowa z nowym hasłem. Konto bez pliku
+prywatnego, brak MailHog, brak roli `ROLE_ADMIN` w bazie i nieznany projekt
+kończą się kodem `2` i JSON `{"status": "BLOCKED", "reason": ..., "message": ...}`
+przed zmianą w bazie. Katalog projektu usuń ręcznie, gdy projekt nie jest już potrzebny.
 
 Usunięcie wolumenów jest chronione jawnym potwierdzeniem:
 
