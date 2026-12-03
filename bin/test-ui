@@ -91,9 +91,10 @@ def runtime_version(engine, container_id):
             'sourceSHA': source_sha if revision.returncode == 0 and re.fullmatch(r'[0-9a-f]{40}', source_sha) else None}
 
 
-def deterministic_stack_env(workspace):
+def deterministic_stack_env(source):
     """Zmienne, z którymi bin/compose dokłada nakładkę profilu deterministycznego AI."""
-    scripts = workspace / 'config/llm-scripts'
+    # Stabilny katalog źródłowego checkoutu E2E, nie prywatna kopia w reports/ (restart event-ai go potrzebuje).
+    scripts = source / 'config/llm-scripts'
     if not (scripts / DETERMINISTIC_SCRIPT).is_file():
         raise Blocked('AI_SCRIPT_MISSING')
     return {'EVENT_MAP_AI_MODE': 'deterministic', 'LLM_SCRIPTS_DIR': str(scripts),
@@ -246,7 +247,7 @@ def run(args):
             # Env zostaje w procesie, więc każde kolejne wywołanie compose (ps) widzi ten sam projekt.
             # Przy live nic nie wymuszamy: zostaje konfiguracja operatora.
             if args.ai_mode == 'deterministic':
-                os.environ.update(deterministic_stack_env(workspace))
+                os.environ.update(deterministic_stack_env(source))
             started = command(compose + ['up', '-d', '--build', *SERVICES], timeout=args.start_timeout, capture=False)
             event('stack-start', 'ok' if started.returncode == 0 else 'failed')
             if started.returncode:

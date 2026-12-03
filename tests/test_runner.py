@@ -156,6 +156,8 @@ class InvocationBase(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.source = self.root / 'source'
         (self.source / 'config').mkdir(parents=True)
+        (self.source / 'config/llm-scripts').mkdir()
+        (self.source / 'config/llm-scripts/ai-specific-event.json').write_text('{}')
         (self.source / 'package.json').write_text(json.dumps({'devDependencies': {'@playwright/test': '1.60.0'}}))
         self.calls = []
         self.suite_config = None
@@ -191,8 +193,6 @@ class InvocationBase(unittest.TestCase):
             dest = Path(args[-1]); (dest / 'config').mkdir(parents=True)
             if self.suite_config:
                 (dest / 'config/suites.json').write_text(json.dumps(self.suite_config))
-            (dest / 'config/llm-scripts').mkdir()
-            (dest / 'config/llm-scripts/ai-specific-event.json').write_text('{}')
             if self.active_contract is not None:
                 (dest / 'config/dependencies.json').write_text(json.dumps({'activeAttestationContract': self.active_contract}))
             (dest / 'config/scenarios.json').write_text(json.dumps({'scenarios': [
@@ -515,7 +515,8 @@ class AiModeTests(InvocationBase):
         env = self.up_env[0]
         self.assertEqual(env['EVENT_MAP_AI_MODE'], 'deterministic')
         self.assertEqual(env['LLM_SCRIPT_FILE'], 'ai-specific-event.json')
-        self.assertTrue(env['LLM_SCRIPTS_DIR'].endswith('/workspace/config/llm-scripts'))
+        self.assertEqual(env['LLM_SCRIPTS_DIR'], str(self.source.resolve() / 'config/llm-scripts'))
+        self.assertNotIn('/reports/', env['LLM_SCRIPTS_DIR'])
         self.assertEqual(report['aiMode'], {'requested': 'deterministic', 'observed': 'deterministic'})
 
     def test_missing_or_other_label_blocks_before_runner(self):
