@@ -231,6 +231,17 @@ class ErrorTest(AccountsCase):
         http = FakeHttp(self.target, moderation={'USER': 200})
         self.assert_blocked('MODERATION_ACCESS_UNEXPECTED', self.accounts(http).ensure_all)
 
+    def test_non_object_me_response_is_a_role_check_failure(self):
+        http = FakeHttp(self.target)
+        original = http.request
+
+        def request(method, url, body=None, cookie=None):
+            if url.endswith('/ui/me'):
+                return 200, Message(), b'[]'
+            return original(method, url, body, cookie)
+        http.request = request
+        self.assert_blocked('ROLE_CHECK_FAILED', self.accounts(http).ensure_all)
+
     def test_login_rejection_is_blocked(self):
         self.assert_blocked('LOGIN_FAILED', self.accounts(FakeHttp(self.target, login_status=401)).ensure_all)
 

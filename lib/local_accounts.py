@@ -336,8 +336,9 @@ class Accounts:
     def verify(self, role, cookies):
         header = '; '.join(f'{name}={morsel.value}' for name, morsel in cookies)
         status, _, body = self.http.request('GET', f'{self.target.ui}/ui/me', cookie=header)
-        roles = json.loads(body or b'{}').get('roles') or [] if status == 200 else None
-        if roles is None or ('ROLE_ADMIN' in roles) != (role == 'ADMIN'):
+        me = json.loads(body or b'{}') if status == 200 else None
+        roles = me.get('roles') if isinstance(me, dict) else None
+        if not isinstance(roles, list) or ('ROLE_ADMIN' in roles) != (role == 'ADMIN'):
             raise AccountsError('ROLE_CHECK_FAILED')
         status, _, _ = self.http.request('GET', f'{self.target.ui}/ui/v1/admin/moderation/reports', cookie=header)
         if status != (200 if role == 'ADMIN' else 403):
