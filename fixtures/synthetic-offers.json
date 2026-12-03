@@ -1,0 +1,252 @@
+{
+  "schemaVersion": 1,
+  "offers": [
+    {
+      "key": "offer-warsaw-pub",
+      "brand": "Rzutka i Kompas",
+      "title": "Wieczór planszówek przy stoliku",
+      "detail": "Stolik dla czterech osób i zestaw gier planszowych w pubie, bez rezerwacji do godziny 20.",
+      "timeLabel": "Dziś",
+      "image": "offer-pub",
+      "color": "#B45309",
+      "city": "warsaw",
+      "latitude": 52.238,
+      "longitude": 21.02,
+      "category": "pub",
+      "alcohol": true,
+      "validity": {
+        "fromDayOffset": 0,
+        "days": 45
+      },
+      "active": true
+    },
+    {
+      "key": "offer-warsaw-cafe",
+      "brand": "Palarnia Zaułek 7",
+      "title": "Drugie espresso gratis",
+      "detail": "Przy zakupie dowolnej kawy drugie espresso gratis. Idealne na spotkanie przed wydarzeniem.",
+      "timeLabel": "Cały tydzień",
+      "image": "offer-cafe",
+      "color": "#7C3AED",
+      "city": "warsaw",
+      "latitude": 52.241,
+      "longitude": 21.012,
+      "category": "cafe",
+      "alcohol": false,
+      "validity": {
+        "fromDayOffset": 0,
+        "days": 30
+      },
+      "active": true
+    },
+    {
+      "key": "offer-warsaw-hotel",
+      "brand": "Dom Gościnny Pod Żurawiem",
+      "title": "Nocleg weekendowy -20%",
+      "detail": "Pokój dwuosobowy ze śniadaniem w cenie. Rabat obowiązuje w piątki i soboty.",
+      "timeLabel": null,
+      "image": "offer-hotel",
+      "color": "#0E7490",
+      "city": "warsaw",
+      "latitude": 52.2215,
+      "longitude": 21.015,
+      "category": "hotel",
+      "alcohol": false,
+      "validity": {
+        "fromDayOffset": 0,
+        "days": 60
+      },
+      "active": true
+    },
+    {
+      "key": "offer-warsaw-food",
+      "brand": "Pierogarnia Siedem Młynów",
+      "title": "Zestaw obiadowy dla dwojga",
+      "detail": "Dwie porcje pierogów, dwie surówki i kompot w jednej cenie.",
+      "timeLabel": "Dziś",
+      "image": "offer-food",
+      "color": "#B91C1C",
+      "city": "warsaw",
+      "latitude": 52.244,
+      "longitude": 21.039,
+      "category": "food",
+      "alcohol": false,
+      "validity": {
+        "fromDayOffset": 0,
+        "days": 30
+      },
+      "active": true
+    },
+    {
+      "key": "offer-warsaw-sport-shop",
+      "brand": "Szóstka Sport",
+      "title": "Rabat 15% na buty biegowe",
+      "detail": "Zniżka na wybrane modele butów biegowych po pokazaniu tej oferty w sklepie.",
+      "timeLabel": "Cały tydzień",
+      "image": "offer-sport-shop",
+      "color": "#15803D",
+      "city": "warsaw",
+      "latitude": 52.216,
+      "longitude": 21.03,
+      "category": "sport_shop",
+      "alcohol": false,
+      "validity": {
+        "fromDayOffset": 0,
+        "days": 45
+      },
+      "active": true
+    },
+    {
+      "key": "offer-warsaw-bookshop-expired",
+      "brand": "Księgarnia Papierowy Księżyc",
+      "title": "Druga książka za połowę ceny",
+      "detail": "Oferta zakończona: zniżka na drugą książkę z działu podróży.",
+      "timeLabel": null,
+      "image": "offer-bookshop",
+      "color": "#4338CA",
+      "city": "warsaw",
+      "latitude": 52.233,
+      "longitude": 21.03,
+      "category": "bookshop",
+      "alcohol": false,
+      "validity": {
+        "fromDayOffset": -20,
+        "days": 10
+      },
+      "active": true
+    },
+    {
+      "key": "offer-warsaw-cafe-inactive",
+      "brand": "Kącik Cynamonu",
+      "title": "Kawa i drożdżówka w zestawie",
+      "detail": "Oferta wyłączona: zestaw śniadaniowy z kawą dowolnej wielkości.",
+      "timeLabel": "Dziś",
+      "image": "offer-cafe",
+      "color": "#C2410C",
+      "city": "warsaw",
+      "latitude": 52.2275,
+      "longitude": 21.033,
+      "category": "cafe",
+      "alcohol": false,
+      "validity": {
+        "fromDayOffset": 0,
+        "days": 45
+      },
+      "active": false
+    },
+    {
+      "key": "offer-krakow-pub",
+      "brand": "Klub Szklana Latarnia",
+      "title": "Wieczór quizowy przy długim stole",
+      "detail": "Zapisy drużyn do 19:00, nagrody dla trzech najlepszych zespołów.",
+      "timeLabel": "Dziś",
+      "image": "offer-pub",
+      "color": "#A16207",
+      "city": "krakow",
+      "latitude": 50.0585,
+      "longitude": 19.943,
+      "category": "pub",
+      "alcohol": true,
+      "validity": {
+        "fromDayOffset": 0,
+        "days": 30
+      },
+      "active": true
+    },
+    {
+      "key": "offer-krakow-cafe",
+      "brand": "Kawiarnia Ostatni Tramwaj",
+      "title": "Śniadanie z kawą w zestawie",
+      "detail": "Jajka na ciepło, pieczywo i kawa w stałej cenie do godziny 11.",
+      "timeLabel": "Cały tydzień",
+      "image": "offer-cafe",
+      "color": "#9333EA",
+      "city": "krakow",
+      "latitude": 50.064,
+      "longitude": 19.935,
+      "category": "cafe",
+      "alcohol": false,
+      "validity": {
+        "fromDayOffset": 0,
+        "days": 30
+      },
+      "active": true
+    },
+    {
+      "key": "offer-krakow-hotel",
+      "brand": "Pensjonat Zielona Brama",
+      "title": "Druga noc -30%",
+      "detail": "Przy rezerwacji dwóch nocy druga z rabatem. Cisza nocna od 22:00.",
+      "timeLabel": null,
+      "image": "offer-hotel",
+      "color": "#0F766E",
+      "city": "krakow",
+      "latitude": 50.054,
+      "longitude": 19.94,
+      "category": "hotel",
+      "alcohol": false,
+      "validity": {
+        "fromDayOffset": 0,
+        "days": 60
+      },
+      "active": true
+    },
+    {
+      "key": "offer-wroclaw-food",
+      "brand": "Bistro Miedziany Most",
+      "title": "Zupa dnia i chleb gratis",
+      "detail": "Do dania głównego zupa dnia i świeży chleb bez dopłaty.",
+      "timeLabel": "Dziś",
+      "image": "offer-food",
+      "color": "#DC2626",
+      "city": "wroclaw",
+      "latitude": 51.11,
+      "longitude": 17.033,
+      "category": "food",
+      "alcohol": false,
+      "validity": {
+        "fromDayOffset": 0,
+        "days": 30
+      },
+      "active": true
+    },
+    {
+      "key": "offer-wroclaw-sport-shop",
+      "brand": "Górski Szlak Sport",
+      "title": "Rabat 10% na akcesoria",
+      "detail": "Zniżka na plecaki, bidony i kijki trekkingowe w całym sklepie.",
+      "timeLabel": "Cały tydzień",
+      "image": "offer-sport-shop",
+      "color": "#16A34A",
+      "city": "wroclaw",
+      "latitude": 51.113,
+      "longitude": 17.03,
+      "category": "sport_shop",
+      "alcohol": false,
+      "validity": {
+        "fromDayOffset": 0,
+        "days": 45
+      },
+      "active": true
+    },
+    {
+      "key": "offer-wroclaw-bookshop",
+      "brand": "Antykwariat Szósty Rozdział",
+      "title": "Książka z antykwariatu -25%",
+      "detail": "Rabat na wszystkie tytuły z półki z kryminałami.",
+      "timeLabel": null,
+      "image": "offer-bookshop",
+      "color": "#4F46E5",
+      "city": "wroclaw",
+      "latitude": 51.106,
+      "longitude": 17.045,
+      "category": "bookshop",
+      "alcohol": false,
+      "validity": {
+        "fromDayOffset": 0,
+        "days": 60
+      },
+      "active": true
+    }
+  ]
+}

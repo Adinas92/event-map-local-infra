@@ -1,7 +1,8 @@
 """Syntetyczny zestaw wydarzeń: walidacja, daty względne, plan seeda i SQL.
 
 Moduł nie ma zależności zewnętrznych. Funkcje czyste są testowane jednostkowo,
-a wykonanie na lokalnym stacku jest w `synthetic_seed.py`.
+a wykonanie na lokalnym stacku jest w `synthetic_seed.py`. Fikcyjne oferty reklamowe
+dołączone do zestawu obsługuje `synthetic_offers.py`.
 """
 import hashlib
 import json
@@ -59,6 +60,12 @@ def require(condition, code):
         raise DatasetError(code)
 
 
+def _offers():
+    """Moduł ofert ładowany przy użyciu, bo sam importuje ten moduł (cykl importów)."""
+    import synthetic_offers
+    return synthetic_offers
+
+
 def image_files(directory=IMAGES_DIR):
     return {p.stem: p for p in Path(directory).glob('*.jpg')}
 
@@ -73,7 +80,7 @@ def generated_path(path=DATASET_PATH):
 
 
 def load_dataset(path=DATASET_PATH):
-    """Rdzeń zestawu i (jeśli istnieje) wygenerowany obok blok `gen-*` jako jeden zestaw."""
+    """Rdzeń zestawu, wygenerowany obok blok `gen-*` i oferty (jeśli pliki istnieją) jako jeden zestaw."""
     dataset = json.loads(Path(path).read_text(encoding='utf-8'))
     extra = generated_path(path)
     if extra.exists():
@@ -81,6 +88,10 @@ def load_dataset(path=DATASET_PATH):
         require(isinstance(block, dict) and set(block) == {'schemaVersion', 'generator', 'events'}
                 and block['schemaVersion'] == 1 and isinstance(block['events'], list), 'GENERATED_SHAPE')
         dataset = dict(dataset, events=dataset['events'] + block['events'])
+    offers = _offers().load_offers(path)
+    if offers is not None:
+        # Oferty wchodzą do słownika zestawu, więc `datasetSha256` obejmuje wydarzenia i oferty.
+        dataset = dict(dataset, offers=offers)
     return validate_dataset(dataset)
 
 
@@ -141,8 +152,8 @@ def _validate_event(event, dataset):
 
 def validate_dataset(dataset):
     require(isinstance(dataset, dict) and dataset.get('schemaVersion') == 1, 'DATASET_VERSION')
-    require(set(dataset) == {'schemaVersion', 'datasetId', 'source', 'timezone', 'owner', 'cities',
-                             'emptyCity', 'areas', 'scenarios', 'events'}, 'DATASET_SHAPE')
+    require(set(dataset) - {'offers'} == {'schemaVersion', 'datasetId', 'source', 'timezone', 'owner', 'cities',
+                                          'emptyCity', 'areas', 'scenarios', 'events'}, 'DATASET_SHAPE')
     require(re.fullmatch(r'synthetic-events-v\d+', dataset['datasetId'] or ''), 'DATASET_ID')
     require(re.fullmatch(r'synthetic-seed-v\d+', dataset['source'] or ''), 'DATASET_SOURCE')
     require(dataset['timezone'] == 'Europe/Warsaw', 'DATASET_TIMEZONE')
@@ -171,15 +182,18 @@ def validate_dataset(dataset):
     require(len(set(points)) == len(points), 'EVENT_COORDINATES_NOT_DISJOINT')
     titles = [e['title']['pl'] for e in events]
     require(len(set(titles)) == len(titles), 'EVENT_TITLE_DUPLICATE')
+    if 'offers' in dataset:
+        _offers().validate_offers(dataset)
     _validate_images(dataset)
     _validate_coverage(dataset)
     return dataset
 
 
 def _validate_images(dataset, directory=IMAGES_DIR):
-    """Każde wydarzenie wskazuje istniejący plik; każdy plik ma wpis atrybucji."""
+    """Każde wydarzenie i oferta wskazuje istniejący plik; każdy plik ma wpis atrybucji."""
     files = image_files(directory)
     require(all(e['image'] in files for e in dataset['events']), 'EVENT_IMAGE_MISSING')
+    require(all(o['image'] in files for o in dataset.get('offers', [])), 'OFFER_IMAGE_MISSING')
     require(all(p.stat().st_size <= MAX_IMAGE_BYTES for p in files.values()), 'IMAGE_TOO_LARGE')
     attribution = (Path(directory) / 'ATTRIBUTION.md').read_text(encoding='utf-8')
     require(all(f'| {name}.jpg |' in attribution for name in files), 'IMAGE_ATTRIBUTION_MISSING')
@@ -294,7 +308,8 @@ def build_plan(dataset, now):
                        'start': start, 'end': end, 'source': item})
     return {'datasetId': dataset['datasetId'], 'datasetSha256': dataset_sha256(dataset), 'source': dataset['source'],
             'timezone': dataset['timezone'], 'runDay': today.isoformat(), 'seededAt': now.astimezone(timezone.utc),
-            'validUntil': min(e['start'] for e in events).astimezone(timezone.utc), 'events': events}
+            'validUntil': min(e['start'] for e in events).astimezone(timezone.utc), 'events': events,
+            'offers': _offers().plan_offers(dataset, now)}
 
 
 def local_iso(value):
@@ -322,7 +337,7 @@ def _uuid_list(values):
 
 
 def build_sql(dataset, plan):
-    """Jedna transakcja: kontrola własności, upsert wydarzeń, ukrycie usuniętych z zestawu."""
+    """Jedna transakcja: kontrola własności, upsert wydarzeń i ofert, ukrycie usuniętych z zestawu."""
     q = sql_literal
     owner, source = dataset['owner'], dataset['source']
     owner_uuid = f"{q(owner['uuid'])}::uuid"
@@ -339,6 +354,7 @@ def build_sql(dataset, plan):
         f"  IF EXISTS (SELECT 1 FROM users WHERE uuid = {owner_uuid} AND email <> {q(owner['email'])}) "
         "THEN RAISE EXCEPTION 'SYNTHETIC_OWNERSHIP_CONFLICT'; END IF;",
         "END $$;",
+        *_offers().ownership_check_sql(plan),
         "INSERT INTO users (id, uuid, user_name, full_name, email, email_verified, provider) "
         f"SELECT nextval('user_id_seq'), {owner_uuid}, 'synthetic-seed', {q(owner['displayName'])}, "
         f"{q(owner['email'])}, FALSE, 'SYSTEM' WHERE NOT EXISTS (SELECT 1 FROM users WHERE uuid = {owner_uuid});",
@@ -352,13 +368,15 @@ def build_sql(dataset, plan):
                 f"WHERE t.city_id = c.id AND t.language_code = {q(lang)});")
     for event in plan['events']:
         lines.extend(_event_sql(event, owner_uuid, source))
+    lines.extend(_offers().offers_sql(dataset, plan))
     lines.append(
         f"UPDATE events SET status = 'HIDDEN', updated_at = now() WHERE user_uuid = {owner_uuid} "
         f"AND source LIKE {q(SOURCE_FAMILY)} AND uuid NOT IN ({event_ids}) AND status <> 'HIDDEN';")
     lines.append(
         "SELECT json_build_object('published', count(*) FILTER (WHERE status = 'PUBLISHED' "
         f"AND uuid IN ({event_ids})), 'distinct', count(DISTINCT uuid), 'rows', count(*), "
-        "'hidden', count(*) FILTER (WHERE status = 'HIDDEN'))::text "
+        "'hidden', count(*) FILTER (WHERE status = 'HIDDEN')"
+        f"{_offers().verification_sql(dataset, plan)})::text "
         f"FROM events WHERE user_uuid = {owner_uuid} AND source = {q(source)};")
     # Wydarzenia innych wersji zestawu ukryte powyżej nie liczą się do 'rows'.
     return '\n'.join(lines) + '\n'
@@ -441,7 +459,7 @@ def index_request(dataset, plan):
 
 
 def catalog(dataset, plan):
-    """Mapa zestawu dla e2e: klucz → UUID, treść, daty i podzbiory scenariuszy."""
+    """Mapa zestawu dla e2e: klucz → UUID, treść, daty i podzbiory scenariuszy oraz oferty."""
     areas = dataset['areas']
     events = {}
     for e in plan['events']:
@@ -465,5 +483,5 @@ def catalog(dataset, plan):
         'seededAt': utc_iso(plan['seededAt']), 'validUntil': utc_iso(plan['validUntil']),
         'cities': dataset['cities'], 'emptyCity': dataset['emptyCity'],
         'areas': {name: dict(area, eventKeys=area_members[name]) for name, area in areas.items()},
-        'scenarios': scenarios, 'events': events,
+        'scenarios': scenarios, 'events': events, 'offers': _offers().catalog_offers(plan),
     }

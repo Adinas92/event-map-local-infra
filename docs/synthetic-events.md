@@ -2,7 +2,8 @@
 
 `bin/seed-synthetic-events` ładuje albo odświeża wersjonowany zestaw 549
 syntetycznych wydarzeń w lokalnym stacku: 49 opisanych ręcznie wydarzeń scenariuszy
-i 500 wygenerowanych wydarzeń miesięcznego bloku. Zestaw służy do ręcznych testów oraz do
+i 500 wygenerowanych wydarzeń miesięcznego bloku, oraz 13 fikcyjnych ofert reklamowych.
+Zestaw służy do ręcznych testów oraz do
 przypadków e2e wyszukiwania zwykłego (lista, mapa, filtry) i AI Search. Działa
 wyłącznie na lokalnym projekcie Compose. Nie obsługuje DEV ani produkcji.
 
@@ -55,6 +56,49 @@ Eval retrievalu w `event-ai` używa dla tego zestawu pliku zapytań `retrieval-v
 Jego oczekiwane wyniki obejmują wydarzenia bloku po kluczach, więc zmiana generatora
 wymaga przeliczenia tych oczekiwań według reguły opisanej w README evalu.
 
+### Fikcyjne oferty reklamowe
+
+Plik [`fixtures/synthetic-offers.json`](../fixtures/synthetic-offers.json) zawiera 13 ofert
+reklamowych fikcyjnych marek (bez istniejących sieci i znaków towarowych). Seed ładuje je
+razem z wydarzeniami jako jeden zestaw: ten sam `datasetId`, ta sama transakcja, jeden
+katalog. Zmiana pliku ofert nie podbija `datasetId`; `datasetSha256` obejmuje wydarzenia
+i oferty. Logikę ofert (walidacja, daty, SQL, katalog) zawiera
+[`lib/synthetic_offers.py`](../lib/synthetic_offers.py). Oferty nie trafiają do indeksu Qdrant.
+
+Pole oferty: `key` (np. `offer-warsaw-pub`), `brand`, `title` i `detail` po polsku,
+`timeLabel` (np. „Dziś”, „Cały tydzień” albo `null`), `image` (plik w `fixtures/images`),
+`color` (`#RRGGBB`), `city`, `latitude`, `longitude`, `category`, `alcohol`,
+`validity` (`fromDayOffset`, `days`) i `active`.
+
+- Kategorie: `food`, `cafe`, `pub`, `hotel`, `sport_shop`, `bookshop` (słownik tabeli
+  `sponsored_offer_category`). Kategoria `pub` ma `alcohol: true`, pozostałe `false`.
+- Daty: `valid_from` to północ lokalna (`Europe/Warsaw`) dnia seeda przesunięta o
+  `fromDayOffset` dni, `valid_to` to północ lokalna `days` dni kalendarzowych później,
+  więc zmiana czasu nie skraca ani nie wydłuża okna. Oferty aktywne mają `fromDayOffset`
+  0 i co najmniej 30 dni. Ponowny seed tego samego albo następnego dnia aktualizuje te same
+  rekordy i przesuwa daty.
+- Pokrycie: Warszawa ma aktywne oferty `pub`, `cafe`, `hotel`, `food` i `sport_shop`;
+  Kraków i Wrocław po trzy. Gdańsk (puste miasto) nie ma ofert. Punkty leżą blisko klastrów
+  wydarzeń, ale poza obszarami `pragaCluster`, `centerDense` i `emptyArea`, i są rozłączne
+  z punktami wydarzeń.
+- Przypadki kontrolne w Warszawie: dokładnie jedna oferta wygasła
+  (`offer-warsaw-bookshop-expired`, okno zakończone przed dniem seeda) i dokładnie jedna
+  wyłączona (`offer-warsaw-cafe-inactive`, `active: false`).
+- Walidacja odrzuca ofertę bez marki (`OFFER_BRAND`), bez obrazu albo pliku
+  (`OFFER_IMAGE`, `OFFER_IMAGE_MISSING`), z niepoprawnym punktem (`OFFER_POINT`), kategorią
+  spoza słownika (`OFFER_CATEGORY`), kolorem innym niż `#RRGGBB` (`OFFER_COLOR`) albo oknem
+  ważności (`OFFER_VALIDITY`); naruszenia pokrycia mają kody `COVERAGE_OFFERS_*`.
+
+Zapis idzie bezpośrednio SQL-em do tabeli `sponsored_offer` backendu: UUID5 z `<datasetId>:offer:<key>`,
+`INSERT ... ON CONFLICT (id) DO UPDATE` (wraz z `updated_at`). Rekord o tym UUID bez `dataset_id`
+albo spoza rodziny `synthetic-events-v%` blokuje cały seed (`SYNTHETIC_OWNERSHIP_CONFLICT`). Oferty
+z rodziny zestawów spoza bieżącego planu dostają `active = false`; seed ich nie usuwa. Kontrola
+po zapisie porównuje liczbę ofert z planem (`DATABASE_VERIFICATION_FAILED` przy rozbieżności).
+
+Tabela `sponsored_offer` pochodzi z migracji backendu `next-to-you` (`dbc_023`). Seed z ofertami
+wymaga tej migracji w uruchomionym backendzie; bez niej kończy się `SCHEMA_MISMATCH` przed zapisem.
+Zmianę zestawu ofert na stacku z backendem bez migracji poprzedza więc merge migracji.
+
 Dzień uruchomienia liczony jest w strefie `Europe/Warsaw`, a nie w UTC. Koniec
 liczony jest w czasie bezwzględnym, więc wydarzenie przez zmianę czasu kończy się
 o właściwej godzinie zegarowej. Start w nieistniejącej godzinie (wiosenna luka)
@@ -64,18 +108,21 @@ przesuwa się na pierwszą istniejącą chwilę.
 
 Każde wydarzenie ma pole `image` i dopasowane zdjęcie z [`fixtures/images`](../fixtures/images):
 44 pliki JPEG (640 px) dla rodzajów wydarzeń, np. `jazz-outdoor`, `theatre`, `food-market`,
-`running`, `ceramics`, `climbing`. Wydarzenia bloku miesięcznego używają zdjęcia swojego rodzaju. Wydarzenia tego samego rodzaju dzielą plik, a koncerty jazzowe mają dwa warianty
+`running`, `ceramics`, `climbing`, oraz 6 zdjęć `offer-*` dla ofert
+reklamowych (`offer-pub`, `offer-cafe`, `offer-hotel`, `offer-food`, `offer-sport-shop`,
+`offer-bookshop`). Oferty tej samej kategorii dzielą plik. Wydarzenia bloku miesięcznego używają zdjęcia swojego rodzaju. Wydarzenia tego samego rodzaju dzielą plik, a koncerty jazzowe mają dwa warianty
 (plener i wnętrze). Seed ustawia `event_image_url` i obrazy punktu mapy na
 `/images/seed/<image>.jpg`, a `compose.yaml` montuje katalog w kontenerze UI
 read-only pod tą ścieżką. Po zmianie montowania odtwórz kontener `next-to-you-ui` (`make up`).
 
-Zdjęcia pochodzą z Wikimedia Commons (CC0, public domain, CC BY, CC BY-SA), zmniejszone do 640 px.
+Zdjęcia wydarzeń i ofert pochodzą z Wikimedia Commons (CC0, public domain, CC BY, CC BY-SA), zmniejszone do 640 px.
+Zdjęcia ofert `offer-*` też pochodzą z Wikimedia Commons i mają 640 px szerokości; dwa są wykadrowane do kwadratu (opis w `ATTRIBUTION.md`).
 Źródło, autor, licencja i jej link dla każdego pliku są w [`ATTRIBUTION.md`](../fixtures/images/ATTRIBUTION.md). Zestaw
 jest dopuszczony tylko na LOCAL i DEV według reguły zasobów z zewnętrznych źródeł w standardzie danych;
 na TEST i PROD trafia dopiero po zatwierdzeniu przez prawnika albo po wymianie na własne zdjęcia. Test pilnuje, że
-każde wydarzenie wskazuje istniejący plik, każdy plik ma wpis atrybucji, a nieużywane pliki
-nie są dostarczane. Zdjęcie dla nowego rodzaju wydarzenia dodaje się razem z wpisem
-w `ATTRIBUTION.md`.
+każde wydarzenie i każda oferta wskazuje istniejący plik, każdy plik ma wpis atrybucji, a
+nieużywane pliki nie są dostarczane. Zdjęcie dla nowego rodzaju wydarzenia albo grafikę dla
+nowej oferty dodaje się razem z wpisem w `ATTRIBUTION.md`.
 
 Dane są syntetyczne: adresy `ul. Syntetyczna N` albo publiczne nazwy miejsc, właściciel
 `synthetic-seed@event-map.invalid` bez hasła i bez roli, więc nie może się zalogować.
@@ -135,14 +182,15 @@ Kolejność działań:
 1. Kontrola projektu (`event-map-*`), kontenerów `postgres`, `event-ai`, `qdrant`
    i `next-to-you` oraz wymaganych kolumn schematu. Brak daje `BLOCKED` z kodem.
 2. Jedna transakcja w bazie `next_to_you`: właściciel, miasta, wydarzenia, punkty
-   mapy, kategorie, tłumaczenia. UUID są deterministyczne (UUID5 z identyfikatora
+   mapy, kategorie, tłumaczenia i oferty reklamowe. UUID są deterministyczne (UUID5 z identyfikatora
    zestawu i klucza wydarzenia). Istniejący rekord jest aktualizowany, nowy wstawiany.
    Rekord o tym UUID należący do kogoś innego blokuje cały seed.
 3. Indeks Qdrant przez worker w kontenerze `event-ai`, tym samym
    `EventService.index_event` i modelem embeddingów co produkt. Punkty dostają
    marker `synthetic_seed`; worker usuwa własne punkty spoza bieżącego planu chunków
    i nie dotyka cudzych. Błąd indeksu kończy komendę kodem 2.
-4. Kontrola: liczba opublikowanych rekordów równa liczbie wydarzeń, bez duplikatów UUID.
+4. Kontrola: liczba opublikowanych rekordów równa liczbie wydarzeń, liczba ofert bieżącego
+   zestawu równa planowi, bez duplikatów UUID.
 5. Zapis katalogu `.synthetic-seed/catalog.json` (`--catalog-out` zmienia ścieżkę).
 
 Nowa wersja zestawu (`synthetic-events-vN`, `synthetic-seed-vN`) zachowuje UUID
@@ -162,12 +210,16 @@ aktualizuje te same rekordy oraz punkty indeksu. Wydarzenie usunięte z pliku ze
 dostaje status `HIDDEN`, a jego punkty są usuwane z indeksu. Seed nie usuwa wierszy
 z bazy, więc polubienia lub obserwacje kont testowych pozostają spójne.
 
-Wynik `SEEDED` to JSON z liczbą wydarzeń, punktów, dniem uruchomienia i `validUntil`
+Wynik `SEEDED` (i `PLANNED` przy `--dry-run`) to JSON z liczbą wydarzeń i ofert, punktów, dniem uruchomienia i `validUntil`
 (start najwcześniejszego wydarzenia). Po tej chwili uruchom seed ponownie.
 
 ## Katalog dla e2e
 
 Katalog mapuje klucze wydarzeń na UUID, tytuły, bieżące daty, obszary i scenariusze.
+Sekcja `offers` mapuje klucze ofert na `id`, markę, tytuł, szczegóły, `timeLabel`, kategorię,
+`alcohol`, miasto, współrzędne (łańcuchy `%.4f`), `image`, `imageUrl`, `color`, daty
+`validFrom` i `validTo` w UTC (`...Z`) oraz `state`: `active`, `expired` albo `inactive`.
+`validUntil` katalogu zależy tylko od wydarzeń.
 E2E czyta go z `E2E_SYNTHETIC_CATALOG` przez `src/synthetic-catalog.ts` i odrzuca
 katalog z innego dnia (`SYNTHETIC_CATALOG_STALE`). Specy nie zawierają stałych dat
 ani tytułów zestawu.
@@ -176,7 +228,7 @@ ani tytułów zestawu.
 
 - Seed zapisuje bezpośrednio do bazy backendu tylko w lokalnym stacku. To świadomy
   wyjątek od własności zapisu `next-to-you`. Zmiana schematu wymaga aktualizacji
-  `REQUIRED_COLUMNS` i SQL w `lib/synthetic_events.py`; kontrola schematu zatrzymuje
+  `REQUIRED_COLUMNS` (`lib/synthetic_seed.py`) i SQL w `lib/synthetic_events.py` oraz `lib/synthetic_offers.py`; kontrola schematu zatrzymuje
   seed przed zapisem, także gdy backend doda nową kolumnę `NOT NULL` bez wartości domyślnej,
   której seed nie ustawia.
 - Gdy powstanie docelowy pipeline projekcji wyszukiwania, seed trzeba będzie na niego

@@ -1,8 +1,9 @@
 """Wykonanie seeda syntetycznych wydarzeń na lokalnym stacku Compose.
 
-Kolejność: kontrola celu i schematu, jedna transakcja w Postgres `next_to_you`,
-indeks Qdrant przez worker w kontenerze event-ai, kontrola braku duplikatów,
-zapis katalogu dla e2e. Błąd indeksu kończy komendę błędem.
+Kolejność: kontrola celu i schematu, jedna transakcja w Postgres `next_to_you`
+(wydarzenia i fikcyjne oferty reklamowe), indeks Qdrant przez worker w kontenerze
+event-ai (tylko wydarzenia), kontrola braku duplikatów, zapis katalogu dla e2e.
+Błąd indeksu kończy komendę błędem.
 """
 import argparse
 import fcntl
@@ -16,6 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import synthetic_events as se
+import synthetic_offers as so
 
 ROOT = se.ROOT
 DEFAULT_CATALOG = ROOT / '.synthetic-seed/catalog.json'
@@ -38,6 +40,10 @@ REQUIRED_COLUMNS = {
     'cities': {'id', 'slug', 'created_at'},
     'city_translations': {'city_id', 'language_code', 'name'},
     'users': {'id', 'uuid', 'user_name', 'full_name', 'email', 'email_verified', 'provider'},
+    # Tabelę tworzy migracja backendu; bez niej seed kończy się SCHEMA_MISMATCH przed zapisem.
+    'sponsored_offer': {'id', 'dataset_id', 'seed_key', 'brand', 'title', 'detail', 'time_label', 'image_url',
+                        'brand_color', 'location', 'city_slug', 'category', 'contains_alcohol', 'valid_from',
+                        'valid_to', 'active', 'created_at', 'updated_at'},
 }
 
 
@@ -162,8 +168,8 @@ def seed(args, now=None):
     plan = se.build_plan(dataset, now or datetime.now(timezone.utc))
     cat = se.catalog(dataset, plan)
     if args.dry_run:
-        return {'status': 'PLANNED', 'events': len(plan['events']), 'runDay': plan['runDay'],
-                'validUntil': cat['validUntil']}, cat
+        return {'status': 'PLANNED', 'events': len(plan['events']), 'offers': len(plan['offers']),
+                'runDay': plan['runDay'], 'validUntil': cat['validUntil']}, cat
     pg = container(args.engine, args.project, 'postgres', True)
     ai = container(args.engine, args.project, 'event-ai', True)
     container(args.engine, args.project, 'qdrant', False)
@@ -173,15 +179,16 @@ def seed(args, now=None):
     retired = retired_ids(args.engine, pg, dataset, plan)
     counts = json.loads(psql(args.engine, pg, se.build_sql(dataset, plan)).splitlines()[-1])
     expected = len(plan['events'])
-    if counts['published'] != expected or counts['distinct'] != counts['rows']:
+    if (counts['published'] != expected or counts['distinct'] != counts['rows']
+            or not so.counts_ok(counts, plan)):
         raise SeedError('DATABASE_VERIFICATION_FAILED')
     request = dict(se.index_request(dataset, plan), retiredIds=retired)
     indexed = index(args.engine, ai, request, args.worker_timeout)
     if indexed['events'] != expected:
         raise SeedError('INDEX_VERIFICATION_FAILED')
     write_catalog(Path(args.catalog_out), cat)
-    return {'status': 'SEEDED', 'events': expected, 'retired': len(retired), 'runDay': plan['runDay'],
-            'validUntil': cat['validUntil'], 'qdrantPoints': indexed['points'],
+    return {'status': 'SEEDED', 'events': expected, 'offers': len(plan['offers']), 'retired': len(retired),
+            'runDay': plan['runDay'], 'validUntil': cat['validUntil'], 'qdrantPoints': indexed['points'],
             'stalePointsRemoved': indexed['stalePointsRemoved'], 'catalog': str(args.catalog_out)}, cat
 
 
