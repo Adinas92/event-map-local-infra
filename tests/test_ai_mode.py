@@ -221,6 +221,13 @@ class ComposeRenderTest(IsolatedEnv):
         # Katalog sekretów nadal jest zamontowany osobno.
         self.assertIn("target: /run/secrets", block)
 
+    def test_overlay_labels_event_ai_with_deterministic_mode(self):
+        block = self.event_ai_block(self.render({"EVENT_MAP_AI_MODE": "deterministic"}))
+        self.assertIn("com.event-map.ai-mode: deterministic", block)
+
+    def test_default_render_has_no_mode_label(self):
+        self.assertNotIn("com.event-map.ai-mode", self.event_ai_block(self.render()))
+
     def test_scripts_directory_is_configurable(self):
         custom = self.root / "scripts"
         custom.mkdir()
