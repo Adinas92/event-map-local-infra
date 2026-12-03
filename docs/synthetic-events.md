@@ -116,7 +116,7 @@ reklamowych (`offer-pub`, `offer-cafe`, `offer-hotel`, `offer-food`, `offer-spor
 read-only pod tą ścieżką. Po zmianie montowania odtwórz kontener `next-to-you-ui` (`make up`).
 
 Zdjęcia wydarzeń i ofert pochodzą z Wikimedia Commons (CC0, public domain, CC BY, CC BY-SA), zmniejszone do 640 px.
-Zdjęcia ofert `offer-*` też pochodzą z Wikimedia Commons; dwa są wykadrowane (opis w `ATTRIBUTION.md`).
+Zdjęcia ofert `offer-*` też pochodzą z Wikimedia Commons i mają 640 px szerokości; dwa są wykadrowane do kwadratu (opis w `ATTRIBUTION.md`).
 Źródło, autor, licencja i jej link dla każdego pliku są w [`ATTRIBUTION.md`](../fixtures/images/ATTRIBUTION.md). Zestaw
 jest dopuszczony tylko na LOCAL i DEV według reguły zasobów z zewnętrznych źródeł w standardzie danych;
 na TEST i PROD trafia dopiero po zatwierdzeniu przez prawnika albo po wymianie na własne zdjęcia. Test pilnuje, że

@@ -6,9 +6,11 @@ Dobór i zakres użycia opisuje reguła
 w standardzie danych Event Map. Zestaw jest dopuszczony tylko na LOCAL i DEV. Na TEST i PROD
 trafia dopiero po zatwierdzeniu przez prawnika (zob. analizy prawne w wiki) albo po wymianie na własne zdjęcia.
 
-Pliki `offer-*.jpg` ilustrują fikcyjne oferty reklamowe zestawu: zdjęcia z Wikimedia Commons bez marek
-ofert i bez rozpoznawalnych osób. `offer-pub.jpg` i `offer-sport-shop.jpg` są dodatkowo wykadrowane
-do 640 × 640 px. Na `offer-cafe.jpg` widać w tle dwie osoby z daleka i nieostro, bez możliwości identyfikacji.
+Pliki `offer-*.jpg` ilustrują fikcyjne oferty reklamowe zestawu: zdjęcia z Wikimedia Commons bez
+rozpoznawalnych osób. Widoczne na nich marki produktów i napisy (np. nazwa producenta tarczy na
+`offer-pub.jpg`, okładki książek na `offer-bookshop.jpg`) nie należą do fikcyjnych ofert. `offer-pub.jpg`
+(jedna tarcza) i `offer-sport-shop.jpg` (piłka bez etykiety) są wykadrowane do kwadratu i zapisane
+w 640 × 640 px. Na `offer-cafe.jpg` widać w tle dwie osoby z daleka i nieostro, bez możliwości identyfikacji.
 
 Każdy plik to kopia oryginału zmniejszona do 640 px szerokości i zapisana ponownie jako JPEG
 (zmiana wprowadzona przez autorów zestawu). Licencje: CC0, public domain, CC BY, CC BY-SA. Tabela podaje
