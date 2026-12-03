@@ -217,7 +217,7 @@ make test-e2e E2E_AI_MODE=live   # tylko na żądanie; nic nie wymusza, zostaje 
 ```
 
 Po `make test-e2e` w trybie domyślnym stack zostaje w trybie `deterministic` (czat AI
-odpowiada ze skryptu); `make up` bez przełącznika przywraca Claude.
+odpowiada ze skryptu); `make up` bez przełącznika przywraca Claude. Stack montuje skrypty z checkoutu `E2E_REPO`, więc wskazuj trwały checkout `event-map-e2e`, a nie worktree zadania, który potem zostanie usunięty.
 
 `E2E_AI_MODE=live` w `make test-e2e` znaczy tylko: nie wymuszaj `deterministic` i
 potwierdź brak etykiety. Zestawy z prawdziwym LLM uruchamia wyłącznie runner E2E
