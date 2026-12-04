@@ -54,7 +54,7 @@ pokazuje pełną tabelę oczekiwanych nazw jako `SET` albo `MISSING`.
    wartości wspólnych z DEV (`LLM_API_KEY`, `IMAGE_API_KEY`, Google OAuth) i
    lokalnego klucza `CARTO_BASEMAPS_API_KEY`,
 3. kontrolę kompletu `make secrets-check PROFILE=full-ai` (brak klucza LLM albo klientów
-   `oauth-local` zatrzymuje start; bez klucza: `EVENT_MAP_AI_MODE=deterministic`),
+   `oauth-local` zatrzymuje start; bez klucza: `EVENT_MAP_AI_MODE=deterministic` albo `off`),
 4. start stacku, odtworzenie serwisów ze zmienioną konfiguracją, seed danych referencyjnych
    (miasta i role, serwis `reference-seed`, także przy `SEED=0`) i oczekiwanie na healthchecki,
 5. seed 549 syntetycznych wydarzeń z datami od jutra na co najmniej 30 dni i 13 fikcyjnych
@@ -64,6 +64,7 @@ pokazuje pełną tabelę oczekiwanych nazw jako `SET` albo `MISSING`.
 | Przełącznik | Działanie |
 | --- | --- |
 | `SEED=0` | bez seeda wydarzeń (miasta i role nadal się seedują) |
+| `EVENT_MAP_AI_MODE=off` | stack bez `event-ai` i Qdrant, bez seeda wydarzeń ([niżej](#tryb-bez-ai-local)) |
 | `CONFIG_SOURCE=local` | bez OCI: tylko lokalny katalog sekretów (`make secrets-set`) |
 | `CONFIG_FALLBACK=last-valid` | przy błędzie OCI ostatnia ważna, pobrana wcześniej generacja |
 | `CONFIG_OVERWRITE=1` | nadpisuje plik zmieniony ręcznie wartością z OCI |
@@ -154,6 +155,33 @@ stacku (niepusta zmienna procesu ma pierwszeństwo przed `.env`; aby wrócić do
 a jego nazwę podaje `LLM_SCRIPT_FILE`. Tryb nie łączy się z `compose.oci.yaml`;
 wrapper odrzuca taką kombinację. Wynik w tym trybie nie dowodzi jakości modelu ani
 integracji z Claude. Szczegóły: [docs/secrets.md](docs/secrets.md).
+
+### Tryb bez AI (LOCAL)
+
+Do smoke zmian, które nie dotykają AI ani wyszukiwania, stack startuje bez `event-ai`
+i Qdrant, więc bez klucza LLM, bez pobierania modelu embeddingów i bez ruchu do
+dostawcy LLM. Ten sam przełącznik co w profilu deterministycznym:
+
+```bash
+make up EVENT_MAP_AI_MODE=off PROJECT=<projekt>
+make test-accounts PROJECT=<projekt>
+```
+
+- `bin/compose` dokłada `compose.no-ai.yaml`: `event-ai` i Qdrant dostają profil
+  `ai-off`, którego nic nie włącza, a `next-to-you` ma `AI_SEARCH_ENABLED=false`
+  (wyszukiwanie AI odpowiada HTTP 503 `disabled`) i nie czeka na `event-ai`.
+- `make up` pomija seed syntetycznych wydarzeń z komunikatem (wymaga `event-ai` i
+  Qdrant); `make seed-synthetic` kończy się wtedy `EVENT_AI_CONTAINER_UNAVAILABLE`.
+  Miasta i role seeduje `reference-seed` jak zawsze.
+- `make secrets-check PROFILE=full-ai` wypisuje `SKIP ai-provider`; sekrety OAuth
+  S2S zostają wymagane.
+- Tryb nie łączy się z `compose.oci.yaml`. Nie jest trybem `make test-e2e`: runner
+  oczekuje kontenera `event-ai`.
+- Wynik nie dowodzi niczego o AI ani o wyszukiwaniu wektorowym.
+
+W profilu deterministycznym `make up` sprawdza przed startem, że `LLM_SCRIPT_FILE`
+jest nazwą istniejącego pliku w `LLM_SCRIPTS_DIR`; inaczej kończy się `BLOCKED` z
+dwoma wyjściami (wskazać skrypt albo `EVENT_MAP_AI_MODE=off`) i nie uruchamia usług.
 
 Lista wszystkich nazw, profili i przeznaczenia jest wersjonowana w
 [`config/secrets-manifest.tsv`](config/secrets-manifest.tsv). Nie commitujemy

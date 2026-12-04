@@ -50,6 +50,7 @@ build: secrets-init
 	@$(COMPOSE) build
 
 # Konfiguracja LOCAL z OCI, start, odtworzenie zmienionych serwisów, healthchecki, seed (SEED=0 pomija).
+# EVENT_MAP_AI_MODE=off startuje stack bez event-ai i Qdrant (bez seeda wydarzeń); zob. README.
 up: secrets-init
 	@./bin/local-up
 

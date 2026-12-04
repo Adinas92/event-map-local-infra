@@ -69,8 +69,8 @@ pustych plików i bez wyświetlania jakiejkolwiek wartości.
 
 Przełącznik `EVENT_MAP_AI_MODE=deterministic` (zmienna procesu, argument `make`
 albo linia w `.env` stacku; niepusta zmienna procesu ma pierwszeństwo przed `.env`) czytają wspólnie
-`bin/compose`, `bin/secrets` i `make`. Inna niż pusta lub `deterministic` wartość
-kończy się błędem. Pusta `EVENT_MAP_AI_MODE=` nie wyłącza trybu ustawionego w `.env`;
+`bin/compose`, `bin/secrets`, `bin/local-up` i `make`. Dozwolone wartości: `deterministic`, `off`
+(patrz niżej) albo pusta; inna wartość kończy się błędem. Pusta `EVENT_MAP_AI_MODE=` nie wyłącza trybu ustawionego w `.env`;
 wartość `live` nie istnieje. Aby wymusić Claude, usuń linię z `.env` (lub zakomentuj ją).
 
 - `make secrets-check PROFILE=full-ai` pomija wymaganie `ai-provider` (brak
@@ -90,10 +90,33 @@ wartość `live` nie istnieje. Aby wymusić Claude, usuń linię z `.env` (lub z
 sekrety; nie zapisuj ich w katalogu sekretów. Domyślny `compose.yaml` ustawia
 `EVENT_AI_ENVIRONMENT=local` także dla Claude.
 
+`make up` w trybie `deterministic` sprawdza przed startem usług, że `LLM_SCRIPT_FILE`
+jest nazwą pliku (bez ścieżki) istniejącego w `LLM_SCRIPTS_DIR`. Brak pliku albo
+zmiennej kończy się `BLOCKED` i kodem 2, bez wywołania silnika kontenerów.
+
 Czego tryb nie dowodzi: wynik deterministyczny pokazuje przepływ UI → backend →
 `event-ai` dla wykonanych scenariuszy, ale nie jakość modelu, zgodność promptów
 z Claude ani integrację live. To pokrywa osobny profil z kluczem. Treść skryptów
 (schemat w `event-ai`, scenariusze w `event-map-e2e`) nie należy do tego repo.
+
+## Tryb bez AI (tylko LOCAL)
+
+`EVENT_MAP_AI_MODE=off` uruchamia stack bez `event-ai` i Qdrant: bez klucza LLM,
+bez pobierania modelu embeddingów, bez ruchu do dostawcy LLM. Służy do smoke zmian
+niezależnych od AI (np. ekrany UI, konta, moderacja).
+
+- `bin/compose` dokłada `compose.no-ai.yaml`: `event-ai` i `qdrant` mają profil
+  `ai-off` (nigdzie niewłączany, więc Compose je pomija), `next-to-you` dostaje
+  `AI_SEARCH_ENABLED=false` (HTTP 503 `disabled` zamiast połączenia z `event-ai`) i
+  `depends_on.event-ai.required: false`. Wymaga Docker Compose z obsługą `required`
+  (>= 2.20).
+- `make secrets-check PROFILE=full-ai` wypisuje `SKIP ai-provider`; kontrola rejestru
+  wystawcy OAuth LOCAL zostaje.
+- `make up` pomija seed syntetycznych wydarzeń z komunikatem. `reference-seed`
+  (miasta i role) działa jak zawsze.
+- Z `compose.oci.yaml` tryb jest odrzucany (jak `deterministic`).
+- Czego tryb nie dowodzi: niczego o AI ani o wyszukiwaniu wektorowym. Nie jest też
+  trybem `make test-e2e`, którego runner oczekuje kontenera `event-ai`.
 
 ## Pliki OCI
 

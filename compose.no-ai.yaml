@@ -1,0 +1,16 @@
+# Nakładka trybu bez AI. Dołącza ją wyłącznie bin/compose, gdy EVENT_MAP_AI_MODE=off.
+# Tylko LOCAL: stack startuje bez event-ai i Qdrant (bez pobierania modelu embeddingów i bez klucza LLM).
+# Wynik tego trybu nie dowodzi niczego o AI ani o wyszukiwaniu wektorowym.
+# Profil nie jest nigdzie włączany, więc Compose pomija obie usługi przy up, ps i logs.
+services:
+  event-ai:
+    profiles: [ai-off]
+  qdrant:
+    profiles: [ai-off]
+  next-to-you:
+    environment:
+      # Wyszukiwanie AI odpowiada HTTP 503 `disabled` zamiast łączyć się z nieistniejącym event-ai.
+      AI_SEARCH_ENABLED: "false"
+    depends_on:
+      event-ai:
+        required: false

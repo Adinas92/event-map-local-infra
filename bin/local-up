@@ -5,6 +5,8 @@
 #   CONFIG_FALLBACK=last-valid przy błędzie OCI używa ostatniej ważnej generacji (jawnie)
 #   CONFIG_OVERWRITE=1         nadpisuje pliki zmienione ręcznie wartościami z OCI
 #   SEED=0                     pomija seed syntetycznych wydarzeń
+#   EVENT_MAP_AI_MODE=off      stack bez event-ai i Qdrant (smoke zmian niezależnych od AI), bez seeda syntetycznego
+#   EVENT_MAP_AI_MODE=deterministic + LLM_SCRIPT_FILE=<plik>  event-ai ze skryptu; błędną konfigurację zatrzymuje preflight
 # Wartości sekretów nigdy nie są wypisywane.
 set -euo pipefail
 config_only=0
@@ -26,13 +28,41 @@ auth="${EVENT_MAP_OCI_AUTH:-security_token}"
 source_mode="${CONFIG_SOURCE:-oci}"
 fallback="${CONFIG_FALLBACK:-none}"
 seed="${SEED:-1}"
-# Ten sam projekt co Compose: PROJECT > zmienna procesu COMPOSE_PROJECT_NAME > .env > domyślny.
-project="${PROJECT:-${COMPOSE_PROJECT_NAME:-$(sed -n 's/^COMPOSE_PROJECT_NAME=//p' .env 2>/dev/null | tail -1 | tr -d "\"'")}}"
+# Ten sam projekt co Compose: PROJECT > zmienna procesu COMPOSE_PROJECT_NAME > .env > domyślny (brak .env nie przerywa).
+project="${PROJECT:-${COMPOSE_PROJECT_NAME:-$(sed -n 's/^COMPOSE_PROJECT_NAME=//p' .env 2>/dev/null | tail -1 | tr -d "\"'" || true)}}"
 project="${project:-event-map-local}"
 compose=(./bin/compose)
 [[ -n "${PROJECT:-}" ]] && compose+=(-p "${PROJECT}")
 
 python3 bin/local_config.py env-check
+
+# shellcheck source=bin/ai-mode.sh
+source "${repo_dir}/bin/ai-mode.sh"
+ai_mode="$(ai_mode_kind)" || { echo 'Stack nie został uruchomiony.' >&2; exit 2; }
+
+# Tryb deterministic wymaga istniejącego skryptu: błąd pada tu, zanim ruszy OCI, build albo usługi.
+if (( ! config_only )) && [[ "${ai_mode}" == deterministic ]]; then
+  script_file="$(ai_mode_setting LLM_SCRIPT_FILE)"
+  scripts_dir="$(ai_mode_setting LLM_SCRIPTS_DIR)"
+  scripts_dir="${scripts_dir:-./fixtures/llm-scripts}"
+  [[ "${scripts_dir}" == /* ]] || scripts_dir="${repo_dir}/${scripts_dir#./}"
+  hint='Podaj make up EVENT_MAP_AI_MODE=deterministic LLM_SCRIPTS_DIR=<katalog> LLM_SCRIPT_FILE=<plik>.json (skrypty dostarcza event-map-e2e) albo uruchom stack bez AI: make up EVENT_MAP_AI_MODE=off.'
+  if [[ -z "${script_file}" ]]; then
+    echo "BLOCKED: EVENT_MAP_AI_MODE=deterministic wymaga LLM_SCRIPT_FILE (nazwa pliku skryptu w ${scripts_dir}). ${hint}" >&2
+    echo 'Stack nie został uruchomiony.' >&2
+    exit 2
+  fi
+  if [[ "${script_file}" == */* || "${script_file}" == .* ]]; then
+    echo "BLOCKED: LLM_SCRIPT_FILE musi być nazwą pliku bez ścieżki i bez kropki na początku (wartość: ${script_file}). Katalog wskazuje LLM_SCRIPTS_DIR. ${hint}" >&2
+    echo 'Stack nie został uruchomiony.' >&2
+    exit 2
+  fi
+  if [[ ! -f "${scripts_dir}/${script_file}" ]]; then
+    echo "BLOCKED: brak pliku skryptu ${script_file} w ${scripts_dir}. ${hint}" >&2
+    echo 'Stack nie został uruchomiony.' >&2
+    exit 2
+  fi
+fi
 
 changed=()
 case "${source_mode}" in
@@ -67,7 +97,7 @@ fi
 
 # Bez wymaganych sekretów (klucz LLM, klienci oauth-local) stack nie startuje po cichu.
 ./bin/secrets check full-ai || {
-  echo 'Stack nie został uruchomiony: brak wymaganych sekretów. Uzupełnij bundle LOCAL albo make secrets-set; bez klucza LLM: EVENT_MAP_AI_MODE=deterministic.' >&2
+  echo 'Stack nie został uruchomiony: brak wymaganych sekretów. Uzupełnij bundle LOCAL albo make secrets-set; bez klucza LLM: EVENT_MAP_AI_MODE=off (bez event-ai) albo EVENT_MAP_AI_MODE=deterministic (ze skryptu).' >&2
   exit 1
 }
 
@@ -79,7 +109,9 @@ if (( ${#changed[@]} )); then
 fi
 "${compose[@]}" up -d --wait --wait-timeout "${WAIT_TIMEOUT:-900}"
 
-if [[ "${seed}" == 0 ]]; then
+if [[ "${ai_mode}" == off ]]; then
+  echo 'EVENT_MAP_AI_MODE=off — pomijam syntetyczny zestaw wydarzeń (wymaga event-ai i Qdrant); miasta i role seeduje reference-seed.'
+elif [[ "${seed}" == 0 ]]; then
   echo 'SEED=0 — pomijam syntetyczny zestaw wydarzeń.'
 else
   ./bin/seed-synthetic-events --engine "${CONTAINER_ENGINE:-docker}" --project "${project}"
