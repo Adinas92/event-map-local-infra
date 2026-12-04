@@ -71,6 +71,20 @@ class SecretsCheckTest(IsolatedEnv):
         self.assertIn("SKIP ai-provider", result.stdout)
         self.assertIn("nie dowodzi integracji z Claude", result.stdout)
 
+    def test_off_mode_skips_provider_with_reason(self):
+        result = self.check({"EVENT_MAP_AI_MODE": "off"})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("MISSING", result.stdout)
+        self.assertIn("SKIP ai-provider", result.stdout)
+        self.assertIn("EVENT_MAP_AI_MODE=off", result.stdout)
+        self.assertIn("nie dowodzi niczego o AI", result.stdout)
+
+    def test_off_mode_keeps_oauth_requirements(self):
+        (self.secrets / "event-ai" / "NTY_MCP_OAUTH_CLIENT_SECRET").unlink()
+        result = self.check({"EVENT_MAP_AI_MODE": "off"})
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("MISSING event-ai/NTY_MCP_OAUTH_CLIENT_SECRET", result.stdout)
+
     def test_switch_from_stack_env_file(self):
         self.env_file.write_text('# komentarz\nEVENT_MAP_AI_MODE="Deterministic" # lokalnie\n')
         result = self.check()
@@ -102,6 +116,7 @@ class SecretsCheckTest(IsolatedEnv):
         result = self.check({"EVENT_MAP_AI_MODE": "scripted"})
         self.assertEqual(result.returncode, 2)
         self.assertIn("BLOCKED", result.stderr)
+        self.assertIn("deterministic, off albo puste", result.stderr)
 
     def test_core_profile_ignores_switch(self):
         result = self.run_tool([str(REPO / "bin/secrets"), "check", "core"], {"EVENT_MAP_AI_MODE": "deterministic"})
@@ -122,6 +137,7 @@ class ComposeWrapperTest(IsolatedEnv):
         self.env["PATH"] = f"{self.bin}:{self.env['PATH']}"
         self.compose = str(REPO / "bin/compose")
         self.overlay = str(REPO / "compose.deterministic-ai.yaml")
+        self.no_ai_overlay = str(REPO / "compose.no-ai.yaml")
         self.base = str(REPO / "compose.yaml")
 
     def args(self, *arguments, extra_env=None):
@@ -137,6 +153,28 @@ class ComposeWrapperTest(IsolatedEnv):
         result, lines = self.args("up", "-d", extra_env={"EVENT_MAP_AI_MODE": "deterministic"})
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(lines, ["compose", "-f", self.base, "-f", self.overlay, "up", "-d"])
+
+    def test_off_mode_adds_base_and_no_ai_overlay_last(self):
+        result, lines = self.args("up", "-d", extra_env={"EVENT_MAP_AI_MODE": "off"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(lines, ["compose", "-f", self.base, "-f", self.no_ai_overlay, "up", "-d"])
+
+    def test_off_mode_from_env_file_places_overlay_after_explicit_files(self):
+        self.env_file.write_text("EVENT_MAP_AI_MODE=off\n")
+        result, lines = self.args("-p", "isolated", "-f", self.base, "ps")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(lines, ["compose", "-p", "isolated", "-f", self.base, "-f", self.no_ai_overlay, "ps"])
+
+    def test_off_mode_with_oci_overlay_is_rejected(self):
+        oci = str(REPO / "compose.oci.yaml")
+        result, lines = self.args("-f", self.base, "-f", oci, "config", extra_env={"EVENT_MAP_AI_MODE": "off"})
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(lines, [])
+        self.assertIn("EVENT_MAP_AI_MODE=off", result.stderr)
+
+    def test_off_mode_does_not_require_script_file(self):
+        result, lines = self.args("config", extra_env={"EVENT_MAP_AI_MODE": "off", "LLM_SCRIPT_FILE": ""})
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_no_arguments_in_both_modes_and_under_system_bash(self):
         for extra_env, expected in ((None, ["compose"]),
@@ -234,12 +272,111 @@ class ComposeRenderTest(IsolatedEnv):
         block = self.event_ai_block(self.render({"EVENT_MAP_AI_MODE": "deterministic", "LLM_SCRIPTS_DIR": str(custom)}))
         self.assertIn(f"source: {custom}", block)
 
+    def test_off_mode_renders_stack_without_event_ai_and_qdrant(self):
+        services = self.run_tool([str(REPO / "bin/compose"), "config", "--services"], {"EVENT_MAP_AI_MODE": "off"})
+        self.assertEqual(services.returncode, 0, services.stderr)
+        names = services.stdout.split()
+        for expected in ("postgres", "redis", "mailhog", "oauth-local", "next-to-you", "reference-seed", "next-to-you-ui"):
+            self.assertIn(expected, names)
+        for absent in ("event-ai", "qdrant"):
+            self.assertNotIn(absent, names)
+
+    def test_off_mode_disables_ai_search_and_makes_event_ai_dependency_optional(self):
+        rendered = self.render({"EVENT_MAP_AI_MODE": "off"})
+        start = rendered.index("\n  next-to-you:\n")
+        block = rendered[start:rendered.index("\n  next-to-you-ui:\n", start)]
+        self.assertIn('AI_SEARCH_ENABLED: "false"', block)
+        depends = block[block.index("    depends_on:"):]
+        event_ai = depends[depends.index("      event-ai:"):]
+        self.assertIn("required: false", event_ai.split("      mailhog:")[0])
+
+    def test_default_render_keeps_event_ai_and_qdrant(self):
+        services = self.run_tool([str(REPO / "bin/compose"), "config", "--services"])
+        self.assertEqual(services.returncode, 0, services.stderr)
+        self.assertIn("event-ai", services.stdout.split())
+        self.assertIn("qdrant", services.stdout.split())
+
     def test_switch_requires_script_file_name(self):
         env = {k: v for k, v in self.env.items() if k != "LLM_SCRIPT_FILE"}
         result = subprocess.run([str(REPO / "bin/compose"), "config"], env={**env, "EVENT_MAP_AI_MODE": "deterministic"},
                                 capture_output=True, text=True, cwd=REPO)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("LLM_SCRIPT_FILE", result.stderr)
+
+
+class LocalUpPreflightTest(IsolatedEnv):
+    """`bin/local-up` zatrzymuje błędną konfigurację AI przed jakąkolwiek komendą silnika kontenerów."""
+
+    def setUp(self):
+        super().setUp()
+        self.bin = self.root / "bin"
+        self.bin.mkdir()
+        self.marker = self.root / "engine-called"
+        stub = self.bin / "docker"
+        stub.write_text(f'#!/bin/sh\necho "$@" >> "{self.marker}"\n')
+        stub.chmod(0o700)
+        self.env["PATH"] = f"{self.bin}:{self.env['PATH']}"
+        self.scripts = self.root / "scripts"
+        self.scripts.mkdir()
+        self.up = str(REPO / "bin/local-up")
+
+    def run_up(self, extra_env):
+        return self.run_tool([self.up], extra_env)
+
+    def assert_blocked(self, result, *fragments):
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("BLOCKED", result.stderr)
+        self.assertIn("Stack nie został uruchomiony", result.stderr)
+        for fragment in fragments:
+            self.assertIn(fragment, result.stderr)
+        self.assertFalse(self.marker.exists(), "silnik kontenerów nie może zostać wywołany")
+
+    def test_deterministic_without_script_file_is_blocked_with_both_remedies(self):
+        result = self.run_up({"EVENT_MAP_AI_MODE": "deterministic", "LLM_SCRIPTS_DIR": str(self.scripts)})
+        self.assert_blocked(result, "LLM_SCRIPT_FILE", "EVENT_MAP_AI_MODE=off", str(self.scripts))
+
+    def test_deterministic_with_missing_script_file_is_blocked(self):
+        result = self.run_up({"EVENT_MAP_AI_MODE": "deterministic", "LLM_SCRIPTS_DIR": str(self.scripts),
+                              "LLM_SCRIPT_FILE": "missing.json"})
+        self.assert_blocked(result, "brak pliku skryptu missing.json", "EVENT_MAP_AI_MODE=off")
+
+    def test_deterministic_with_path_in_script_file_is_blocked(self):
+        for value in ("../outside.json", "dir/script.json", ".hidden.json"):
+            with self.subTest(value=value):
+                result = self.run_up({"EVENT_MAP_AI_MODE": "deterministic", "LLM_SCRIPTS_DIR": str(self.scripts),
+                                      "LLM_SCRIPT_FILE": value})
+                self.assert_blocked(result, "nazwą pliku bez ścieżki")
+
+    def test_empty_process_variable_wins_over_env_file_like_compose(self):
+        (self.scripts / "from-env.json").write_text("{}")
+        self.env_file.write_text("EVENT_MAP_AI_MODE=deterministic\nLLM_SCRIPT_FILE=from-env.json\n")
+        result = self.run_up({"LLM_SCRIPTS_DIR": str(self.scripts), "LLM_SCRIPT_FILE": ""})
+        self.assert_blocked(result, "wymaga LLM_SCRIPT_FILE")
+
+    def test_script_file_from_stack_env_file_is_checked_too(self):
+        self.env_file.write_text("EVENT_MAP_AI_MODE=deterministic\nLLM_SCRIPT_FILE=from-env.json\n")
+        result = self.run_up({"LLM_SCRIPTS_DIR": str(self.scripts)})
+        self.assert_blocked(result, "brak pliku skryptu from-env.json")
+
+    def test_unknown_mode_is_blocked_before_engine(self):
+        result = self.run_up({"EVENT_MAP_AI_MODE": "scripted"})
+        self.assert_blocked(result, "deterministic, off albo puste")
+
+    def test_existing_script_passes_preflight(self):
+        (self.scripts / "ok.json").write_text("{}")
+        result = self.run_up({"EVENT_MAP_AI_MODE": "deterministic", "LLM_SCRIPTS_DIR": str(self.scripts),
+                              "LLM_SCRIPT_FILE": "ok.json", "CONFIG_SOURCE": "local"})
+        # Dalszy przebieg zatrzymuje brak sekretów w prywatnym katalogu testu, nie preflight.
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertNotIn("brak pliku skryptu", result.stderr)
+        self.assertIn("brak wymaganych sekretów", result.stderr)
+
+    def test_off_mode_needs_no_script_and_reaches_secrets_check_with_both_remedies_named(self):
+        result = self.run_up({"EVENT_MAP_AI_MODE": "off", "CONFIG_SOURCE": "local"})
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertNotIn("LLM_SCRIPT_FILE", result.stderr)
+        self.assertIn("EVENT_MAP_AI_MODE=off", result.stderr)
+        self.assertIn("EVENT_MAP_AI_MODE=deterministic", result.stderr)
 
 
 if __name__ == "__main__":

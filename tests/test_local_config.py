@@ -440,6 +440,7 @@ class LocalUpTest(unittest.TestCase):
         self.repo = Path(temporary.name)
         (self.repo / "bin").mkdir()
         shutil.copy(REPO / "bin/local-up", self.repo / "bin/local-up")
+        shutil.copy(REPO / "bin/ai-mode.sh", self.repo / "bin/ai-mode.sh")
         self.log = self.repo / "calls.log"
         self.stub("compose", 'echo "compose $*" >> "$LOG"')
         self.stub("seed-synthetic-events", 'echo "seed $*" >> "$LOG"; exit ${STUB_SEED_RC:-0}')
@@ -461,7 +462,8 @@ class LocalUpTest(unittest.TestCase):
 
     def run_up(self, *args, **env):
         environment = {k: v for k, v in os.environ.items()
-                       if not k.startswith(("CONFIG_", "SEED", "PROJECT", "COMPOSE_PROJECT_NAME", "EVENT_MAP_STACK_LOCK"))}
+                       if not k.startswith(("CONFIG_", "SEED", "PROJECT", "COMPOSE_PROJECT_NAME", "EVENT_MAP_STACK_LOCK",
+                                            "EVENT_MAP_AI_MODE", "LLM_"))}
         environment.update({"LOG": str(self.log), "EVENT_MAP_SECRETS_DIR": str(self.repo / "secrets"), **env})
         result = subprocess.run([str(self.repo / "bin/local-up"), *args], cwd=self.repo, env=environment,
                                 capture_output=True, text=True, timeout=30)
@@ -487,6 +489,42 @@ class LocalUpTest(unittest.TestCase):
         self.assertFalse(any(c.startswith("seed") for c in calls))
         self.assertFalse(any("force-recreate" in c for c in calls))
         self.assertIn("SEED=0", result.stdout)
+
+    def test_off_mode_starts_stack_and_skips_synthetic_seed_with_notice(self):
+        for seed in ({}, {"SEED": "1"}):
+            with self.subTest(seed=seed):
+                self.log.unlink(missing_ok=True)
+                result, calls = self.run_up(EVENT_MAP_AI_MODE="off", **seed)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertTrue(any(c.startswith("compose") and "up -d" in c for c in calls))
+                self.assertFalse(any(c.startswith("seed") for c in calls))
+                self.assertIn("EVENT_MAP_AI_MODE=off", result.stdout)
+                self.assertIn("reference-seed", result.stdout)
+
+    def test_off_mode_never_recreates_event_ai_or_qdrant_after_config_change(self):
+        result, calls = self.run_up(EVENT_MAP_AI_MODE="off", STUB_CHANGED="event-ai qdrant next-to-you")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        recreate = [c for c in calls if "force-recreate" in c]
+        self.assertEqual(len(recreate), 1, calls)
+        self.assertIn("next-to-you", recreate[0])
+        self.assertNotIn("event-ai", recreate[0])
+        self.assertNotIn("qdrant", recreate[0])
+
+    def test_off_mode_skips_recreate_when_only_ai_services_changed(self):
+        result, calls = self.run_up(EVENT_MAP_AI_MODE="off", STUB_CHANGED="event-ai")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(any("force-recreate" in c for c in calls), calls)
+
+    def test_default_mode_still_recreates_event_ai_after_config_change(self):
+        result, calls = self.run_up(STUB_CHANGED="event-ai next-to-you")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(any("force-recreate" in c and "event-ai" in c for c in calls), calls)
+
+    def test_deterministic_without_script_stops_before_config_and_compose(self):
+        result, calls = self.run_up(EVENT_MAP_AI_MODE="deterministic", LLM_SCRIPTS_DIR=str(self.repo / "scripts"))
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("LLM_SCRIPT_FILE", result.stderr)
+        self.assertFalse(any(c.startswith(("compose", "seed", "secrets")) or "ensure" in c for c in calls))
 
     def test_oci_failure_stops_before_compose_with_explicit_fallback_hint(self):
         result, calls = self.run_up(STUB_FAIL="1")

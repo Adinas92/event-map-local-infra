@@ -1,21 +1,23 @@
 # Jedno źródło przełącznika profilu deterministycznego AI (ADR 0024, pkt 22).
 # Wczytywane (source) przez bin/compose i bin/secrets; nie uruchamiać wprost.
 #
-# Przełącznik EVENT_MAP_AI_MODE: zmienna procesu (też z `make ... EVENT_MAP_AI_MODE=...`)
-# ma pierwszeństwo przed linią w .env stacku. Pusta wartość lub brak = tryb live (Claude).
+# Przełącznik EVENT_MAP_AI_MODE: deterministic (event-ai ze skryptu), off (stack bez event-ai i Qdrant)
+# albo pusty (tryb live, Claude). Zmienna procesu (też z `make ... EVENT_MAP_AI_MODE=...`)
+# ma pierwszeństwo przed linią w .env stacku.
 # Plik .env jest czytany tylko jako tekst (jedna linia), bez source i bez eval.
 
 ai_mode_repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # Plik .env stacku; EVENT_MAP_ENV_FILE służy testom (izolacja od lokalnego .env).
 ai_mode_env_file="${EVENT_MAP_ENV_FILE:-${ai_mode_repo_dir}/.env}"
 
-# Wypisuje znormalizowaną wartość (strip, lower) albo nic.
-ai_mode_raw() {
-  local value
-  if [[ -n "${EVENT_MAP_AI_MODE+x}" && -n "${EVENT_MAP_AI_MODE//[[:space:]]/}" ]]; then
-    value="${EVENT_MAP_AI_MODE}"
+# Wypisuje wartość ustawienia NAME (strip, bez cudzysłowów) albo nic: niepusta zmienna procesu
+# ma pierwszeństwo przed linią w .env stacku.
+ai_mode_setting() {
+  local name="$1" value
+  if [[ -n "${!name+x}" && -n "${!name//[[:space:]]/}" ]]; then
+    value="${!name}"
   elif [[ -r "${ai_mode_env_file}" ]]; then
-    value="$(sed -n 's/^[[:space:]]*EVENT_MAP_AI_MODE[[:space:]]*=//p' "${ai_mode_env_file}" | tail -n 1)"
+    value="$(sed -n "s/^[[:space:]]*${name}[[:space:]]*=//p" "${ai_mode_env_file}" | tail -n 1)"
     value="${value%%#*}"
     value="${value//\"/}"
     value="${value//\'/}"
@@ -24,19 +26,39 @@ ai_mode_raw() {
   fi
   value="${value#"${value%%[![:space:]]*}"}"
   value="${value%"${value##*[![:space:]]}"}"
-  printf '%s' "${value}" | tr '[:upper:]' '[:lower:]'
+  printf '%s' "${value}"
 }
 
-# Kod wyjścia: 0 = deterministic, 1 = wyłączony, 2 = nieznana wartość (komunikat na stderr).
-ai_mode_is_deterministic() {
+# Wypisuje znormalizowaną wartość trybu (strip, lower) albo nic.
+ai_mode_raw() {
+  ai_mode_setting EVENT_MAP_AI_MODE | tr '[:upper:]' '[:lower:]'
+}
+
+# Wypisuje tryb stacku: deterministic, off (bez event-ai i Qdrant) albo live (Claude, wartość pusta).
+# Kod wyjścia: 0 = rozpoznany tryb, 2 = nieznana wartość (komunikat na stderr, nic na stdout).
+ai_mode_kind() {
   local mode
   mode="$(ai_mode_raw)"
   case "${mode}" in
-    deterministic) return 0 ;;
-    "") return 1 ;;
+    deterministic|off) printf '%s' "${mode}" ;;
+    "") printf 'live' ;;
     *)
-      echo "BLOCKED: nieznana wartość EVENT_MAP_AI_MODE; dozwolone: deterministic albo puste." >&2
+      echo "BLOCKED: nieznana wartość EVENT_MAP_AI_MODE; dozwolone: deterministic, off albo puste." >&2
       return 2
       ;;
   esac
+}
+
+# Kod wyjścia: 0 = deterministic, 1 = inny rozpoznany tryb (live albo off), 2 = nieznana wartość.
+ai_mode_is_deterministic() {
+  local kind
+  kind="$(ai_mode_kind)" || return 2
+  [[ "${kind}" == deterministic ]]
+}
+
+# Kod wyjścia: 0 = off, 1 = inny rozpoznany tryb, 2 = nieznana wartość.
+ai_mode_is_off() {
+  local kind
+  kind="$(ai_mode_kind)" || return 2
+  [[ "${kind}" == off ]]
 }

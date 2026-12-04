@@ -26,13 +26,15 @@ fi
 # shellcheck source=bin/ai-mode.sh
 source "${repo_dir}/bin/ai-mode.sh"
 args=("$@")
-mode_status=0
-ai_mode_is_deterministic || mode_status=$?
-[[ "${mode_status}" == 2 ]] && exit 2
-if [[ "${mode_status}" == 0 ]]; then
+mode="$(ai_mode_kind)" || exit 2
+overlay=""
+case "${mode}" in
+  deterministic) overlay="${repo_dir}/compose.deterministic-ai.yaml" ;;
+  off) overlay="${repo_dir}/compose.no-ai.yaml" ;;
+esac
+if [[ -n "${overlay}" ]]; then
   # Compose nie dołącza plików warunkowo, więc wrapper dokłada nakładkę jako ostatni -f
   # (później wygrywa). Dodanie -f wyłącza autowykrywanie compose.yaml, więc dodajemy go jawnie.
-  overlay="${repo_dir}/compose.deterministic-ai.yaml"
   last_file=-1
   i=0
   while (( i < ${#args[@]} )); do
@@ -46,13 +48,13 @@ if [[ "${mode_status}" == 0 ]]; then
     esac
   done
   if [[ "${oci:-0}" == 1 || "${COMPOSE_FILE:-}" == *compose.oci.yaml* ]]; then
-    echo 'BLOCKED: EVENT_MAP_AI_MODE=deterministic nie łączy się z compose.oci.yaml (override environment mógłby usunąć wybór scripted). Wyłącz przełącznik albo nie używaj nakładki OCI.' >&2
+    echo "BLOCKED: EVENT_MAP_AI_MODE=${mode} nie łączy się z compose.oci.yaml (override environment mógłby zmienić skład albo provider event-ai). Wyłącz przełącznik albo nie używaj nakładki OCI." >&2
     exit 2
   fi
   if (( last_file >= 0 )); then
     args=("${args[@]:0:last_file+1}" -f "${overlay}" ${args[@]+"${args[@]:last_file+1}"})
   else
-    [[ -z "${COMPOSE_FILE:-}" ]] || { echo 'BLOCKED: tryb deterministyczny nie wspiera COMPOSE_FILE bez jawnego -f.' >&2; exit 2; }
+    [[ -z "${COMPOSE_FILE:-}" ]] || { echo "BLOCKED: tryb ${mode} nie wspiera COMPOSE_FILE bez jawnego -f." >&2; exit 2; }
     args=(-f "${repo_dir}/compose.yaml" -f "${overlay}" ${args[@]+"${args[@]}"})
   fi
 fi
