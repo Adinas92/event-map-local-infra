@@ -109,7 +109,11 @@ niezależnych od AI (np. ekrany UI, konta, moderacja).
   `ai-off` (nigdzie niewłączany, więc Compose je pomija), `next-to-you` dostaje
   `AI_SEARCH_ENABLED=false` (HTTP 503 `disabled` zamiast połączenia z `event-ai`) i
   `depends_on.event-ai.required: false`. Wymaga Docker Compose z obsługą `required`
-  (>= 2.20).
+  (>= 2.20). Tryb jest sprawdzony tylko na Docker Compose, nie na `podman-compose`.
+- Przy zmianie konfiguracji sekretów `make up` w tym trybie nie odtwarza `event-ai` ani Qdrant,
+  bo jawnie wskazana usługa wystartowałaby mimo nieaktywnego profilu.
+- Tryb zakłada świeży projekt albo projekt zatrzymany przez `make down` bez przełącznika:
+  działające kontenery `event-ai` i Qdrant z wcześniejszego uruchomienia `up` nie zatrzymuje.
 - `make secrets-check PROFILE=full-ai` wypisuje `SKIP ai-provider`; kontrola rejestru
   wystawcy OAuth LOCAL zostaje.
 - `make up` pomija seed syntetycznych wydarzeń z komunikatem. `reference-seed`

@@ -347,6 +347,12 @@ class LocalUpPreflightTest(IsolatedEnv):
                                       "LLM_SCRIPT_FILE": value})
                 self.assert_blocked(result, "nazwą pliku bez ścieżki")
 
+    def test_empty_process_variable_wins_over_env_file_like_compose(self):
+        (self.scripts / "from-env.json").write_text("{}")
+        self.env_file.write_text("EVENT_MAP_AI_MODE=deterministic\nLLM_SCRIPT_FILE=from-env.json\n")
+        result = self.run_up({"LLM_SCRIPTS_DIR": str(self.scripts), "LLM_SCRIPT_FILE": ""})
+        self.assert_blocked(result, "wymaga LLM_SCRIPT_FILE")
+
     def test_script_file_from_stack_env_file_is_checked_too(self):
         self.env_file.write_text("EVENT_MAP_AI_MODE=deterministic\nLLM_SCRIPT_FILE=from-env.json\n")
         result = self.run_up({"LLM_SCRIPTS_DIR": str(self.scripts)})

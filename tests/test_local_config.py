@@ -501,6 +501,25 @@ class LocalUpTest(unittest.TestCase):
                 self.assertIn("EVENT_MAP_AI_MODE=off", result.stdout)
                 self.assertIn("reference-seed", result.stdout)
 
+    def test_off_mode_never_recreates_event_ai_or_qdrant_after_config_change(self):
+        result, calls = self.run_up(EVENT_MAP_AI_MODE="off", STUB_CHANGED="event-ai qdrant next-to-you")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        recreate = [c for c in calls if "force-recreate" in c]
+        self.assertEqual(len(recreate), 1, calls)
+        self.assertIn("next-to-you", recreate[0])
+        self.assertNotIn("event-ai", recreate[0])
+        self.assertNotIn("qdrant", recreate[0])
+
+    def test_off_mode_skips_recreate_when_only_ai_services_changed(self):
+        result, calls = self.run_up(EVENT_MAP_AI_MODE="off", STUB_CHANGED="event-ai")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(any("force-recreate" in c for c in calls), calls)
+
+    def test_default_mode_still_recreates_event_ai_after_config_change(self):
+        result, calls = self.run_up(STUB_CHANGED="event-ai next-to-you")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(any("force-recreate" in c and "event-ai" in c for c in calls), calls)
+
     def test_deterministic_without_script_stops_before_config_and_compose(self):
         result, calls = self.run_up(EVENT_MAP_AI_MODE="deterministic", LLM_SCRIPTS_DIR=str(self.repo / "scripts"))
         self.assertEqual(result.returncode, 2)

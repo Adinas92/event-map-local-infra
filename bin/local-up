@@ -43,6 +43,8 @@ ai_mode="$(ai_mode_kind)" || { echo 'Stack nie został uruchomiony.' >&2; exit 2
 # Tryb deterministic wymaga istniejącego skryptu: błąd pada tu, zanim ruszy OCI, build albo usługi.
 if (( ! config_only )) && [[ "${ai_mode}" == deterministic ]]; then
   script_file="$(ai_mode_setting LLM_SCRIPT_FILE)"
+  # Ustawiona, ale pusta zmienna procesu wygrywa z .env także w Compose (`${LLM_SCRIPT_FILE:?}` wtedy zawodzi).
+  [[ -z "${LLM_SCRIPT_FILE+x}" ]] || script_file="${LLM_SCRIPT_FILE}"
   scripts_dir="$(ai_mode_setting LLM_SCRIPTS_DIR)"
   scripts_dir="${scripts_dir:-./fixtures/llm-scripts}"
   [[ "${scripts_dir}" == /* ]] || scripts_dir="${repo_dir}/${scripts_dir#./}"
@@ -102,6 +104,15 @@ fi
 }
 
 "${compose[@]}" up -d --build
+if [[ "${ai_mode}" == off && ${#changed[@]} -gt 0 ]]; then
+  # Jawnie wskazana usługa startuje mimo nieaktywnego profilu, więc bez event-ai i Qdrant
+  # nie odtwarzamy ich po zmianie projekcji sekretów (zmiana klucza LLM nie może uruchomić event-ai).
+  kept=()
+  for service in "${changed[@]}"; do
+    [[ "${service}" == event-ai || "${service}" == qdrant ]] || kept+=("${service}")
+  done
+  changed=(${kept[@]+"${kept[@]}"})
+fi
 if (( ${#changed[@]} )); then
   # Zmiana plików w katalogu sekretów nie zmienia konfiguracji Compose: odtwórz te serwisy jawnie.
   echo "Odtwarzam serwisy ze zmienioną konfiguracją: ${changed[*]}"
