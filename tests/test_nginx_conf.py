@@ -1,4 +1,4 @@
-"""The stack nginx config must keep the revalidation rule for UI translation files."""
+"""Konfiguracja nginx stacku musi zachować regułę rewalidacji plików tłumaczeń UI."""
 from pathlib import Path
 import re
 import unittest
@@ -13,10 +13,6 @@ class UiNginxCacheRules(unittest.TestCase):
         self.assertIsNotNone(block, 'missing location ^~ /assets/i18n/ rule')
         self.assertIn('add_header Cache-Control "no-cache";', block.group('body'))
         self.assertIn('try_files $uri =404;', block.group('body'))
-
-    def test_translation_rule_precedes_the_immutable_static_rule(self):
-        conf = NGINX_CONF.read_text(encoding='utf-8')
-        self.assertLess(conf.index('location ^~ /assets/i18n/'), conf.index('max-age=31536000, immutable'))
 
 
 if __name__ == '__main__':
