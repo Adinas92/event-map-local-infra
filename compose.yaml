@@ -191,6 +191,11 @@ services:
       NTY_IMAGE_STORAGE_OCI_REGION: ${NTY_IMAGE_STORAGE_OCI_REGION:-eu-amsterdam-1}
       NTY_IMAGE_STORAGE_OCI_PUBLIC_BASE_URL: ""
       NTY_CORS_ORIGIN_LOCAL_ANGULAR: http://localhost:${NEXT_TO_YOU_UI_PORT:-4200}
+      # Limit żądań GET /ui/v1/events/search na adres klienta (per instancja backendu). Wartości domyślne
+      # są równe application.yml next-to-you; niepoprawna wartość (0, tekst) kończy start backendu, Compose jej nie maskuje.
+      NTY_EVENTS_SEARCH_REQUESTS_PER_WINDOW: ${NTY_EVENTS_SEARCH_REQUESTS_PER_WINDOW:-60}
+      NTY_EVENTS_SEARCH_RATE_WINDOW_SECONDS: ${NTY_EVENTS_SEARCH_RATE_WINDOW_SECONDS:-60}
+      NTY_EVENTS_SEARCH_RATE_MAX_TRACKED_CLIENTS: ${NTY_EVENTS_SEARCH_RATE_MAX_TRACKED_CLIENTS:-10000}
     ports:
       - "${NEXT_TO_YOU_PORT:-8100}:8100"
     volumes:
