@@ -40,6 +40,7 @@ SEQ_FILE = 'queue.seq'
 TICKET_PATTERN = re.compile(r'[0-9]{16}-[0-9]+')
 # Content of a ticket whose start is waiting for memory or a free place among the running stacks.
 GATED = b'gated'
+OPEN = b'open '
 BUSY = 'local stack is busy.'
 POLL_SECONDS = 1.0
 # The resource gate runs docker commands, so the head of the queue re-evaluates it at most this often.
@@ -196,9 +197,8 @@ def _tickets_ahead(name):
 
 
 def _mark_ticket(fd, gated):
-    os.ftruncate(fd, 0)
-    if gated:
-        os.pwrite(fd, GATED, 0)
+    # Fixed width, written in place: a reader never sees a half-written mark.
+    os.pwrite(fd, GATED if gated else OPEN, 0)
 
 
 def _leave_queue(ticket):
@@ -213,12 +213,15 @@ def _leave_queue(ticket):
 def _wait_for_turn(fd, ticket, wait, gate):
     """Return holding the stack lock once this ticket is first, the lock is free and the gate admits the start.
 
-    A start that waits for resources marks its ticket; operations behind it that need no resources, or whose
-    project already runs, do not wait for it, so a blocked start never holds up a `down` or a reload.
+    The head measures the gate without holding the stack lock, so a start that waits for resources never keeps
+    the lock from operations that need none. It marks its ticket: operations behind it that need no resources,
+    or whose project already runs, do not wait for it. A pass older than GATE_SECONDS is measured again once
+    the lock is taken.
     """
     name, ticket_fd = ticket
     deadline = monotonic() + wait if wait > 0 else None
     next_gate = 0.0
+    passed_at = None
     reason = BUSY
     busy = True
     reported = None
@@ -234,20 +237,31 @@ def _wait_for_turn(fd, ticket, wait, gate):
         else:
             skip_gated = gate is None
         ahead = len([state for state in states if not (skip_gated and state == GATED)])
+        check_gate = gate is not None and not skip_gated
         if ahead:
             reason, busy = f'local stack is busy ({ahead} operation(s) queued ahead).', True
-        elif gate is not None and now < next_gate and not skip_gated:
-            pass  # keep the last gate reason until the next evaluation
-        elif _try_lock(fd):
-            reason = gate() if gate is not None else None
-            if reason is None:
-                return
-            busy = False
-            next_gate = monotonic() + GATE_SECONDS
-            _mark_ticket(ticket_fd, True)
-            fcntl.flock(fd, fcntl.LOCK_UN)
         else:
-            reason, busy = BUSY, True
+            if check_gate and passed_at is None and now >= next_gate:
+                reason = gate()
+                next_gate = monotonic() + GATE_SECONDS
+                passed_at = monotonic() if reason is None else None
+                _mark_ticket(ticket_fd, reason is not None)
+                busy = False
+            if check_gate and passed_at is None:
+                pass  # waiting for resources: keep the last reason until the next measurement
+            elif _try_lock(fd):
+                stale = check_gate and monotonic() - passed_at > GATE_SECONDS
+                reason = gate() if gate is not None and (not check_gate or stale) else None
+                if reason is None:
+                    return
+                busy = False
+                passed_at = None
+                next_gate = monotonic() + GATE_SECONDS
+                if check_gate:
+                    _mark_ticket(ticket_fd, True)
+                fcntl.flock(fd, fcntl.LOCK_UN)
+            else:
+                reason, busy = BUSY, True
         if deadline is None or now >= deadline:
             raise StackBusy(reason, busy)
         if reason != reported or now - reported_at >= REPORT_SECONDS:
