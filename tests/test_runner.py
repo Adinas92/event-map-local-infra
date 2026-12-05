@@ -519,6 +519,30 @@ class AiModeTests(InvocationBase):
         self.assertNotIn('/reports/', env['LLM_SCRIPTS_DIR'])
         self.assertEqual(report['aiMode'], {'requested': 'deterministic', 'observed': 'deterministic'})
 
+    def test_start_sets_e2e_search_limit_unless_operator_set_it(self):
+        key = adapter.SEARCH_LIMIT_KEY
+        for preset, expected in ((None, adapter.E2E_SEARCH_REQUESTS_PER_WINDOW), ('', adapter.E2E_SEARCH_REQUESTS_PER_WINDOW), ('7', '7')):
+            with self.subTest(preset=preset), patch.dict(os.environ):
+                os.environ.pop(key, None)
+                if preset is not None:
+                    os.environ[key] = preset
+                self.up_env.clear()
+                shutil.rmtree(self.root / 'reports', ignore_errors=True)
+                code, _report = self.run_adapter(stack_mode='start')
+                self.assertEqual(code, 0)
+                self.assertEqual(self.up_env[0][key], expected)
+
+    def test_existing_stack_keeps_the_operator_search_limit(self):
+        key = adapter.SEARCH_LIMIT_KEY
+        with patch.dict(os.environ):
+            os.environ.pop(key, None)
+            code, _report = self.run_adapter(stack_mode='existing')
+            self.assertEqual(code, 0)
+            self.assertNotIn(key, os.environ)
+
+    def test_e2e_search_limit_value_is_a_positive_integer(self):
+        self.assertGreater(int(adapter.E2E_SEARCH_REQUESTS_PER_WINDOW), 60)
+
     def test_missing_or_other_label_blocks_before_runner(self):
         for label in ('', 'other', '<no value>'):
             with self.subTest(label=label):

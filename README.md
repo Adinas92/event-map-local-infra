@@ -199,6 +199,39 @@ Model embeddingowy `event-ai` jest przy pierwszym starcie pobierany do trwałego
 wolumenu silnika kontenerowego. Kolejne odtworzenia kontenera korzystają z cache i nie pobierają
 modelu ponownie. Healthcheck uwzględnia do 10 minut na ten pierwszy rozruch.
 
+### Limit wyszukiwania tekstowego (LOCAL)
+
+`next-to-you` ogranicza `GET /ui/v1/events/search` do określonej liczby żądań na adres klienta w oknie
+stałym (per instancja backendu); po przekroczeniu odpowiada `429`. Usługa `next-to-you` dostaje
+ustawienia z procesu (lub `.env`), a bez nich wartości aplikacji:
+
+| Zmienna | Domyślnie | Znaczenie |
+| --- | --- | --- |
+| `NTY_EVENTS_SEARCH_REQUESTS_PER_WINDOW` | `60` | żądań na adres klienta w oknie |
+| `NTY_EVENTS_SEARCH_RATE_WINDOW_SECONDS` | `60` | długość okna w sekundach |
+| `NTY_EVENTS_SEARCH_RATE_MAX_TRACKED_CLIENTS` | `10000` | górna granica śledzonych adresów (najdawniej użyty jest zwalniany) |
+
+```bash
+make up                                                  # 60 żądań na 60 s, jak w aplikacji
+make up NTY_EVENTS_SEARCH_REQUESTS_PER_WINDOW=600        # wyższy limit dla serii testów z jednego adresu
+bin/compose config | grep NTY_EVENTS_SEARCH              # wartości, z którymi wstanie backend
+```
+
+Domyślne wartości są równe `application.yml` aplikacji; gdy zmieni się tam domyślna, zmień ją także w
+`compose.yaml`. Compose podstawia wartość domyślną tylko dla zmiennej niezdefiniowanej lub pustej, więc
+`0` albo tekst trafia do aplikacji, a ta odrzuca start (niedodatnia liczba kończy start błędem z nazwą
+właściwości, tekst błędem wiązania liczby); kontener `next-to-you` nie staje się zdrowy, zamiast po cichu
+przyjąć inną wartość. Wartość nie jest tajna, ale nie dodawaj jej do `.env.example`.
+
+Profil E2E: `make test-e2e` przy `STACK_MODE=start` (domyślnym) startuje stack z
+`NTY_EVENTS_SEARCH_REQUESTS_PER_WINDOW=600`, jeśli zmienna procesu (lub `make`) nie ma własnej niepustej wartości. Wartość z `.env`
+liczy się tylko wtedy, gdy zmienna procesu jest pusta: proces ma pierwszeństwo przed `.env`, więc profil ją nadpisze, a własny limit
+dla `make test-e2e` ustaw w poleceniu (`make test-e2e NTY_EVENTS_SEARCH_REQUESTS_PER_WINDOW=120`). Profil obejmuje tylko zestawy
+`make test-e2e` (`entry`, `business`, `discovery`); stack dla pozostałych zestawów (np. `discovery-synthetic`) startuje się ręcznie z tą
+zmienną w `make up`. `STACK_MODE=existing` nie zmienia działającego stacku: ustaw zmienną wcześniej w `make up`. Uzasadnienie wartości
+i przypadek sprawdzający reakcję UI na `429` (osobny stack z obniżonym limitem): README repo
+[event-map-e2e](https://github.com/Adinas92/event-map-e2e), sekcja „Limit wyszukiwania tekstowego i zestaw `search-limit`”.
+
 ## Codzienna praca
 
 ```bash

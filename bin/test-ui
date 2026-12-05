@@ -29,6 +29,11 @@ AI_MODES = ('deterministic', 'live')
 AI_MODE_LABEL = 'com.event-map.ai-mode'
 # Skrypt tur AI z repo E2E; zestawy entry/business/discovery nie wykonują tur AI, więc wystarcza istniejący.
 DETERMINISTIC_SCRIPT = 'ai-specific-event.json'
+# Profil E2E stacku startowanego przez runner: limit żądań GET /ui/v1/events/search na adres klienta (domyślnie 60 na 60 s).
+# Zestaw UI idzie z jednego adresu, więc przy domyślnej wartości przypadki wyszukiwania mogą dostać 429. Wartość jest uzasadniona
+# pomiarem liczby żądań zestawu w oknie (README event-map-e2e, sekcja „Limit wyszukiwania tekstowego i zestaw search-limit”); operator może ją nadpisać.
+SEARCH_LIMIT_KEY = 'NTY_EVENTS_SEARCH_REQUESTS_PER_WINDOW'
+E2E_SEARCH_REQUESTS_PER_WINDOW = '600'
 
 
 class Blocked(Exception):
@@ -99,6 +104,11 @@ def deterministic_stack_env(source):
         raise Blocked('AI_SCRIPT_MISSING')
     return {'EVENT_MAP_AI_MODE': 'deterministic', 'LLM_SCRIPTS_DIR': str(scripts),
             'LLM_SCRIPT_FILE': DETERMINISTIC_SCRIPT}
+
+
+def e2e_search_limit_env(environ):
+    """Zmienne profilu E2E dla limitu wyszukiwania: wartość operatora (niepusta) wygrywa, jak `:-` w compose.yaml."""
+    return {} if environ.get(SEARCH_LIMIT_KEY) else {SEARCH_LIMIT_KEY: E2E_SEARCH_REQUESTS_PER_WINDOW}
 
 
 def observed_ai_mode(engine, compose):
@@ -248,6 +258,7 @@ def run(args):
             # Przy live nic nie wymuszamy: zostaje konfiguracja operatora.
             if args.ai_mode == 'deterministic':
                 os.environ.update(deterministic_stack_env(source))
+            os.environ.update(e2e_search_limit_env(os.environ))
             started = command(compose + ['up', '-d', '--build', *SERVICES], timeout=args.start_timeout, capture=False)
             event('stack-start', 'ok' if started.returncode == 0 else 'failed')
             if started.returncode:
