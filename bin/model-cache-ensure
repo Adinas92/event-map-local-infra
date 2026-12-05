@@ -20,7 +20,8 @@ case "${words[i]:-}" in
   up|run|create|start|restart|watch|scale) ;;
   *) exit 0 ;;
 esac
-volume="$("${repo_dir}/bin/model-cache-name")"
+volume="$("${repo_dir}/bin/model-cache-name")" \
+  || { echo "BLOCKED: nie można ustalić nazwy wolumenu cache modelu." >&2; exit 2; }
 # Pusty wolumen jest nieszkodliwy także w trybie off. Drugi inspect łapie wyścig dwóch startów.
 "${engine}" volume inspect "${volume}" >/dev/null 2>&1 \
   || "${engine}" volume create "${volume}" >/dev/null 2>&1 \
