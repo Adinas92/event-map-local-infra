@@ -245,6 +245,7 @@ make down
 make seed-reference                # ponów seed miast i ról (PROJECT=<projekt>)
 make grant-admin EMAIL=<adres>     # rola ADMIN dla istniejącego konta (PROJECT=<projekt>)
 make test-accounts                 # konta testowe USER i ADMIN dla smoke i Playwright (PROJECT=<projekt>)
+make docker-prune                  # podgląd: nieużywane obrazy projektów event-map-* i stary build cache (nic nie usuwa)
 make test-e2e E2E_REPO=/sciezka/event-map-e2e  # nowa suita entry
 make test-e2e-mocked  # zachowane regresje UI z mockami
 ```
@@ -376,6 +377,37 @@ Usunięcie wolumenów jest chronione jawnym potwierdzeniem:
 ```bash
 make reset CONFIRM=yes
 ```
+
+## Sprzątanie obrazów i build cache
+
+`make docker-prune` pokazuje, co usunąłby, i niczego nie kasuje bez `CONFIRM=yes`.
+Usuwa wyłącznie wypisane zasoby, a obrazów nigdy nie usuwa z `--force`.
+
+```bash
+make docker-prune                                   # podgląd: obrazy event-map-* starsze niż 24 h i cache
+make docker-prune CONFIRM=yes                       # usuń to, co pokazał podgląd
+make docker-prune MIN_AGE_HOURS=72                  # inny próg wieku, całkowite godziny od 1 do 8760
+make docker-prune PROJECT=event-map-<nazwa>         # podgląd obrazów jednego projektu, bez progu wieku (finalize zadania)
+make docker-prune PROJECT=event-map-<nazwa> CONFIRM=yes
+make docker-prune CACHE_ONLY=yes CONFIRM=yes        # tylko nieużywany build cache
+```
+
+Obraz jest usuwany tylko wtedy, gdy zbudował go Compose (etykiety projektu i usługi),
+każdy jego tag to dokładnie `<projekt>-<usługa>` w projekcie `event-map-*`, nie ma
+żadnego innego tagu i nie używa go żaden kontener, także zatrzymany. Obraz z innym tagiem,
+np. współdzielonym `localhost/event-map/postgis:*` albo `localhost/event-map/oauth-local:*`,
+jest pomijany w całości; obrazy bazowe (`node`, `nginx`, `playwright`) nie są rozważane.
+Wiek obrazu liczy się od późniejszego z czasu utworzenia i ostatniego otagowania.
+Podgląd build cache jest szacunkiem (Docker nie ma trybu podglądu dla `builder prune`);
+usuwany jest tylko cache nieużywany od co najmniej progu. Wolumeny obsługuje wyłącznie
+`make reset CONFIRM=yes`. Polecenie nie bierze blokady stacku, bo nie uruchamia Compose. Tuż przed usunięciem
+sprawdza, że tagi nadal wskazują obraz z podglądu (przebudowa w trakcie przenosi tag i taki obraz
+jest pomijany), pojedynczy tag usuwa po ID obrazu, a obraz, który zacznie być używany, Docker
+odmówi usunąć. `PROJECT` ze środowiska powłoki jest ignorowany; tryb projektu włącza tylko jawne
+`PROJECT=<projekt>` w poleceniu. Podgląd cache liczy od ostatniego użycia (przy braku od utworzenia),
+a `builder prune` działa na bieżącym builderze buildx. Obsługiwany jest tylko
+`CONTAINER_ENGINE=docker`. Kody wyjścia: `0` podgląd lub komplet usunięć, `1` część usunięć
+się nie powiodła, `2` błędne wywołanie albo brak dostępu do silnika (nic nie usunięto).
 
 ## Telemetria zużycia Claude Code
 
