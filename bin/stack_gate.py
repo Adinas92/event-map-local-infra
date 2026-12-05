@@ -15,7 +15,7 @@ import sys
 MIN_FREE_KEY = 'EVENT_MAP_STACK_MIN_FREE_MEMORY_GIB'
 MAX_FULL_KEY = 'EVENT_MAP_STACK_MAX_FULL'
 DEFAULT_MIN_FREE_GIB = '3'
-DEFAULT_MAX_FULL = '2'
+DEFAULT_MAX_FULL = '3'
 GIB = 1024 ** 3
 PROJECT_LABEL = 'com.docker.compose.project'
 SERVICE_LABEL = 'com.docker.compose.service'

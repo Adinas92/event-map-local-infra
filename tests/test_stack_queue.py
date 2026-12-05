@@ -282,7 +282,7 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(stack_gate.parse_size('0B'), 0)
         with self.assertRaises(ValueError):
             stack_gate.parse_size('lots')
-        self.assertEqual(stack_gate.settings({}), (3 * GIB, 2))
+        self.assertEqual(stack_gate.settings({}), (3 * GIB, 3))
         self.assertEqual(stack_gate.settings({stack_gate.MIN_FREE_KEY: '2.5', stack_gate.MAX_FULL_KEY: '0'}), (int(2.5 * GIB), 0))
         for key, value in ((stack_gate.MIN_FREE_KEY, 'much'), (stack_gate.MAX_FULL_KEY, '1.5'), (stack_gate.MAX_FULL_KEY, '-1')):
             with self.assertRaises(stack_gate.GateConfigError):
@@ -316,32 +316,42 @@ class GateTests(unittest.TestCase):
         self.assertEqual(idle.calls, [], 'with both checks disabled the engine is not queried')
 
     def test_full_stack_limit_lists_projects_and_counts_a_no_ai_stack_lighter(self):
-        # AC-4: two full stacks fill the default limit; a third gets the list of running projects.
+        # AC-2: three full stacks fill the default limit; a fourth gets the list of running projects.
+        three_full = fake_query(running=stack('alpha') + stack('beta') + stack('gamma'))
+        reason = self.gate(three_full, 'delta')()
+        self.assertIn('stack limit reached: running alpha (full), beta (full), gamma (full)', reason)
+        self.assertIn('EVENT_MAP_STACK_MAX_FULL=3', reason)
+        self.assertIn('delta', reason)
+        # Two full stacks leave room for a third: only the memory check can still hold it back.
         two_full = fake_query(running=stack('alpha') + stack('beta'))
-        reason = self.gate(two_full, 'gamma')()
-        self.assertIn('stack limit reached: running alpha (full), beta (full)', reason)
-        self.assertIn('EVENT_MAP_STACK_MAX_FULL=2', reason)
-        self.assertIn('gamma', reason)
-        # A stack without event-ai counts half: it does not fit next to two full stacks, but fits next to one.
-        self.assertIsNotNone(self.gate(two_full, 'gamma', ai_mode='off')())
-        one_full = fake_query(running=stack('alpha'))
-        self.assertIsNone(self.gate(one_full, 'gamma')())
-        self.assertIsNone(self.gate(fake_query(running=stack('alpha') + stack('beta', ai=False)), 'gamma', ai_mode='off')())
-        self.assertIsNotNone(self.gate(fake_query(running=stack('alpha') + stack('beta', ai=False)), 'gamma')())
-        four_light = fake_query(running=sum((stack(name, ai=False) for name in 'abcd'), []))
-        self.assertIsNotNone(self.gate(four_light, 'e', ai_mode='off')())
-        self.assertIsNone(self.gate(fake_query(running=sum((stack(name, ai=False) for name in 'abc'), [])), 'd', ai_mode='off')())
+        self.assertIsNone(self.gate(two_full, 'gamma')())
+        low_memory = fake_query(memtotal=8 * GIB, used=['5.5GiB'], running=stack('alpha') + stack('beta'))
+        self.assertIn('not enough free engine memory', self.gate(low_memory, 'gamma')())
+        # AC-3: a stack without event-ai counts half. It does not fit next to three full stacks, but fits next to two.
+        self.assertIsNotNone(self.gate(three_full, 'delta', ai_mode='off')())
+        self.assertIsNone(self.gate(two_full, 'gamma', ai_mode='off')())
+        two_full_one_light = fake_query(running=stack('alpha') + stack('beta') + stack('gamma', ai=False))
+        self.assertIsNone(self.gate(two_full_one_light, 'delta', ai_mode='off')())  # 2.5 + 0.5 = 3
+        self.assertIsNotNone(self.gate(two_full_one_light, 'delta')())  # 2.5 + 1 > 3
+        six_light = fake_query(running=sum((stack(name, ai=False) for name in 'abcdef'), []))
+        self.assertIsNotNone(self.gate(six_light, 'g', ai_mode='off')())
+        five_light = fake_query(running=sum((stack(name, ai=False) for name in 'abcde'), []))
+        self.assertIsNone(self.gate(five_light, 'f', ai_mode='off')())
 
     def test_limit_is_configurable_and_ignores_projects_that_are_no_stack(self):
         running = stack('alpha') + stack('beta') + [('event-map-telemetry', 'otel-collector'), ('infra', 'postgres')]
-        self.assertIsNone(self.gate(fake_query(running=running), 'gamma', **{stack_gate.MAX_FULL_KEY: '3'})())
+        self.assertIsNone(self.gate(fake_query(running=running), 'gamma')())
+        self.assertIsNotNone(self.gate(fake_query(running=running), 'gamma', **{stack_gate.MAX_FULL_KEY: '2'})())
         self.assertIsNone(self.gate(fake_query(running=running), 'gamma', **{stack_gate.MAX_FULL_KEY: '0'})())
-        self.assertIsNotNone(self.gate(fake_query(running=running), 'gamma')())
+        three_full = fake_query(running=stack('alpha') + stack('beta') + stack('gamma'))
+        self.assertIsNone(self.gate(three_full, 'delta', **{stack_gate.MAX_FULL_KEY: '4'})())
 
     def test_stack_that_already_runs_is_not_gated(self):
-        query = fake_query(memtotal=2 * GIB, used=['1.9GiB'], running=stack('alpha') + stack('beta'))
-        self.assertIsNone(self.gate(query, 'alpha')())
-        self.assertIsNotNone(self.gate(query, 'gamma')())
+        query = fake_query(memtotal=2 * GIB, used=['1.9GiB'], running=stack('alpha') + stack('beta') + stack('gamma'))
+        self.assertIsNone(self.gate(query, 'alpha')())  # exempt from both the limit (3 + 1 > 3) and the memory check
+        self.assertIn('stack limit reached', self.gate(query, 'delta')())
+        no_limit = fake_query(memtotal=2 * GIB, used=['1.9GiB'], running=stack('alpha') + stack('beta') + stack('gamma'))
+        self.assertIn('not enough free engine memory', self.gate(no_limit, 'delta', **{stack_gate.MAX_FULL_KEY: '0'})())
 
     def test_infrastructure_only_project_is_gated_like_a_new_stack(self):
         query = fake_query(memtotal=2 * GIB, used=['1GiB'], running=[('demo', 'postgres'), ('demo', 'redis')])
@@ -367,7 +377,7 @@ class GateTests(unittest.TestCase):
         self.assertIn('could not be read', gate.notes[0])
 
     def test_projects_are_printed_without_unsafe_characters(self):
-        reason = self.gate(fake_query(running=stack('al\x1b[31mpha') + stack('beta')), 'gamma')()
+        reason = self.gate(fake_query(running=stack('al\x1b[31mpha') + stack('beta') + stack('gamma')), 'delta')()
         self.assertNotIn('\x1b', reason)
 
 
@@ -408,14 +418,18 @@ class CliGateTests(QueueCase):
         self.assertEqual(self.engine_calls(), [])
 
     def test_stack_limit_blocks_with_project_list_and_stops_nothing(self):
-        # AC-4: the running stacks stay up; the call is blocked and lists them.
-        self.set_engine(memtotal=16 * GIB, running=stack('alpha') + stack('beta'))
-        result = self.start('-p', 'gamma', 'up', '-d')
+        # AC-2: the running stacks stay up; the call is blocked and lists them.
+        self.set_engine(memtotal=16 * GIB, running=stack('alpha') + stack('beta') + stack('gamma'))
+        result = self.start('-p', 'delta', 'up', '-d')
         self.assertEqual(result.returncode, 2)
-        self.assertIn('BLOCKED: stack limit reached: running alpha (full), beta (full)', result.stderr)
+        self.assertIn('BLOCKED: stack limit reached: running alpha (full), beta (full), gamma (full)', result.stderr)
+        self.assertIn(f'{stack_gate.MAX_FULL_KEY}=3', result.stderr)
         self.assertEqual(self.engine_calls(), [])
-        off = self.run_cli([sys.executable, HELPER, '--policy', 'compose', '--ai-mode', 'off', 'docker', 'compose', '-p', 'gamma', 'up', '-d'])
+        off = self.run_cli([sys.executable, HELPER, '--policy', 'compose', '--ai-mode', 'off', 'docker', 'compose', '-p', 'delta', 'up', '-d'])
         self.assertEqual(off.returncode, 2)
+        self.set_engine(memtotal=16 * GIB, running=stack('alpha') + stack('beta'))
+        third = self.start('-p', 'gamma', 'up', '-d')
+        self.assertEqual(third.returncode, 0, third.stderr)
         self.set_engine(memtotal=16 * GIB, running=stack('alpha'))
         ok = self.run_cli([sys.executable, HELPER, '--policy', 'compose', '--ai-mode', 'off', 'docker', 'compose', '-p', 'gamma', 'up', '-d'])
         self.assertEqual(ok.returncode, 0, ok.stderr)
@@ -477,11 +491,11 @@ class WrapperQueueTests(QueueCase):
         self.assertEqual(self.engine_calls(), ['compose up -d'])
 
     def test_off_mode_from_the_environment_counts_as_a_lighter_stack(self):
-        self.set_engine(memtotal=16 * GIB, running=stack('alpha') + stack('beta', ai=False))
-        full = self.compose('-p', 'gamma', 'up', '-d')
+        self.set_engine(memtotal=16 * GIB, running=stack('alpha') + stack('beta') + stack('gamma', ai=False))
+        full = self.compose('-p', 'delta', 'up', '-d')
         self.assertEqual(full.returncode, 2)
         self.assertIn('stack limit reached', full.stderr)
-        off = self.compose('-p', 'gamma', 'up', '-d', EVENT_MAP_AI_MODE='off')
+        off = self.compose('-p', 'delta', 'up', '-d', EVENT_MAP_AI_MODE='off')
         self.assertEqual(off.returncode, 0, off.stderr)
 
 
