@@ -370,11 +370,21 @@ założonego przez UI nadaje `make grant-admin`. Szczegóły:
 ### Konta testowe USER i ADMIN
 
 `make test-accounts [PROJECT=<projekt>]` przygotowuje na działającym stacku dwa
-konta do smoke i testów Playwright: zwykłe (`<projekt>.user@example.com`)
-i administratora (`<projekt>.admin@example.com`). Polecenie zakłada konta przez
+konta do smoke i testów Playwright: zwykłe (`event-map.user@example.com`)
+i administratora (`event-map.admin@example.com`). Adresy i hasła są wspólne dla wszystkich
+projektów (zob. niżej). Polecenie zakłada konta przez
 `POST /ui/auth/signup`, potwierdza adresy linkiem z MailHog tego projektu, nadaje
 rolę ADMIN tą samą funkcją co `make grant-admin`, loguje oba konta przez port UI
 i sprawdza dostęp do moderacji (ADMIN 200, USER 403).
+
+Hasło konta jest wyliczane (HMAC-SHA256 z rolą) z jednego klucza lokalnego, a nie
+losowane per projekt. Klucz to plik `.key` (`0600`, tworzony przy pierwszym użyciu)
+w katalogu głównym kont albo wartość zmiennej `EVENT_MAP_TEST_ACCOUNTS_KEY` (ma
+pierwszeństwo, np. gdy klucz pochodzi z zewnętrznego magazynu sekretów). Dzięki temu
+smoke, e2e i taski w dowolnym stacku używają tego samego adresu i hasła, a po
+usunięciu katalogu plik konta jest odtwarzany z klucza. Utrata klucza oznacza nowe
+hasła: konta istniejące w bazie ze starym hasłem kończą się `LOGIN_FAILED` (usuń je albo
+wolumeny projektu). Klucz nigdy nie trafia do repo ani do dowodów.
 
 Hasła i stan sesji trafiają wyłącznie do prywatnego katalogu
 `${EVENT_MAP_TEST_ACCOUNTS_DIR:-${XDG_CONFIG_HOME:-~/.config}/event-map/test-accounts}/<projekt>/`
@@ -388,10 +398,12 @@ Hasła i stan sesji trafiają wyłącznie do prywatnego katalogu
 Wydruk zawiera tylko rolę, adres, ścieżki plików, stan (`created` albo `existing`)
 i kod dostępu do moderacji. Ponowne uruchomienie używa istniejących kont bez
 zmiany hasła i roli. Po `make reset CONFIRM=yes` albo usunięciu wolumenów
-projektu polecenie zakłada konta od nowa z nowym hasłem. Konto bez pliku
-prywatnego, brak MailHog, brak roli `ROLE_ADMIN` w bazie i nieznany projekt
-kończą się kodem `2` i JSON `{"status": "BLOCKED", "reason": ..., "message": ...}`
-przed zmianą w bazie. Katalog projektu usuń ręcznie, gdy projekt nie jest już potrzebny.
+projektu polecenie zakłada konta od nowa z tym samym hasłem. Brakujący plik konta
+jest odtwarzany z klucza; plik z hasłem losowanym per projekt (starszy schemat) jest
+zastępowany. Brak MailHog, brak roli `ROLE_ADMIN` w bazie, uszkodzony klucz
+(`KEY_INVALID`) i nieznany projekt kończą się kodem `2` i JSON
+`{"status": "BLOCKED", "reason": ..., "message": ...}` przed zmianą w bazie.
+Katalog projektu można usunąć w każdej chwili: nic w nim nie jest jedynym źródłem hasła.
 
 Usunięcie wolumenów jest chronione jawnym potwierdzeniem:
 
