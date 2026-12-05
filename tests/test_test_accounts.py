@@ -63,6 +63,8 @@ class FakeHttp:
         if url.endswith('/ui/auth/login'):
             if self.login_status != 200:
                 return self.login_status, headers, b''
+            if body['email'] in self.passwords and self.passwords[body['email']] != body['password']:
+                return 401, headers, b''
             role = 'ADMIN' if '.admin@' in body['email'] else 'USER'
             headers['Set-Cookie'] = f'nty_auth=session-{role}; Path=/; HttpOnly; SameSite=Lax; Max-Age=3600'
             return 200, headers, b'{}'
@@ -114,15 +116,25 @@ class FreshStackTest(AccountsCase):
         self.assertEqual({c['domain'] for c in state['cookies']}, set(ta.COOKIE_HOSTS))
         self.assertTrue(all(c['httpOnly'] and c['sameSite'] == 'Lax' for c in state['cookies']))
 
-    def test_emails_are_synthetic_and_per_project(self):
-        self.assertEqual(ta.account_email(PROJECT, 'ADMIN'), 'event-map-em289.admin@example.com')
+    def test_emails_are_synthetic_and_shared_between_projects(self):
+        self.assertEqual(ta.account_email(PROJECT, 'ADMIN'), 'event-map.admin@example.com')
+        self.assertEqual(ta.account_email('event-map-other', 'ADMIN'), ta.account_email(PROJECT, 'ADMIN'))
         self.assertRegex(ta.account_email(PROJECT, 'USER'), ga.EMAIL_PATTERN)
 
+    def test_password_is_derived_from_the_key_and_the_role(self):
+        key = b'k' * 40
+        self.assertEqual(ta.derive_password(key, 'USER'), ta.derive_password(key, 'USER'))
+        self.assertNotEqual(ta.derive_password(key, 'USER'), ta.derive_password(key, 'ADMIN'))
+        self.assertNotEqual(ta.derive_password(key, 'USER'), ta.derive_password(b'j' * 40, 'USER'))
+        self.assertGreaterEqual(len(ta.derive_password(key, 'USER')), 20)
+
     def test_output_never_contains_password_or_cookie(self):
-        with mock.patch.object(ta.secrets, 'token_urlsafe', return_value=MARKER):
-            result = self.accounts().ensure_all()
+        accounts = self.accounts()
+        result = accounts.ensure_all()
         printed = json.dumps(result)
-        self.assertNotIn(MARKER, printed)
+        for role in ('USER', 'ADMIN'):
+            self.assertNotIn(ta.derive_password(accounts.key, role), printed)
+        self.assertNotIn(accounts.key.decode('utf-8'), printed)
         self.assertNotIn('session-', printed)
         self.assertEqual(set(result[0]), {'role', 'email', 'credentials', 'storageState', 'state', 'moderationStatus'})
 
@@ -151,13 +163,96 @@ class RerunTest(AccountsCase):
         self.assertEqual(len(self.grants), 1)
         self.assertFalse(any(url.endswith('/signup') for _, url, _ in self.http.calls))
 
-    def test_after_volume_removal_accounts_are_created_again_with_new_password(self):
+    def test_after_volume_removal_accounts_are_created_again_with_the_same_password(self):
         self.accounts().ensure_all()
         old = self.creds('admin')['password']
         self.target.users.clear()
         result = self.accounts().ensure_all()
         self.assertEqual([a['state'] for a in result], ['created', 'created'])
-        self.assertNotEqual(self.creds('admin')['password'], old)
+        self.assertEqual(self.creds('admin')['password'], old)
+
+    def test_removed_private_files_are_restored_from_the_key_for_existing_accounts(self):
+        self.accounts().ensure_all()
+        before = {role: self.creds(role) for role in ('user', 'admin')}
+        for role in ('user', 'admin'):
+            (self.directory / f'{role}.json').unlink()
+        result = self.accounts().ensure_all()
+        self.assertEqual([a['state'] for a in result], ['existing', 'existing'])
+        self.assertEqual({role: self.creds(role) for role in ('user', 'admin')}, before)
+        self.assertEqual(oct((self.directory / 'user.json').stat().st_mode & 0o777), '0o600')
+
+    def test_legacy_per_project_credentials_file_is_replaced(self):
+        self.accounts().ensure_all()
+        legacy = {'schemaVersion': 1, 'project': PROJECT, 'role': 'USER',
+                  'email': f'{PROJECT}.user@example.com', 'password': 'x' * 32}
+        ta.write_private(self.directory / 'user.json', legacy)
+        self.accounts().ensure_all()
+        self.assertEqual(self.creds('user')['schemaVersion'], ta.SCHEMA_VERSION)
+        self.assertEqual(self.creds('user')['email'], ta.account_email(PROJECT, 'USER'))
+
+    def test_account_created_with_another_key_is_a_login_failure(self):
+        self.accounts().ensure_all()
+        before = self.creds('user')
+        state_file = self.directory / 'user.storage-state.json'
+        self.assertTrue(state_file.exists())
+        other = ta.Accounts(self.target, self.directory, http=self.http, sleep=lambda _: None,
+                            grant=self.grant, key=b'another-key-' * 4)
+        with self.assertRaises(ta.AccountsError) as caught:
+            other.ensure_all()
+        self.assertEqual(str(caught.exception), 'LOGIN_FAILED')
+        # Plik konta zostaje z hasłem, które działa; nieważny stan sesji znika.
+        self.assertEqual(self.creds('user'), before)
+        self.assertFalse(state_file.exists())
+
+    def test_key_file_is_created_private_and_reused(self):
+        root = Path(self.tmp.name)
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop(ta.KEY_ENV, None)
+            first = ta.account_key(root)
+            self.assertEqual(oct((root / ta.KEY_FILE).stat().st_mode & 0o777), '0o600')
+            self.assertEqual(ta.account_key(root), first)
+            (root / ta.KEY_FILE).chmod(0o644)
+            with self.assertRaises(ta.AccountsError) as caught:
+                ta.account_key(root)
+            self.assertEqual(str(caught.exception), 'KEY_INVALID')
+
+    def test_key_from_environment_wins_over_the_file(self):
+        root = Path(self.tmp.name)
+        value = 'env-key-value-' * 3
+        with mock.patch.dict(os.environ, {ta.KEY_ENV: value}):
+            self.assertEqual(ta.account_key(root), value.encode('utf-8'))
+        self.assertFalse((root / ta.KEY_FILE).exists())
+
+    def test_short_key_from_environment_is_invalid(self):
+        with mock.patch.dict(os.environ, {ta.KEY_ENV: 'a'}):
+            with self.assertRaises(ta.AccountsError) as caught:
+                ta.account_key(Path(self.tmp.name))
+        self.assertEqual(str(caught.exception), 'KEY_INVALID')
+
+    def test_short_or_linked_key_file_is_invalid(self):
+        root = Path(self.tmp.name)
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop(ta.KEY_ENV, None)
+            ta.write_private(root / ta.KEY_FILE, 'too-short')
+            (root / ta.KEY_FILE).write_text('too-short')
+            with self.assertRaises(ta.AccountsError):
+                ta.account_key(root)
+            (root / ta.KEY_FILE).unlink()
+            target = root / 'elsewhere'
+            target.write_text('x' * 64)
+            target.chmod(0o600)
+            (root / ta.KEY_FILE).symlink_to(target)
+            with self.assertRaises(ta.AccountsError) as caught:
+                ta.account_key(root)
+            self.assertEqual(str(caught.exception), 'KEY_INVALID')
+
+    def test_key_created_by_a_parallel_run_is_not_overwritten(self):
+        root = Path(self.tmp.name)
+        path = root / ta.KEY_FILE
+        path.write_text('w' * 64)
+        path.chmod(0o600)
+        ta.create_key_file(path)
+        self.assertEqual(path.read_text(), 'w' * 64)
 
     def test_interrupted_admin_is_completed_on_rerun(self):
         email = ta.account_email(PROJECT, 'ADMIN')
@@ -165,12 +260,6 @@ class RerunTest(AccountsCase):
         self.target.users[email] = (False, False)
         self.accounts().ensure_all()
         self.assertEqual(self.target.users[email], (True, True))
-
-    def test_account_without_private_file_is_blocked(self):
-        self.target.users[ta.account_email(PROJECT, 'USER')] = (True, False)
-        with self.assertRaises(ta.AccountsError) as caught:
-            self.accounts().ensure_all()
-        self.assertEqual(str(caught.exception), 'CREDENTIALS_MISSING')
 
     def test_credentials_file_with_open_permissions_is_rejected(self):
         self.accounts().ensure_all()
@@ -206,13 +295,11 @@ class ErrorTest(AccountsCase):
         accounts = ta.Accounts(self.target, self.directory, http=FakeHttp(self.target))
         self.assertIs(accounts.grant, ga.grant)
 
-    def test_admin_without_file_stops_before_user_is_created(self):
+    def test_existing_admin_without_file_is_restored_and_user_is_created(self):
         self.target.users[ta.account_email(PROJECT, 'ADMIN')] = (True, True)
-        accounts = self.accounts()
-        self.assert_blocked('CREDENTIALS_MISSING', accounts.ensure_all)
-        self.assertEqual(self.http.calls, [])
-        self.assertNotIn(ta.account_email(PROJECT, 'USER'), self.target.users)
-        self.assertEqual(list(self.directory.iterdir()), [])
+        result = self.accounts().ensure_all()
+        self.assertEqual([a['state'] for a in result], ['created', 'existing'])
+        self.assertEqual(self.creds('admin')['password'], ta.derive_password(self.accounts().key, 'ADMIN'))
 
     def test_damaged_admin_file_stops_before_user_is_created(self):
         self.accounts().ensure_all()
@@ -318,14 +405,14 @@ class TargetTest(unittest.TestCase):
         def fake_run(command, **kwargs):
             calls.append((command, kwargs))
             return subprocess.CompletedProcess(command, 0, 'ROLE_ADMIN,ROLE_USER\n'
-                                               'event-map-em289.user@example.com|true|false\n', '')
+                                               f'{ta.account_email(PROJECT, "USER")}|true|false\n', '')
         target = ta.Target('docker', PROJECT, run=fake_run)
         target.postgres = 'a' * 12
         roles, users = target.state()
         self.assertEqual(roles, {'ROLE_ADMIN', 'ROLE_USER'})
-        self.assertEqual(users, {'event-map-em289.user@example.com': (True, False)})
+        self.assertEqual(users, {ta.account_email(PROJECT, 'USER'): (True, False)})
         command, kwargs = calls[0]
-        self.assertIn('user_email=event-map-em289.user@example.com', command)
+        self.assertIn(f'user_email={ta.account_email(PROJECT, "USER")}', command)
         self.assertNotIn('example.com', kwargs['input'])
 
     def test_duplicate_rows_are_ambiguous(self):

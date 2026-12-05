@@ -7,14 +7,19 @@ adresy linkiem z MailHog tego projektu, nadaje rolę ADMIN tą samą funkcją co
 prywatnego katalogu poza repo (katalog 0700, pliki 0600). Wydruk zawiera tylko
 rolę, adres e-mail, ścieżki plików i stan, nigdy hasła ani ciasteczka.
 
-Ponowne uruchomienie używa istniejących kont bez zmiany hasła i roli. Konto bez
-pliku prywatnego albo plik bez konta po usunięciu wolumenów rozstrzyga stan bazy:
-brak konta oznacza nowe konto z nowym hasłem, konto bez pliku kończy się błędem.
-Kontrole celu (projekt, MailHog, role w bazie) poprzedzają każdą zmianę.
+Konta są wspólne dla wszystkich projektów: adres zależy tylko od roli, a hasło jest
+wyliczane (HMAC-SHA256) z jednego klucza lokalnego, więc ten sam adres i hasło działają
+w każdym stacku. Klucz leży w pliku `.key` (0600) w katalogu głównym kont albo pochodzi ze
+zmiennej `EVENT_MAP_TEST_ACCOUNTS_KEY`. Po usunięciu katalogu plik prywatny konta jest
+odtwarzany z klucza, a brak konta w bazie (świeży stack, usunięte wolumeny) oznacza
+założenie konta z tym samym hasłem. Konto w bazie z hasłem z innego klucza kończy się
+`LOGIN_FAILED`. Kontrole celu (projekt, MailHog, role w bazie) poprzedzają każdą zmianę.
 """
 import argparse
 import base64
 import fcntl
+import hashlib
+import hmac
 import json
 import os
 import quopri
@@ -34,8 +39,13 @@ import synthetic_seed as seed
 
 ROOT = seed.ROOT
 ROLES = ('USER', 'ADMIN')
-SCHEMA_VERSION = 1
-PASSWORD_BYTES = 24
+SCHEMA_VERSION = 2
+LEGACY_SCHEMA_VERSIONS = (1,)
+KEY_ENV = 'EVENT_MAP_TEST_ACCOUNTS_KEY'
+KEY_FILE = '.key'
+KEY_MIN_LENGTH = 32
+PASSWORD_LABEL = b'event-map-test-account/v1/'
+PASSWORD_LENGTH = 32
 COOKIE_HOSTS = ('localhost', '127.0.0.1')
 MAIL_WAIT_SECONDS = 30
 TOKEN_PATTERN = re.compile(r'/ui/auth/confirm\?token=([A-Za-z0-9._~%-]{8,512})')
@@ -60,7 +70,6 @@ MESSAGES = {
     'ROLE_USER_MISSING': 'W bazie brak roli ROLE_USER; uruchom make seed-reference dla projektu.',
     'DATABASE_QUERY_FAILED': 'Odczyt kont z bazy projektu nie powiódł się.',
     'ACCOUNT_AMBIGUOUS': 'W bazie jest kilka kont z adresem konta testowego.',
-    'CREDENTIALS_MISSING': 'Konto testowe istnieje, ale brak jego pliku prywatnego; usuń wolumeny projektu.',
     'CREDENTIALS_INVALID': 'Plik prywatny konta jest uszkodzony albo ma uprawnienia inne niż 0600.',
     'PRIVATE_DIR_IN_REPO': 'Katalog kont testowych nie może leżeć w repozytorium.',
     'PRIVATE_DIR_UNAVAILABLE': 'Nie można przygotować prywatnego katalogu kont testowych.',
@@ -68,7 +77,8 @@ MESSAGES = {
     'SIGNUP_FAILED': 'Rejestracja konta testowego została odrzucona.',
     'CONFIRMATION_MAIL_MISSING': 'MailHog nie dostarczył linku potwierdzenia w czasie oczekiwania.',
     'CONFIRMATION_FAILED': 'Potwierdzenie adresu konta testowego zostało odrzucone.',
-    'LOGIN_FAILED': 'Logowanie konta testowego nie powiodło się.',
+    'LOGIN_FAILED': 'Logowanie konta testowego nie powiodło się; hasło konta w bazie może pochodzić z innego klucza (usuń konto albo wolumeny projektu).',
+    'KEY_INVALID': 'Klucz kont testowych jest pusty, ma uprawnienia inne niż 0600 albo jest uszkodzony.',
     'SESSION_COOKIE_MISSING': 'Logowanie nie zwróciło ciasteczka sesji.',
     'USER_HAS_ADMIN_ROLE': 'Konto USER ma rolę ADMIN; usuń wolumeny projektu.',
     'ROLE_CHECK_FAILED': 'Sesja konta nie ma oczekiwanych ról.',
@@ -107,7 +117,51 @@ def default_root():
 
 
 def account_email(project, role):
-    return f'{project}.{role.lower()}@example.com'
+    """Adres wspólny dla wszystkich projektów; parametr project zostaje dla zgodności wywołań."""
+    return f'event-map.{role.lower()}@example.com'
+
+
+def account_key(root):
+    """Klucz z EVENT_MAP_TEST_ACCOUNTS_KEY albo z pliku .key (tworzony przy pierwszym użyciu, 0600)."""
+    configured = os.environ.get(KEY_ENV, '').strip()
+    if configured:
+        if len(configured) < KEY_MIN_LENGTH:
+            raise AccountsError('KEY_INVALID')
+        return configured.encode('utf-8')
+    path = Path(root).expanduser() / KEY_FILE
+    try:
+        if not path.exists() and not path.is_symlink():
+            Path(root).expanduser().mkdir(parents=True, exist_ok=True, mode=0o700)
+            create_key_file(path)
+        if path.is_symlink() or (path.stat().st_mode & 0o777) != 0o600:
+            raise ValueError
+        value = path.read_text(encoding='utf-8').strip()
+        if len(value) < KEY_MIN_LENGTH:
+            raise ValueError
+    except (OSError, ValueError):
+        raise AccountsError('KEY_INVALID') from None
+    return value.encode('utf-8')
+
+
+def create_key_file(path):
+    """Tworzy klucz atomowo i bez nadpisywania: równoległy przebieg zostawia klucz zwycięzcy."""
+    temporary = path.with_name(f'.{path.name}.{os.getpid()}.tmp')
+    temporary.unlink(missing_ok=True)
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    try:
+        with os.fdopen(descriptor, 'w', encoding='utf-8') as handle:
+            handle.write(secrets.token_hex(32))
+        try:
+            os.link(temporary, path)
+        except FileExistsError:
+            pass
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def derive_password(key, role):
+    digest = hmac.new(key, PASSWORD_LABEL + role.encode('ascii'), hashlib.sha256).digest()
+    return base64.urlsafe_b64encode(digest).decode('ascii').rstrip('=')[:PASSWORD_LENGTH]
 
 
 def private_dir(root, project):
@@ -147,6 +201,8 @@ def read_credentials(path, project, role):
         if path.is_symlink() or (path.stat().st_mode & 0o777) != 0o600:
             raise ValueError
         data = json.loads(path.read_text(encoding='utf-8'))
+        if data.get('schemaVersion') in LEGACY_SCHEMA_VERSIONS:
+            return None  # plik z hasłem losowanym per projekt: zastępowany hasłem wyliczanym z klucza
         if (data.get('schemaVersion') != SCHEMA_VERSION or data.get('project') != project
                 or data.get('role') != role or data.get('email') != account_email(project, role)
                 or not isinstance(data.get('password'), str) or len(data['password']) < 20):
@@ -292,8 +348,10 @@ def storage_state(cookies):
 
 
 class Accounts:
-    def __init__(self, target, directory, http=None, sleep=time.sleep, grant=grant_admin.grant):
+    def __init__(self, target, directory, http=None, sleep=time.sleep, grant=grant_admin.grant, key=None):
         self.target, self.directory = target, directory
+        # Klucz kont leży w katalogu głównym, nad katalogiem projektu.
+        self.key = key if key is not None else account_key(Path(directory).parent)
         self.http, self.sleep, self.grant = http or Http(), sleep, grant
 
     def confirmation_token(self, email):
@@ -350,8 +408,6 @@ class Accounts:
         email = account_email(self.target.project, role)
         credentials = read_credentials(self.directory / f'{role.lower()}.json', self.target.project, role)
         account = users.get(email)
-        if account is not None and credentials is None:
-            raise AccountsError('CREDENTIALS_MISSING')
         if role == 'USER' and account is not None and account[1]:
             raise AccountsError('USER_HAS_ADMIN_ROLE')
         return credentials, account
@@ -360,12 +416,17 @@ class Accounts:
         email = account_email(self.target.project, role)
         credentials_path = self.directory / f'{role.lower()}.json'
         state_path = self.directory / f'{role.lower()}.storage-state.json'
-        if account is None:
-            # Brak konta (świeży stack albo usunięte wolumeny): nowe hasło, stary stan sesji jest nieważny.
-            state_path.unlink(missing_ok=True)
+        password = derive_password(self.key, role)
+        rewrite = credentials is None or credentials['password'] != password
+        if rewrite:
+            # Plik prywatny odtwarzany z klucza (usunięty katalog, plik sprzed wspólnych kont albo inny klucz).
             credentials = {'schemaVersion': SCHEMA_VERSION, 'project': self.target.project, 'role': role,
-                           'email': email, 'password': secrets.token_urlsafe(PASSWORD_BYTES)}
-            write_private(credentials_path, credentials)
+                           'email': email, 'password': password}
+        if account is None:
+            # Brak konta (świeży stack albo usunięte wolumeny): to samo hasło, stary stan sesji jest nieważny.
+            if rewrite:
+                write_private(credentials_path, credentials)
+            state_path.unlink(missing_ok=True)
             self.signup(role, email, credentials['password'])
             verified, admin, outcome = False, False, 'created'
         else:
@@ -378,7 +439,15 @@ class Accounts:
                 self.grant(argparse.Namespace(engine=self.target.engine, project=self.target.project, email=email))
             except grant_admin.GrantError as error:
                 raise AccountsError(f'GRANT_{error}') from None
-        cookies = self.login(email, credentials['password'])
+        try:
+            cookies = self.login(email, credentials['password'])
+        except AccountsError as error:
+            if outcome == 'existing' and str(error) == 'LOGIN_FAILED':
+                # Konto w bazie ma hasło z innego klucza: plik konta zostaje, nieważny stan sesji znika.
+                state_path.unlink(missing_ok=True)
+            raise
+        if rewrite and outcome == 'existing':
+            write_private(credentials_path, credentials)
         moderation = self.verify(role, cookies)
         write_private(state_path, storage_state(cookies))
         return {'role': role, 'email': email, 'credentials': str(credentials_path), 'storageState': str(state_path),
