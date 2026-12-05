@@ -224,11 +224,13 @@ właściwości, tekst błędem wiązania liczby); kontener `next-to-you` nie sta
 przyjąć inną wartość. Wartość nie jest tajna, ale nie dodawaj jej do `.env.example`.
 
 Profil E2E: `make test-e2e` przy `STACK_MODE=start` (domyślnym) startuje stack z
-`NTY_EVENTS_SEARCH_REQUESTS_PER_WINDOW=600`, jeśli operator nie ustawił własnej niepustej wartości, bo zestaw UI
-idzie z jednego adresu i przy 60 na 60 s mógłby dostać `429` od własnego limitu. `STACK_MODE=existing` nie zmienia
-działającego stacku: ustaw zmienną wcześniej w `make up`. Uzasadnienie wartości i przypadek sprawdzający reakcję UI
-na `429` (osobny stack z obniżonym limitem): README repo [event-map-e2e](https://github.com/Adinas92/event-map-e2e),
-sekcja „Limit wyszukiwania tekstowego”.
+`NTY_EVENTS_SEARCH_REQUESTS_PER_WINDOW=600`, jeśli zmienna procesu (lub `make`) nie ma własnej niepustej wartości. Wartość z `.env`
+liczy się tylko wtedy, gdy zmienna procesu jest pusta: proces ma pierwszeństwo przed `.env`, więc profil ją nadpisze, a własny limit
+dla `make test-e2e` ustaw w poleceniu (`make test-e2e NTY_EVENTS_SEARCH_REQUESTS_PER_WINDOW=120`). Profil obejmuje tylko zestawy
+`make test-e2e` (`entry`, `business`, `discovery`); stack dla pozostałych zestawów (np. `discovery-synthetic`) startuje się ręcznie z tą
+zmienną w `make up`. `STACK_MODE=existing` nie zmienia działającego stacku: ustaw zmienną wcześniej w `make up`. Uzasadnienie wartości
+i przypadek sprawdzający reakcję UI na `429` (osobny stack z obniżonym limitem): README repo
+[event-map-e2e](https://github.com/Adinas92/event-map-e2e), sekcja „Limit wyszukiwania tekstowego i zestaw `search-limit`”.
 
 ## Codzienna praca
 

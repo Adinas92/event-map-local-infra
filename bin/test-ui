@@ -31,7 +31,7 @@ AI_MODE_LABEL = 'com.event-map.ai-mode'
 DETERMINISTIC_SCRIPT = 'ai-specific-event.json'
 # Profil E2E stacku startowanego przez runner: limit żądań GET /ui/v1/events/search na adres klienta (domyślnie 60 na 60 s).
 # Zestaw UI idzie z jednego adresu, więc przy domyślnej wartości przypadki wyszukiwania mogą dostać 429. Wartość jest uzasadniona
-# pomiarem liczby żądań zestawu w oknie (README event-map-e2e, sekcja „Limit wyszukiwania tekstowego”); operator może ją nadpisać.
+# pomiarem liczby żądań zestawu w oknie (README event-map-e2e, sekcja „Limit wyszukiwania tekstowego i zestaw search-limit”); operator może ją nadpisać.
 SEARCH_LIMIT_KEY = 'NTY_EVENTS_SEARCH_REQUESTS_PER_WINDOW'
 E2E_SEARCH_REQUESTS_PER_WINDOW = '600'
 
