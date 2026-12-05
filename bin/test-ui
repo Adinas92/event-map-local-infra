@@ -133,10 +133,10 @@ def observed_ai_mode(engine, compose):
 
 
 def observed_off_stack(engine, project):
-    """Tryb off z faktów: żaden kontener event-ai ani qdrant projektu nie działa (etykiety Compose, nigdy Config.Env)."""
+    """Tryb off z faktów: projekt nie ma żadnego (także zatrzymanego) kontenera event-ai ani qdrant (etykiety Compose, nigdy Config.Env)."""
     running = []
     for service in AI_SERVICES:
-        result = command([engine, 'ps', '-q', '--filter', f'label=com.docker.compose.project={project}',
+        result = command([engine, 'ps', '-aq', '--filter', f'label=com.docker.compose.project={project}',
                           '--filter', f'label=com.docker.compose.service={service}'])
         if result.returncode:
             raise Blocked('AI_MODE_UNCONFIRMED')
@@ -323,9 +323,9 @@ def run(args):
         event('readiness', 'ready')
         if args.ai_mode == 'off':
             running = observed_off_stack(args.engine, args.project)
-            report['aiMode']['observed'] = 'off' if not running else 'ai-services-running'
+            report['aiMode']['observed'] = 'off' if not running else 'ai-services-present'
             report['aiMode']['absentServices'] = [s for s in AI_SERVICES if s not in running]
-            report['aiMode']['runningServices'] = running
+            report['aiMode']['presentServices'] = running
         else:
             report['aiMode']['observed'] = observed_ai_mode(args.engine, compose)
         confirm_ai_mode(args.ai_mode, report['aiMode']['observed'])
@@ -393,6 +393,8 @@ def run(args):
                 raise Blocked('RUNTIME_CHANGED_DURING_RUN')
             after[service] = runtime_version(args.engine, container_id)
         report['runtimeServicesAfter'] = after
+        if args.ai_mode == 'off' and observed_off_stack(args.engine, args.project):
+            raise Blocked('RUNTIME_CHANGED_DURING_RUN')
         if after != report['runtimeServices']:
             raise Blocked('RUNTIME_CHANGED_DURING_RUN')
         report['status'], report['exitCode'] = assess(suite_report, code, args.suite, expected, args.base_url, args.ai_mode)

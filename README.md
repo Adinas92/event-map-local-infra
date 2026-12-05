@@ -175,8 +175,8 @@ make test-accounts PROJECT=<projekt>
   Miasta i role seeduje `reference-seed` jak zawsze.
 - `make secrets-check PROFILE=full-ai` wypisuje `SKIP ai-provider`; sekrety OAuth
   S2S zostają wymagane.
-- Tryb nie łączy się z `compose.oci.yaml`. Nie jest trybem `make test-e2e`: runner
-  oczekuje kontenera `event-ai`.
+- Tryb nie łączy się z `compose.oci.yaml`. Zestawy e2e bez AI uruchamia na nim
+  `make test-e2e E2E_AI_MODE=off` (sekcja „Tryb AI w `make test-e2e`”).
 - Wynik nie dowodzi niczego o AI ani o wyszukiwaniu wektorowym.
 
 W profilu deterministycznym `make up` sprawdza przed startem, że `LLM_SCRIPT_FILE`
@@ -250,17 +250,17 @@ make test-e2e E2E_AI_MODE=off PROJECT=<projekt>   # stack bez event-ai i Qdrant,
 i nie czyta etykiety trybu `event-ai`. Przed startem stacku sprawdza w `config/suites.json` checkoutu
 E2E zestaw `SUITE`: wymagany `ai: none`, a pole `needsEventAi: true` (dziś `business` i `discovery`:
 wyszukiwanie tekstowe potrzebuje `event-ai` i Qdrant) blokuje go. Tryb stacku adapter mierzy: po readiness
-sprawdza w silniku kontenerów, że w projekcie nie działa żaden kontener usług `event-ai` ani `qdrant`
+sprawdza w silniku kontenerów, że w projekcie nie ma żadnego kontenera (także zatrzymanego) usług `event-ai` ani `qdrant`
 (etykiety Compose, nigdy `Config.Env`). Raport `orchestration.json` ma wtedy
-`aiMode: {requested: off, observed: off, absentServices: [event-ai, qdrant], runningServices: []}`,
+`aiMode: {requested: off, observed: off, absentServices: [event-ai, qdrant], presentServices: []}`,
 `stackServices` bez obu usług i `services.ai: not deployed (ai-mode off)`; komunikat końcowy dopisuje
 `ai-mode off: no AI evidence`. Do kontenera runnera trafia `E2E_AI_MODE=off`, a adapter wymaga, by raport
 suity E2E miał `aiMode.requested: off` (starsze E2E bez tej obsługi daje `BLOCKED`, więc scal najpierw zmianę w
 `event-map-e2e`). PASS w tym trybie nie dowodzi niczego o AI ani o wyszukiwaniu wektorowym; w runtime sprawdzono
-tylko zestaw `entry`. `PROJECT=<projekt>` (opcjonalny, bez niego `event-map-local`) wskazuje Compose project
+tylko zestaw `entry`. Przez `make test-e2e` dostępne są tylko zestawy `entry`, `business` i `discovery` (lista `--suite` adaptera), więc kody `AI_OFF_SUITE_*` adaptera są obroną w głębi; zestaw z AI blokuje też runner E2E (`npm run test:e2e` z `E2E_AI_MODE=off`). `PROJECT=<projekt>` (opcjonalny, bez niego `event-map-local`) wskazuje Compose project
 stacku, np. izolowany stack worktree; bez `PROJECT` `make test-e2e` zawsze celuje w `event-map-local`.
 Projekt wcześniej uruchomiony pełnym stackiem trzeba zatrzymać (`make down` bez trybu), bo `off` nie zatrzymuje
-działających kontenerów `event-ai` i Qdrant (wynik `AI_MODE_MISMATCH`).
+istniejących kontenerów `event-ai` i Qdrant, także zatrzymanych (wynik `AI_MODE_MISMATCH`).
 
 Po `make test-e2e` w trybie domyślnym stack zostaje w trybie `deterministic` (czat AI
 odpowiada ze skryptu); `make up` bez przełącznika przywraca Claude. Stack montuje skrypty z checkoutu `E2E_REPO`, więc wskazuj trwały checkout `event-map-e2e`, a nie worktree zadania, który potem zostanie usunięty.
@@ -277,7 +277,7 @@ nakładka ustawia ją na `deterministic`, brak etykiety oznacza `live`. Raport m
 | --- | --- |
 | `AI_MODE_INVALID` | `E2E_AI_MODE` (albo `--ai-mode`) inne niż `deterministic`, `live` i `off`. |
 | `AI_MODE_UNCONFIRMED` | Żądany `deterministic`, a `event-ai` nie ma etykiety `deterministic` (albo nie da się jej odczytać). |
-| `AI_MODE_MISMATCH` | Żądany `live`, a `event-ai` działa w trybie `deterministic`; albo żądany `off`, a w projekcie działa kontener `event-ai` lub `qdrant`. |
+| `AI_MODE_MISMATCH` | Żądany `live`, a `event-ai` działa w trybie `deterministic`; albo żądany `off`, a w projekcie istnieje kontener `event-ai` lub `qdrant`. |
 | `AI_OFF_SUITE_REQUIRES_AI` | Żądany `off`, a zestaw ma `ai` inne niż `none` (przed startem stacku). |
 | `AI_OFF_SUITE_REQUIRES_EVENT_AI` | Żądany `off`, a zestaw ma `needsEventAi: true` (przed startem stacku). |
 | `SUITE_CONFIG_UNAVAILABLE` | Żądany `off`, a `config/suites.json` checkoutu E2E nie opisuje zestawu. |

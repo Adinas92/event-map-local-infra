@@ -170,6 +170,7 @@ class InvocationBase(unittest.TestCase):
         self.runner_completed = False
         self.ai_label = 'deterministic'
         self.ai_running = []
+        self.ai_started_during_run = []
         self.old_e2e = False
         self.up_env = []
         self.args = type('Args', (), dict(engine='docker', project='isolated', suite='entry',
@@ -206,7 +207,9 @@ class InvocationBase(unittest.TestCase):
         if args[1:2] == ['ps'] and '--filter' in args:
             # Kontenery usług AI projektu wg etykiet Compose (tryb off mierzy ich brak).
             service = args[-1].rsplit('=', 1)[1]
-            output = 'e' * 64 if service in self.ai_running else ''
+            self.assertIn('-aq', args)
+            self.assertIn('label=com.docker.compose.project=' + self.args.project, args)
+            output = 'e' * 64 if service in self.ai_running or (self.runner_completed and service in self.ai_started_during_run) else ''
         if args[:3] == [self.args.engine, 'image', 'inspect']:
             output = 'b' * 40
         elif 'inspect' in args and 'com.event-map.ai-mode' in args[3]:
@@ -595,7 +598,7 @@ class AiModeTests(InvocationBase):
         self.assertNotIn('LLM_SCRIPT_FILE', self.up_env[0])
         up = next(c for c in self.calls if 'up' in c and 'ps' not in c)
         self.assertEqual(up[up.index('--build') + 1:], ['postgres', 'redis', 'mailhog', 'oauth-local', 'next-to-you', 'next-to-you-ui'])
-        self.assertEqual(report['aiMode'], {'requested': 'off', 'observed': 'off', 'absentServices': ['event-ai', 'qdrant'], 'runningServices': []})
+        self.assertEqual(report['aiMode'], {'requested': 'off', 'observed': 'off', 'absentServices': ['event-ai', 'qdrant'], 'presentServices': []})
         self.assertEqual(report['services']['ai'], 'not deployed (ai-mode off)')
         self.assertNotIn('event-ai', report['runtimeServices'])
         self.assertNotIn('qdrant', report['stackServices'])
@@ -652,9 +655,22 @@ class AiModeTests(InvocationBase):
                 self.ai_running = running
                 code, report = self.run_adapter(ai_mode='off')
                 self.assertEqual((code, report['reason']), (2, 'AI_MODE_MISMATCH'))
-                self.assertEqual(report['aiMode']['observed'], 'ai-services-running')
-                self.assertEqual(report['aiMode']['runningServices'], running)
+                self.assertEqual(report['aiMode']['observed'], 'ai-services-present')
+                self.assertEqual(report['aiMode']['presentServices'], running)
                 self.assertFalse(self.runner_started())
+
+    def test_off_detects_ai_service_created_during_the_run(self):
+        self.suite_config = self.off_config()
+        self.ai_started_during_run = ['event-ai']
+        code, report = self.run_adapter(ai_mode='off')
+        self.assertEqual((code, report['reason']), (2, 'RUNTIME_CHANGED_DURING_RUN'))
+
+    def test_off_counts_stopped_ai_containers_as_present(self):
+        self.suite_config = self.off_config()
+        self.ai_running = ['qdrant']
+        code, report = self.run_adapter(ai_mode='off')
+        self.assertEqual((code, report['reason']), (2, 'AI_MODE_MISMATCH'))
+        self.assertTrue(any('-aq' in c for c in self.calls if c[1:2] == ['ps']))
 
     def test_off_with_older_e2e_without_off_support_cannot_pass(self):
         self.suite_config = self.off_config()
