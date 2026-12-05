@@ -2,6 +2,7 @@
 import contextlib
 import io
 import json
+import os
 import subprocess
 import sys
 import unittest
@@ -50,6 +51,7 @@ class FakeEngine:
     def __init__(self, images=(), containers=(), build_cache=(), server_error=None):
         self.images, self.containers, self.build_cache = list(images), list(containers), list(build_cache)
         self.server_error = server_error
+        self.vanished = set()
         self.calls, self.mutations = [], []
 
     def __call__(self, args):
@@ -60,7 +62,12 @@ class FakeEngine:
             return (1, '', 'Cannot connect to the Docker daemon') if self.server_error else (0, '29.5.3\n', '')
         if rest[:2] == ['image', 'ls']:
             return 0, ''.join(f"{item['Id']}\n" for item in self.images), ''
+        if rest[:3] == ['image', 'inspect', '--format']:
+            found = next((item for item in self.images if rest[4] in item['RepoTags'] or rest[4] == item['Id']), None)
+            return (0, f"{found['Id']}\n", '') if found else (1, '', f'Error response from daemon: No such image: {rest[4]}')
         if rest[:2] == ['image', 'inspect']:
+            if any(ident in self.vanished for ident in rest[2:]):
+                return 1, '', f'Error response from daemon: No such image: {rest[2]}'
             return 0, json.dumps([item for item in self.images if item['Id'] in rest[2:]]), ''
         if rest[:3] == ['container', 'ls', '-a']:
             return 0, ''.join(f"c{n}\n" for n in range(len(self.containers))), ''
@@ -77,7 +84,7 @@ class FakeEngine:
         raise AssertionError(f'nieoczekiwane polecenie: {args}')
 
     def remove(self, tags):
-        target = next((item for item in self.images if tags[0] in item['RepoTags']), None)
+        target = next((item for item in self.images if tags[0] in item['RepoTags'] or tags[0] == item['Id']), None)
         if target is None:
             return 1, '', 'Error: No such image'
         if any(c['Image'] == target['Id'] for c in self.containers):
@@ -168,7 +175,7 @@ class ConfirmTests(unittest.TestCase):
         code, out, _ = invoke(engine, '--confirm')
         self.assertEqual(code, 0)
         removed = [tuple(call[2:]) for call in engine.mutations if call[:2] == ['image', 'rm']]
-        self.assertEqual(sorted(removed), [('event-map-em10-event-ai:latest',), ('event-map-em10-next-to-you:latest',)])
+        self.assertEqual(sorted(removed), sorted([(scenario.old_ai['Id'],), (scenario.old_api['Id'],)]))
         listed = [line.split('  ')[1] for line in out.split('Obrazy do usunięcia')[1].split('Pominięte')[0].splitlines() if line.startswith('  ')]
         self.assertEqual(sorted(listed), ['event-map-em10-event-ai:latest', 'event-map-em10-next-to-you:latest'])
         self.assertIn(['builder', 'prune', '--force', '--filter', 'until=24h'], engine.mutations)
@@ -202,7 +209,7 @@ class ConfirmTests(unittest.TestCase):
         original = engine.remove
 
         def flaky(tags):
-            return (1, '', 'Error: image is being used by running container') if 'event-map-em10-event-ai:latest' in tags else original(tags)
+            return (1, '', 'Error: image is being used by running container') if scenario.old_ai['Id'] in tags else original(tags)
 
         engine.remove = flaky
         code, out, _ = invoke(engine, '--confirm')
@@ -257,7 +264,7 @@ class ProjectCleanupTests(unittest.TestCase):
         code, out, _ = invoke(engine, '--project', 'event-map-em20', '--confirm')
         self.assertEqual(code, 0)
         removed = sorted(tuple(call[2:]) for call in engine.mutations)
-        self.assertEqual(removed, [('event-map-em20-event-ai:latest',), ('event-map-em20-next-to-you:latest',)])
+        self.assertEqual(removed, sorted([(old_own['Id'],), (young_own['Id'],)]))
         remaining = {tag for item in engine.images for tag in item['RepoTags']}
         self.assertTrue(set(SHARED) <= remaining)
         self.assertIn('event-map-em20-next-to-you-ui:latest', remaining)
@@ -270,7 +277,7 @@ class ProjectCleanupTests(unittest.TestCase):
         code, out, _ = invoke(engine, '--project', 'event-map-em10', '--confirm')
         self.assertEqual(code, 0)
         removed = sorted(tuple(call[2:]) for call in engine.mutations)
-        self.assertEqual(removed, [('event-map-em10-event-ai:latest',), ('event-map-em10-next-to-you:latest',)])
+        self.assertEqual(removed, sorted([(scenario.old_ai['Id'],), (scenario.old_api['Id'],)]))
         self.assertIn('event-map-em10-postgres:latest', out)  # pominięty, bo ma też tag współdzielony
         self.assertIn(SHARED[0], {tag for item in engine.images for tag in item['RepoTags']})
 
@@ -288,6 +295,92 @@ class ProjectCleanupTests(unittest.TestCase):
                 self.assertEqual(code, 2)
                 self.assertIn('PROJECT', err)
                 self.assertEqual(engine.calls, [])
+
+
+class RaceTests(unittest.TestCase):
+    """Przebudowa projektu w trakcie sprzątania nie może kosztować nowego obrazu."""
+
+    def scenario(self):
+        scenario = Scenario()
+        tag = 'event-map-em10-event-ai:latest'
+        newcomer = image([tag], 'event-map-em10', 'event-ai', age=0, ident='sha256:' + 'd' * 64)
+        return scenario, scenario.engine(), newcomer, tag
+
+    def test_tag_moved_before_removal_is_skipped(self):
+        scenario, engine, newcomer, tag = self.scenario()
+        runner_calls = []
+
+        def once(args):  # przenosi tag dokładnie po planowaniu: przy pierwszym sprawdzeniu `--format`
+            if args[1:4] == ['image', 'inspect', '--format'] and not runner_calls:
+                runner_calls.append(args)
+                old = next(item for item in engine.images if tag in item['RepoTags'])
+                old['RepoTags'] = []
+                engine.images.append(newcomer)
+            return engine(args)
+
+        out = io.StringIO()
+        code = dp.main(['--confirm'], runner=once, now=NOW, out=lambda text='': out.write(f'{text}\n'))
+        self.assertEqual(code, 0)
+        self.assertIn('pominięto: event-map-em10-event-ai:latest', out.getvalue())
+        self.assertIn(newcomer, engine.images)
+        self.assertNotIn(newcomer['Id'], [arg for call in engine.mutations for arg in call])
+
+    def test_tag_moved_after_check_removes_only_the_old_image(self):
+        scenario, engine, newcomer, tag = self.scenario()
+
+        def late(args):  # przenosi tag tuż przed `image rm`
+            if args[1:3] == ['image', 'rm'] and scenario.old_ai['Id'] in args:
+                old = next(item for item in engine.images if tag in item['RepoTags'])
+                old['RepoTags'] = []
+                engine.images.append(newcomer)
+            return engine(args)
+
+        code = dp.main(['--confirm'], runner=late, now=NOW, out=lambda text='': None)
+        self.assertEqual(code, 0)
+        self.assertIn(newcomer, engine.images)
+        self.assertEqual(newcomer['RepoTags'], [tag])
+        self.assertNotIn(scenario.old_ai, engine.images)
+
+    def test_image_with_several_project_tags_is_removed_by_tags(self):
+        scenario = Scenario()
+        multi = image(['event-map-em30-event-ai:latest', 'event-map-em30-event-ai:v1'], 'event-map-em30', 'event-ai', age=100,
+                      ident='sha256:' + 'e' * 64)
+        engine = FakeEngine([*scenario.images, multi], scenario.containers, [])
+        code, _, _ = invoke(engine, '--confirm')
+        self.assertEqual(code, 0)
+        self.assertIn(['image', 'rm', 'event-map-em30-event-ai:latest', 'event-map-em30-event-ai:v1'], engine.mutations)
+
+    def test_object_vanishing_between_list_and_inspect_is_tolerated(self):
+        scenario = Scenario()
+        engine = scenario.engine()
+        engine.vanished = {scenario.old_ai['Id']}
+        code, out, _ = invoke(engine, '--confirm')
+        self.assertEqual(code, 0)
+        self.assertIn('event-map-em10-next-to-you:latest', out)
+        self.assertNotIn('event-map-em10-event-ai:latest  ', out)
+
+
+class ContainerReferenceTests(unittest.TestCase):
+    def test_container_configured_with_image_id_protects_the_image(self):
+        scenario = Scenario()
+        short = scenario.old_ai['Id'].removeprefix('sha256:')[:12]
+        for reference in (short, scenario.old_ai['Id'], scenario.old_ai['Id'].removeprefix('sha256:')):
+            with self.subTest(reference=reference[:20]):
+                holder = {'Name': '/holder', 'Image': 'sha256:' + '0' * 64, 'Config': {'Image': reference}}
+                engine = FakeEngine(scenario.images, [holder], [])
+                code, out, _ = invoke(engine, '--confirm')
+                self.assertEqual(code, 0)
+                self.assertNotIn(scenario.old_ai['Id'], [arg for call in engine.mutations for arg in call])
+                self.assertIn('event-map-em10-event-ai:latest: używany przez kontener (holder)', out)
+
+    def test_compose_labeled_image_with_only_a_shared_tag_is_untouched(self):
+        postgis = image([SHARED[0]], 'event-map-em10', 'postgres', age=500, ident='sha256:' + '9' * 64)
+        engine = FakeEngine([postgis, project_image('event-map-em10', 'event-ai', age=100)], [], [])
+        for argv in (['--project', 'event-map-em10', '--confirm'], ['--confirm']):
+            code, _, _ = invoke(engine, *argv)
+            self.assertEqual(code, 0)
+        self.assertIn(postgis, engine.images)
+        self.assertNotIn(SHARED[0], [arg for call in engine.mutations for arg in call])
 
 
 class CacheOnlyTests(unittest.TestCase):
@@ -356,6 +449,20 @@ class WiringTests(unittest.TestCase):
         self.assertNotIn('--confirm', self.make('CONFIRM=no'))
         self.assertNotIn('--confirm', self.make('CONFIRM=YES'))
         self.assertIn('--min-age-hours "24"', self.make())
+
+    def test_only_exact_yes_confirms(self):
+        for value in ('no yes', 'yes no', 'yess', 'Yes', ''):
+            with self.subTest(value=value):
+                self.assertNotIn('--confirm', self.make(f'CONFIRM={value}'))
+                self.assertNotIn('--cache-only', self.make(f'CACHE_ONLY={value}'))
+
+    def test_project_from_shell_environment_is_ignored(self):
+        env = {**os.environ, 'PROJECT': 'event-map-local'}
+        done = subprocess.run(['make', '-n', 'docker-prune'], cwd=REPO, capture_output=True, text=True, check=True, env=env)
+        self.assertIn('--project ""', done.stdout)
+        explicit = subprocess.run(['make', '-n', 'docker-prune', 'PROJECT=event-map-em1'], cwd=REPO, capture_output=True,
+                                  text=True, check=True, env=env)
+        self.assertIn('--project "event-map-em1"', explicit.stdout)
 
     def test_make_target_passes_variables(self):
         command = self.make('CONFIRM=yes', 'MIN_AGE_HOURS=48', 'PROJECT=event-map-em1')

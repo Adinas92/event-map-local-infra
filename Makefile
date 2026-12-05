@@ -71,8 +71,9 @@ down:
 # (domyślnie 24) i nieużywany build cache. PROJECT=<projekt> sprząta obrazy jednego projektu bez progu wieku
 # (finalize), CACHE_ONLY=yes tylko cache. Nigdy nie dotyka tagów spoza <projekt>-<usługa> ani wolumenów.
 MIN_AGE_HOURS ?=24
+# PROJECT ze środowiska powłoki jest ignorowany: tryb projektu włącza tylko jawne PROJECT=<projekt> w poleceniu.
 docker-prune:
-	@./bin/docker-prune --engine "$(CONTAINER_ENGINE)" --min-age-hours "$(MIN_AGE_HOURS)" --project "$(PROJECT)" $(if $(filter yes,$(CACHE_ONLY)),--cache-only) $(if $(filter yes,$(CONFIRM)),--confirm)
+	@./bin/docker-prune --engine "$(CONTAINER_ENGINE)" --min-age-hours "$(MIN_AGE_HOURS)" --project "$(if $(filter-out environment,$(origin PROJECT)),$(PROJECT))" $(if $(findstring x$(CACHE_ONLY)x,xyesx),--cache-only) $(if $(findstring x$(CONFIRM)x,xyesx),--confirm)
 
 reset:
 	@test "$(CONFIRM)" = "yes" || (echo "Odmowa: użyj 'make reset CONFIRM=yes', aby usunąć lokalne wolumeny."; exit 1)

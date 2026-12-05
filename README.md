@@ -348,7 +348,7 @@ make reset CONFIRM=yes
 ## Sprzątanie obrazów i build cache
 
 `make docker-prune` pokazuje, co usunąłby, i niczego nie kasuje bez `CONFIRM=yes`.
-Usuwa wyłącznie wypisane zasoby i nigdy nie używa `--force`.
+Usuwa wyłącznie wypisane zasoby, a obrazów nigdy nie usuwa z `--force`.
 
 ```bash
 make docker-prune                                   # podgląd: obrazy event-map-* starsze niż 24 h i cache
@@ -367,8 +367,12 @@ jest pomijany w całości; obrazy bazowe (`node`, `nginx`, `playwright`) nie są
 Wiek obrazu liczy się od późniejszego z czasu utworzenia i ostatniego otagowania.
 Podgląd build cache jest szacunkiem (Docker nie ma trybu podglądu dla `builder prune`);
 usuwany jest tylko cache nieużywany od co najmniej progu. Wolumeny obsługuje wyłącznie
-`make reset CONFIRM=yes`. Polecenie nie bierze blokady stacku, bo nie uruchamia Compose:
-obraz, który zacznie być używany w trakcie, Docker odmówi usunąć. Obsługiwany jest tylko
+`make reset CONFIRM=yes`. Polecenie nie bierze blokady stacku, bo nie uruchamia Compose. Tuż przed usunięciem
+sprawdza, że tagi nadal wskazują obraz z podglądu (przebudowa w trakcie przenosi tag i taki obraz
+jest pomijany), pojedynczy tag usuwa po ID obrazu, a obraz, który zacznie być używany, Docker
+odmówi usunąć. `PROJECT` ze środowiska powłoki jest ignorowany; tryb projektu włącza tylko jawne
+`PROJECT=<projekt>` w poleceniu. Podgląd cache liczy od ostatniego użycia (przy braku od utworzenia),
+a `builder prune` działa na bieżącym builderze buildx. Obsługiwany jest tylko
 `CONTAINER_ENGINE=docker`. Kody wyjścia: `0` podgląd lub komplet usunięć, `1` część usunięć
 się nie powiodła, `2` błędne wywołanie albo brak dostępu do silnika (nic nie usunięto).
 

@@ -104,9 +104,20 @@ def validate_hours(raw):
 
 
 def _inspect_all(engine, kind, ids):
+    """Inspekcja partiami; obiekt, który zniknął między listą a inspekcją, jest pomijany."""
     items = []
     for start in range(0, len(ids), INSPECT_CHUNK):
-        items.extend(json.loads(engine.call(kind, 'inspect', *ids[start:start + INSPECT_CHUNK])) or [])
+        chunk = ids[start:start + INSPECT_CHUNK]
+        code, out, _ = engine.try_call(kind, 'inspect', *chunk)
+        if code == 0:
+            items.extend(json.loads(out) or [])
+            continue
+        for ident in chunk:
+            code, out, err = engine.try_call(kind, 'inspect', ident)
+            if code == 0:
+                items.extend(json.loads(out) or [])
+            elif 'No such' not in err:
+                raise UsageError(f"{engine.name} {kind} inspect: {_first_line(err) or f'kod {code}'}")
     return items
 
 
@@ -178,8 +189,18 @@ def classify_image(image, used_ids, used_refs, now, min_age_hours, project):
         age_hours = int((now - max(stamps)).total_seconds() // 3600)
         if age_hours < min_age_hours:
             return ('skip', label, f'młodszy niż próg ({age_hours} h)')
-    return ('candidate', {'tags': tags, 'id': (image.get('Id') or '').removeprefix('sha256:')[:12],
+    return ('candidate', {'tags': tags, 'full_id': image.get('Id') or '',
+                          'id': (image.get('Id') or '').removeprefix('sha256:')[:12],
                           'size': int(image.get('Size') or 0), 'age_hours': age_hours})
+
+
+def still_planned(engine, item):
+    """Tuż przed usunięciem: każdy tag nadal wskazuje obraz z planu (build mógł go przenieść)."""
+    for tag in item['tags']:
+        code, out, _ = engine.try_call('image', 'inspect', '--format', '{{.Id}}', tag)
+        if code != 0 or out.strip() != item['full_id']:
+            return False
+    return True
 
 
 def plan_images(engine, now, min_age_hours, project):
@@ -204,7 +225,7 @@ def plan_cache(engine, now, min_age_hours):
             continue
         if (record.get('CacheType') or record.get('Type') or '') in IGNORED_CACHE_TYPES:
             continue
-        used = parse_time(record.get('LastUsedAt'))
+        used = parse_time(record.get('LastUsedAt')) or parse_time(record.get('CreatedAt'))
         if used is None or (now - used).total_seconds() < min_age_hours * 3600:
             continue
         entries += 1
@@ -262,12 +283,18 @@ def run(argv, runner, now, say):
 
     failures = 0
     for item in candidates:
-        code, _, err = engine.try_call('image', 'rm', *item['tags'])
+        label = ', '.join(item['tags'])
+        if not still_planned(engine, item):
+            say(f'pominięto: {label}: tag wskazuje już inny obraz albo zniknął (zmiana w trakcie)')
+            continue
+        # Jeden tag: usuwanie po pełnym ID, więc przeniesiony w międzyczasie tag nie zabierze nowego obrazu.
+        target = [item['full_id']] if len(item['tags']) == 1 else item['tags']
+        code, _, err = engine.try_call('image', 'rm', *target)
         if code == 0:
-            say(f'usunięto: {", ".join(item["tags"])}')
+            say(f'usunięto: {label}')
         else:
             failures += 1
-            say(f'BŁĄD: {", ".join(item["tags"])}: {_first_line(err) or f"kod {code}"}')
+            say(f'BŁĄD: {label}: {_first_line(err) or f"kod {code}"}')
     if with_cache and cache_entries:
         code, out, err = engine.try_call('builder', 'prune', '--force', '--filter', f'until={min_age}h')
         if code == 0:
