@@ -215,8 +215,8 @@ def _wait_for_turn(fd, ticket, wait, gate):
 
     The head measures the gate without holding the stack lock, so a start that waits for resources never keeps
     the lock from operations that need none. It marks its ticket: operations behind it that need no resources,
-    or whose project already runs, do not wait for it. A pass older than GATE_SECONDS is measured again once
-    the lock is taken.
+    or whose project already runs, do not wait for it. A pass measured before the lock was free is measured again
+    once the lock is taken.
     """
     name, ticket_fd = ticket
     deadline = monotonic() + wait if wait > 0 else None
@@ -241,17 +241,19 @@ def _wait_for_turn(fd, ticket, wait, gate):
         if ahead:
             reason, busy = f'local stack is busy ({ahead} operation(s) queued ahead).', True
         else:
+            measured = False
             if check_gate and passed_at is None and now >= next_gate:
                 reason = gate()
                 next_gate = monotonic() + GATE_SECONDS
                 passed_at = monotonic() if reason is None else None
+                measured = passed_at is not None
                 _mark_ticket(ticket_fd, reason is not None)
                 busy = False
             if check_gate and passed_at is None:
                 pass  # waiting for resources: keep the last reason until the next measurement
             elif _try_lock(fd):
-                stale = check_gate and monotonic() - passed_at > GATE_SECONDS
-                reason = gate() if gate is not None and (not check_gate or stale) else None
+                # A pass measured in an earlier iteration may predate the start of the operation that held the lock.
+                reason = gate() if gate is not None and not (check_gate and measured) else None
                 if reason is None:
                     return
                 busy = False

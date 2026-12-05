@@ -202,6 +202,36 @@ class BlockedStartTests(QueueCase):
         self.assertEqual(head.returncode, 0, stderr)
         self.assertEqual(self.engine_calls(), ['compose exec web true', 'compose -p new up -d'])
 
+    def test_a_start_waiting_for_resources_does_not_hold_the_stack_lock(self):
+        self.blocked_head('-p', 'new', 'up', '-d')
+        for _ in range(20):
+            self.assertTrue(self.lock_is_free())
+            time.sleep(0.25)
+
+    def test_pass_measured_while_the_lock_was_busy_is_measured_again_under_the_lock(self):
+        # Memory is enough while another operation holds the lock; it drops before that operation ends.
+        self.set_engine(memtotal=8 * GIB)
+        holder = self.hold_lock(6)
+        head = self.spawn([sys.executable, HELPER, '--policy', 'compose', '--ai-mode', 'live', 'docker', 'compose', '-p', 'new', 'up', '-d'],
+                          **{stack_lock_module.WAIT_KEY: '120'})
+        self.wait_for_tickets(1)
+        time.sleep(1.5)  # the head has measured and passed
+        self.set_engine(memtotal=4 * GIB, used=['2GiB'])
+        holder.communicate(timeout=30)
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            tickets = self.tickets()
+            if tickets and (self.lock_dir / 'queue' / tickets[0]).read_bytes() == b'gated':
+                break
+            time.sleep(0.1)
+        else:
+            self.fail('the head did not return to waiting for resources')
+        self.assertEqual(self.engine_calls(), [])
+        self.set_engine(memtotal=8 * GIB)
+        _, stderr = head.communicate(timeout=60)
+        self.assertEqual(head.returncode, 0, stderr)
+        self.assertEqual(self.engine_calls(), ['compose -p new up -d'])
+
     def test_reload_of_a_running_stack_passes_a_start_that_waits_for_memory(self):
         head = self.blocked_head('-p', 'new', 'up', '-d')
         self.set_engine(memtotal=4 * GIB, used=['2GiB'], running=stack('mine'))
