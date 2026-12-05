@@ -129,10 +129,12 @@ class FreshStackTest(AccountsCase):
         self.assertGreaterEqual(len(ta.derive_password(key, 'USER')), 20)
 
     def test_output_never_contains_password_or_cookie(self):
-        with mock.patch.object(ta.secrets, 'token_urlsafe', return_value=MARKER):
-            result = self.accounts().ensure_all()
+        accounts = self.accounts()
+        result = accounts.ensure_all()
         printed = json.dumps(result)
-        self.assertNotIn(MARKER, printed)
+        for role in ('USER', 'ADMIN'):
+            self.assertNotIn(ta.derive_password(accounts.key, role), printed)
+        self.assertNotIn(accounts.key.decode('utf-8'), printed)
         self.assertNotIn('session-', printed)
         self.assertEqual(set(result[0]), {'role', 'email', 'credentials', 'storageState', 'state', 'moderationStatus'})
 
@@ -190,11 +192,17 @@ class RerunTest(AccountsCase):
 
     def test_account_created_with_another_key_is_a_login_failure(self):
         self.accounts().ensure_all()
+        before = self.creds('user')
+        state_file = self.directory / 'user.storage-state.json'
+        self.assertTrue(state_file.exists())
         other = ta.Accounts(self.target, self.directory, http=self.http, sleep=lambda _: None,
                             grant=self.grant, key=b'another-key-' * 4)
         with self.assertRaises(ta.AccountsError) as caught:
             other.ensure_all()
         self.assertEqual(str(caught.exception), 'LOGIN_FAILED')
+        # Plik konta zostaje z hasłem, które działa; nieważny stan sesji znika.
+        self.assertEqual(self.creds('user'), before)
+        self.assertFalse(state_file.exists())
 
     def test_key_file_is_created_private_and_reused(self):
         root = Path(self.tmp.name)
@@ -210,9 +218,41 @@ class RerunTest(AccountsCase):
 
     def test_key_from_environment_wins_over_the_file(self):
         root = Path(self.tmp.name)
-        with mock.patch.dict(os.environ, {ta.KEY_ENV: 'env-key-value'}):
-            self.assertEqual(ta.account_key(root), b'env-key-value')
+        value = 'env-key-value-' * 3
+        with mock.patch.dict(os.environ, {ta.KEY_ENV: value}):
+            self.assertEqual(ta.account_key(root), value.encode('utf-8'))
         self.assertFalse((root / ta.KEY_FILE).exists())
+
+    def test_short_key_from_environment_is_invalid(self):
+        with mock.patch.dict(os.environ, {ta.KEY_ENV: 'a'}):
+            with self.assertRaises(ta.AccountsError) as caught:
+                ta.account_key(Path(self.tmp.name))
+        self.assertEqual(str(caught.exception), 'KEY_INVALID')
+
+    def test_short_or_linked_key_file_is_invalid(self):
+        root = Path(self.tmp.name)
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop(ta.KEY_ENV, None)
+            ta.write_private(root / ta.KEY_FILE, 'too-short')
+            (root / ta.KEY_FILE).write_text('too-short')
+            with self.assertRaises(ta.AccountsError):
+                ta.account_key(root)
+            (root / ta.KEY_FILE).unlink()
+            target = root / 'elsewhere'
+            target.write_text('x' * 64)
+            target.chmod(0o600)
+            (root / ta.KEY_FILE).symlink_to(target)
+            with self.assertRaises(ta.AccountsError) as caught:
+                ta.account_key(root)
+            self.assertEqual(str(caught.exception), 'KEY_INVALID')
+
+    def test_key_created_by_a_parallel_run_is_not_overwritten(self):
+        root = Path(self.tmp.name)
+        path = root / ta.KEY_FILE
+        path.write_text('w' * 64)
+        path.chmod(0o600)
+        ta.create_key_file(path)
+        self.assertEqual(path.read_text(), 'w' * 64)
 
     def test_interrupted_admin_is_completed_on_rerun(self):
         email = ta.account_email(PROJECT, 'ADMIN')

@@ -384,7 +384,12 @@ pierwszeństwo, np. gdy klucz pochodzi z zewnętrznego magazynu sekretów). Dzi�
 smoke, e2e i taski w dowolnym stacku używają tego samego adresu i hasła, a po
 usunięciu katalogu plik konta jest odtwarzany z klucza. Utrata klucza oznacza nowe
 hasła: konta istniejące w bazie ze starym hasłem kończą się `LOGIN_FAILED` (usuń je albo
-wolumeny projektu). Klucz nigdy nie trafia do repo ani do dowodów.
+wolumeny projektu); tak działa też rotacja klucza (usuń `.key` albo zmień zmienną, potem
+wolumeny projektów). Klucz musi mieć co najmniej 32 znaki (krótszy to `KEY_INVALID`). Wspólne
+hasło wymaga tego samego katalogu głównego kont albo tej samej zmiennej klucza. Klucz i konta
+służą wyłącznie lokalnym stackom: nie ustawiaj go dla DEV ani środowisk wspólnych, nie wpisuj do
+`.env`, logów ani dowodów. Porty stacku są domyślnie dostępne w sieci lokalnej, więc hasło ADMIN
+jest wspólne dla stacków tej maszyny.
 
 Hasła i stan sesji trafiają wyłącznie do prywatnego katalogu
 `${EVENT_MAP_TEST_ACCOUNTS_DIR:-${XDG_CONFIG_HOME:-~/.config}/event-map/test-accounts}/<projekt>/`

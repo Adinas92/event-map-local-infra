@@ -43,6 +43,7 @@ SCHEMA_VERSION = 2
 LEGACY_SCHEMA_VERSIONS = (1,)
 KEY_ENV = 'EVENT_MAP_TEST_ACCOUNTS_KEY'
 KEY_FILE = '.key'
+KEY_MIN_LENGTH = 32
 PASSWORD_LABEL = b'event-map-test-account/v1/'
 PASSWORD_LENGTH = 32
 COOKIE_HOSTS = ('localhost', '127.0.0.1')
@@ -69,7 +70,6 @@ MESSAGES = {
     'ROLE_USER_MISSING': 'W bazie brak roli ROLE_USER; uruchom make seed-reference dla projektu.',
     'DATABASE_QUERY_FAILED': 'Odczyt kont z bazy projektu nie powiódł się.',
     'ACCOUNT_AMBIGUOUS': 'W bazie jest kilka kont z adresem konta testowego.',
-    'CREDENTIALS_MISSING': 'Konto testowe istnieje, ale brak jego pliku prywatnego; usuń wolumeny projektu.',
     'CREDENTIALS_INVALID': 'Plik prywatny konta jest uszkodzony albo ma uprawnienia inne niż 0600.',
     'PRIVATE_DIR_IN_REPO': 'Katalog kont testowych nie może leżeć w repozytorium.',
     'PRIVATE_DIR_UNAVAILABLE': 'Nie można przygotować prywatnego katalogu kont testowych.',
@@ -125,20 +125,38 @@ def account_key(root):
     """Klucz z EVENT_MAP_TEST_ACCOUNTS_KEY albo z pliku .key (tworzony przy pierwszym użyciu, 0600)."""
     configured = os.environ.get(KEY_ENV, '').strip()
     if configured:
+        if len(configured) < KEY_MIN_LENGTH:
+            raise AccountsError('KEY_INVALID')
         return configured.encode('utf-8')
     path = Path(root).expanduser() / KEY_FILE
     try:
-        if not path.exists():
+        if not path.exists() and not path.is_symlink():
             Path(root).expanduser().mkdir(parents=True, exist_ok=True, mode=0o700)
-            write_private_text(path, secrets.token_hex(32))
+            create_key_file(path)
         if path.is_symlink() or (path.stat().st_mode & 0o777) != 0o600:
             raise ValueError
         value = path.read_text(encoding='utf-8').strip()
-        if len(value) < 32:
+        if len(value) < KEY_MIN_LENGTH:
             raise ValueError
     except (OSError, ValueError):
         raise AccountsError('KEY_INVALID') from None
     return value.encode('utf-8')
+
+
+def create_key_file(path):
+    """Tworzy klucz atomowo i bez nadpisywania: równoległy przebieg zostawia klucz zwycięzcy."""
+    temporary = path.with_name(f'.{path.name}.{os.getpid()}.tmp')
+    temporary.unlink(missing_ok=True)
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    try:
+        with os.fdopen(descriptor, 'w', encoding='utf-8') as handle:
+            handle.write(secrets.token_hex(32))
+        try:
+            os.link(temporary, path)
+        except FileExistsError:
+            pass
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def derive_password(key, role):
@@ -160,19 +178,6 @@ def private_dir(root, project):
     except OSError:
         raise AccountsError('PRIVATE_DIR_UNAVAILABLE') from None
     return target
-
-
-def write_private_text(path, text):
-    temporary = path.with_name(f'.{path.name}.{os.getpid()}.tmp')
-    temporary.unlink(missing_ok=True)
-    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
-    try:
-        with os.fdopen(descriptor, 'w', encoding='utf-8') as handle:
-            handle.write(text)
-        os.replace(temporary, path)
-    finally:
-        if temporary.exists():
-            temporary.unlink()
 
 
 def write_private(path, payload):
@@ -412,13 +417,15 @@ class Accounts:
         credentials_path = self.directory / f'{role.lower()}.json'
         state_path = self.directory / f'{role.lower()}.storage-state.json'
         password = derive_password(self.key, role)
-        if credentials is None or credentials['password'] != password:
+        rewrite = credentials is None or credentials['password'] != password
+        if rewrite:
             # Plik prywatny odtwarzany z klucza (usunięty katalog, plik sprzed wspólnych kont albo inny klucz).
             credentials = {'schemaVersion': SCHEMA_VERSION, 'project': self.target.project, 'role': role,
                            'email': email, 'password': password}
-            write_private(credentials_path, credentials)
         if account is None:
             # Brak konta (świeży stack albo usunięte wolumeny): to samo hasło, stary stan sesji jest nieważny.
+            if rewrite:
+                write_private(credentials_path, credentials)
             state_path.unlink(missing_ok=True)
             self.signup(role, email, credentials['password'])
             verified, admin, outcome = False, False, 'created'
@@ -432,7 +439,15 @@ class Accounts:
                 self.grant(argparse.Namespace(engine=self.target.engine, project=self.target.project, email=email))
             except grant_admin.GrantError as error:
                 raise AccountsError(f'GRANT_{error}') from None
-        cookies = self.login(email, credentials['password'])
+        try:
+            cookies = self.login(email, credentials['password'])
+        except AccountsError as error:
+            if outcome == 'existing' and str(error) == 'LOGIN_FAILED':
+                # Konto w bazie ma hasło z innego klucza: plik konta zostaje, nieważny stan sesji znika.
+                state_path.unlink(missing_ok=True)
+            raise
+        if rewrite and outcome == 'existing':
+            write_private(credentials_path, credentials)
         moderation = self.verify(role, cookies)
         write_private(state_path, storage_state(cookies))
         return {'role': role, 'email': email, 'credentials': str(credentials_path), 'storageState': str(state_path),
