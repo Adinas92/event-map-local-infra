@@ -199,6 +199,39 @@ Model embeddingowy `event-ai` jest przy pierwszym starcie pobierany do trwałego
 wolumenu silnika kontenerowego. Kolejne odtworzenia kontenera korzystają z cache i nie pobierają
 modelu ponownie. Healthcheck uwzględnia do 10 minut na ten pierwszy rozruch.
 
+### Limit wyszukiwania tekstowego (LOCAL)
+
+`next-to-you` ogranicza `GET /ui/v1/events/search` do określonej liczby żądań na adres klienta w oknie
+stałym (per instancja backendu); po przekroczeniu odpowiada `429`. Usługa `next-to-you` dostaje
+ustawienia z procesu (lub `.env`), a bez nich wartości aplikacji:
+
+| Zmienna | Domyślnie | Znaczenie |
+| --- | --- | --- |
+| `NTY_EVENTS_SEARCH_REQUESTS_PER_WINDOW` | `60` | żądań na adres klienta w oknie |
+| `NTY_EVENTS_SEARCH_RATE_WINDOW_SECONDS` | `60` | długość okna w sekundach |
+| `NTY_EVENTS_SEARCH_RATE_MAX_TRACKED_CLIENTS` | `10000` | górna granica śledzonych adresów (najdawniej użyty jest zwalniany) |
+
+```bash
+make up                                                  # 60 żądań na 60 s, jak w aplikacji
+make up NTY_EVENTS_SEARCH_REQUESTS_PER_WINDOW=600        # wyższy limit dla serii testów z jednego adresu
+bin/compose config | grep NTY_EVENTS_SEARCH              # wartości, z którymi wstanie backend
+```
+
+Domyślne wartości są równe `application.yml` aplikacji; gdy zmieni się tam domyślna, zmień ją także w
+`compose.yaml`. Compose podstawia wartość domyślną tylko dla zmiennej niezdefiniowanej lub pustej, więc
+`0` albo tekst trafia do aplikacji, a ta odrzuca start (niedodatnia liczba kończy start błędem z nazwą
+właściwości, tekst błędem wiązania liczby); kontener `next-to-you` nie staje się zdrowy, zamiast po cichu
+przyjąć inną wartość. Wartość nie jest tajna, ale nie dodawaj jej do `.env.example`.
+
+Profil E2E: `make test-e2e` przy `STACK_MODE=start` (domyślnym) startuje stack z
+`NTY_EVENTS_SEARCH_REQUESTS_PER_WINDOW=600`, jeśli zmienna procesu (lub `make`) nie ma własnej niepustej wartości. Wartość z `.env`
+liczy się tylko wtedy, gdy zmienna procesu jest pusta: proces ma pierwszeństwo przed `.env`, więc profil ją nadpisze, a własny limit
+dla `make test-e2e` ustaw w poleceniu (`make test-e2e NTY_EVENTS_SEARCH_REQUESTS_PER_WINDOW=120`). Profil obejmuje tylko zestawy
+`make test-e2e` (`entry`, `business`, `discovery`); stack dla pozostałych zestawów (np. `discovery-synthetic`) startuje się ręcznie z tą
+zmienną w `make up`. `STACK_MODE=existing` nie zmienia działającego stacku: ustaw zmienną wcześniej w `make up`. Uzasadnienie wartości
+i przypadek sprawdzający reakcję UI na `429` (osobny stack z obniżonym limitem): README repo
+[event-map-e2e](https://github.com/Adinas92/event-map-e2e), sekcja „Limit wyszukiwania tekstowego i zestaw `search-limit`”.
+
 ## Codzienna praca
 
 ```bash
@@ -386,7 +419,20 @@ Konfigurację klienta, listę zapisywanych atrybutów i retencję opisuje [docs/
 
 ## Wyłączność stacku podczas testu
 
-`bin/test-ui`, `make up` (`bin/local-up`) i wszystkie operacje `bin/compose` współdzielą lokalną blokadę procesu użytkownika między checkoutami. Blokada obejmuje cały test i cleanup; zajęty stack daje BLOCKED bez uruchomienia równoległej operacji i wypisuje procesy trzymające blokadę. `EVENT_MAP_STACK_LOCK_WAIT=<sekundy>` pozwala poczekać na zwolnienie zamiast od razu kończyć BLOCKED (domyślnie 0). Deskryptor blokady trzyma wyłącznie nadzorca `bin/stack_lock.py`; procesy potomne (Compose, buildx, credential helpery) go nie dziedziczą, więc zawieszony lub osierocony potomek nie blokuje stacku po zakończeniu operacji. Zagnieżdżone wywołania tej samej operacji (np. `bin/compose` z `bin/local-up`) dołączają do blokady przodka przez losowy token `EVENT_MAP_STACK_LOCK_TOKEN`, ważny tylko, dopóki przodek trzyma blokadę. Ctrl+C trafia do operacji, a nadzorca czeka na jej koniec; SIGTERM i SIGHUP przekazuje dalej. Zabicie samego nadzorcy przez SIGKILL zwalnia blokadę, choć operacja może jeszcze trwać. Bezpośrednie polecenia silnika zmieniające współdzielony stack poza tym kontraktem są niedopuszczalne podczas runu. Runner porównuje containerId/imageId/sourceSHA przed i po suicie; wykryta zmiana daje `RUNTIME_CHANGED_DURING_RUN`, nigdy PASS dla starej wersji. To blokada lokalna; nie deklaruje koordynacji operacji z innego hosta.
+`bin/test-ui`, `make up` (`bin/local-up`) i operacje `bin/compose` dzielą lokalną blokadę procesu użytkownika między checkoutami. Operacje, które budują albo uruchamiają kontenery, czekają na nią w jednej kolejce FIFO i przechodzą bramkę zasobów (niżej). Zatrzymanie i odczyt stanu stoją poza kolejką. Zajęta blokada daje BLOCKED bez uruchomienia równoległej operacji i wypisuje procesy ją trzymające. `EVENT_MAP_STACK_LOCK_WAIT=<sekundy>` pozwala poczekać na swoją kolej zamiast od razu kończyć BLOCKED (domyślnie 0); po tym czasie operacja kończy się BLOCKED z kodem 2 i powodem. Deskryptor blokady trzyma wyłącznie nadzorca `bin/stack_lock.py`; procesy potomne (Compose, buildx, credential helpery) go nie dziedziczą, więc zawieszony lub osierocony potomek nie blokuje stacku po zakończeniu operacji. Zagnieżdżone wywołania tej samej operacji (np. `bin/compose` z `bin/local-up`) dołączają do blokady przodka przez losowy token `EVENT_MAP_STACK_LOCK_TOKEN`, ważny tylko, dopóki przodek trzyma blokadę. Ctrl+C trafia do operacji, a nadzorca czeka na jej koniec; SIGTERM i SIGHUP przekazuje dalej. Zabicie samego nadzorcy przez SIGKILL zwalnia blokadę, choć operacja może jeszcze trwać. Bezpośrednie polecenia silnika zmieniające współdzielony stack poza tym kontraktem są niedopuszczalne podczas runu. Runner porównuje containerId/imageId/sourceSHA przed i po suicie; wykryta zmiana daje `RUNTIME_CHANGED_DURING_RUN`, nigdy PASS dla starej wersji. To blokada lokalna; nie deklaruje koordynacji operacji z innego hosta.
+
+### Kolejka, zatrzymanie poza kolejką i bramka zasobów
+
+- **Kolejka FIFO.** Czekająca operacja dostaje numerowany bilet w katalogu `queue/` obok pliku blokady (`/tmp/event-map-stack-lock-<uid>/queue/`). Blokady próbuje tylko pierwsza żywa operacja, więc wchodzą po kolei: najdłużej czekająca pierwsza, niezależnie od momentu odpytywania. Kolejność obowiązuje między checkoutami, które mają kolejkę; checkout ze starszym `bin/stack_lock.py` odpytuje blokadę poza kolejką i może ją przejąć przed pierwszą operacją, także w przerwach między sprawdzeniami zasobów. Żywotność biletu pilnuje blokada pliku biletu: operacja zabita albo zakończona nie zostawia miejsca. Czekająca operacja wypisuje na stderr powód i miejsce w kolejce przy zmianie oraz co minutę.
+- **Poza kolejką.** `bin/compose` pomija kolejkę dla `stop`, `down`, `kill`, `rm`, `ps`, `ls`, `logs`, `top`, `images`, `port`, `stats`, `config`, `version`, `events`, `pause`, `unpause`, `wait`, `attach` (zwalniają pamięć albo tylko czytają stan, więc nie czekają na cudzy build). Nie uruchamiaj ich dla projektu innego wątku. `up`, `build`, `run`, `start`, `restart`, `create`, `watch`, `scale` i `make up` czekają w kolejce; pozostałe podkomendy (np. `exec`, `pull`) i `bin/test-ui --stack-mode existing` czekają w kolejce bez bramki zasobów.
+- **Próg wolnej pamięci.** Operacja startu (`up`, `build`, `run`, `start`, `restart`, `create`, `watch`, `scale`, `make up`, `bin/test-ui --stack-mode start`) jest wpuszczana, gdy wolna pamięć silnika (`MemTotal` z `docker info` minus suma użycia kontenerów z `docker stats`) wynosi co najmniej `EVENT_MAP_STACK_MIN_FREE_MEMORY_GIB` (domyślnie `3`; `0` wyłącza). Brak pamięci to oczekiwanie w kolejce z komunikatem `not enough free engine memory`; po `EVENT_MAP_STACK_LOCK_WAIT` operacja kończy się BLOCKED z kodem 2. Na Linuksie z natywnym Dockerem `MemTotal` to pamięć hosta, więc wynik jest zawyżony o pamięć innych procesów.
+- **Limit stacków.** `EVENT_MAP_STACK_MAX_FULL` (domyślnie `2`; `0` wyłącza) ogranicza liczbę jednocześnie działających stacków. Pełny stack (z `event-ai`) liczy za 1, stack w trybie `EVENT_MAP_AI_MODE=off` (bez `event-ai` i Qdranta) za 0,5; liczą się projekty Compose z działającą usługą `next-to-you` albo `event-ai`. Start jest wpuszczany, gdy suma działających stacków i nowego nie przekracza limitu. Przekroczenie czeka tak jak brak pamięci, a po limicie czekania daje BLOCKED z listą działających projektów i nie zatrzymuje żadnego z nich.
+- **Start czekający na zasoby.** Start, który nie przeszedł bramki, zachowuje miejsce w kolejce, ale nie zatrzymuje operacji za sobą, które nie potrzebują zasobów (`exec`, `pull`, `bin/test-ui --stack-mode existing`) ani przeładowania działającego stacku; te wchodzą przed nim. Kolejny nowy start czeka za nim. Czekający start mierzy zasoby bez trzymania blokady co 5 s; przy ciągłym ruchu operacji, które go omijają, może przegrać wyścig o blokadę do końca `EVENT_MAP_STACK_LOCK_WAIT`.
+- **Projekt, który już działa.** Ponowne `up`, `build` albo `run` w projekcie z działającym `next-to-you` albo `event-ai` (przeładowanie kontenera, `make seed-reference`) omija próg i limit: ich pamięć jest już zajęta, a start nie dodaje stacku. Projekt z samą infrastrukturą (np. po `make infra-up`) nie jest stackiem i przechodzi bramkę; start samej infrastruktury w nowym projekcie (`make infra-up`) jest też liczony jak pełny stack.
+- **Silnik inny niż `docker`.** Dla Podmana oraz gdy silnik nie odpowiada, bramka jest pomijana z komunikatem `Resource check skipped` (jeden raz na operację); kolejka FIFO działa dalej.
+- **Co trzyma blokadę w `make up`.** Blokada obejmuje konfigurację z OCI, build, odtworzenie serwisów i `up --wait`. Syntetyczny seed (`bin/seed-synthetic-events`) działa już po jej zwolnieniu: używa bezpośrednio silnika kontenerów, nie `bin/compose`, a zapis w bazie jest jedną transakcją, więc kolejny wątek może zacząć start w czasie seeda. `make up --config-only` pozostaje w całości pod blokadą bez bramki zasobów.
+
+Wartości zmiennych `EVENT_MAP_STACK_*` sprawdza `bin/stack_gate.py`; niepoprawna wartość kończy operację BLOCKED przed uruchomieniem polecenia. Kolejka żyje w tym samym katalogu co blokada (`EVENT_MAP_STACK_LOCK_DIR` w testach).
 
 Blokada leży w `/tmp/event-map-stack-lock-<uid>/stack.lock`. Opcjonalna zmienna
 `EVENT_MAP_STACK_LOCK_DIR` (ścieżka absolutna) wskazuje inny katalog blokady z tą samą
@@ -396,7 +442,7 @@ ustawia ją na prywatny katalog tymczasowy dla wszystkich testów modułu i ich 
 niezależnie od sposobu uruchomienia (`make test-runner` lub `unittest discover`). Testy
 nie konkurują więc z blokadą hosta trzymaną przez inny checkout podczas `compose build/up`
 i nie zwalniają jej. Nowy moduł testów, który wywołuje `bin/compose` lub `stack_lock`,
-musi ustawić tę samą izolację, a dla `bin/compose` z silnikiem `docker` także prywatne `XDG_CACHE_HOME`, by nie zapisywać konfiguracji Dockera stacku w katalogu domowym. Nie ustawiaj zmiennej dla prawdziwych operacji na stacku,
+musi ustawić tę samą izolację, a dla `bin/compose` z silnikiem `docker` także prywatne `XDG_CACHE_HOME`, by nie zapisywać konfiguracji Dockera stacku w katalogu domowym. Test, który uruchamia start stacku (`up`, `build`, `make up`), ustawia też `EVENT_MAP_STACK_MIN_FREE_MEMORY_GIB=0` i `EVENT_MAP_STACK_MAX_FULL=0` albo podstawia silnik, żeby nie mierzyć silnika hosta. Nie ustawiaj zmiennej dla prawdziwych operacji na stacku,
 bo wyłącza wzajemne wykluczanie z innymi checkoutami; wrapper `bin/stack_lock.py` (używany
 przez `bin/compose`) ostrzega wtedy na stderr, `bin/test-ui` nie ostrzega.
 

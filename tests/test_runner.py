@@ -38,8 +38,12 @@ def setUpModule():
     # The host lock may be held by another checkout running Compose; tests must not contend with it.
     global _LOCK_TMP
     _LOCK_TMP = tempfile.TemporaryDirectory(prefix='event-map-test-lock-')
-    for key in (stack_lock_module.DIR_KEY, stack_lock_module.KEY, 'XDG_CACHE_HOME', 'DOCKER_CONFIG'):
+    for key in (stack_lock_module.DIR_KEY, stack_lock_module.KEY, 'XDG_CACHE_HOME', 'DOCKER_CONFIG',
+                'EVENT_MAP_STACK_MIN_FREE_MEMORY_GIB', 'EVENT_MAP_STACK_MAX_FULL'):
         _SAVED_LOCK_ENV[key] = os.environ.pop(key, None)
+    # The adapter tests do not measure the host engine: both resource checks of a stack start are off.
+    os.environ['EVENT_MAP_STACK_MIN_FREE_MEMORY_GIB'] = '0'
+    os.environ['EVENT_MAP_STACK_MAX_FULL'] = '0'
     os.environ[stack_lock_module.DIR_KEY] = str(Path(_LOCK_TMP.name) / 'stack-lock')
     # bin/compose prepares the stack Docker config under XDG_CACHE_HOME; keep it out of the real home.
     os.environ['XDG_CACHE_HOME'] = str(Path(_LOCK_TMP.name) / 'cache')
@@ -529,6 +533,30 @@ class AiModeTests(InvocationBase):
         self.assertEqual(env['LLM_SCRIPTS_DIR'], str(self.source.resolve() / 'config/llm-scripts'))
         self.assertNotIn('/reports/', env['LLM_SCRIPTS_DIR'])
         self.assertEqual(report['aiMode'], {'requested': 'deterministic', 'observed': 'deterministic'})
+
+    def test_start_sets_e2e_search_limit_unless_operator_set_it(self):
+        key = adapter.SEARCH_LIMIT_KEY
+        for preset, expected in ((None, adapter.E2E_SEARCH_REQUESTS_PER_WINDOW), ('', adapter.E2E_SEARCH_REQUESTS_PER_WINDOW), ('7', '7')):
+            with self.subTest(preset=preset), patch.dict(os.environ):
+                os.environ.pop(key, None)
+                if preset is not None:
+                    os.environ[key] = preset
+                self.up_env.clear()
+                shutil.rmtree(self.root / 'reports', ignore_errors=True)
+                code, _report = self.run_adapter(stack_mode='start')
+                self.assertEqual(code, 0)
+                self.assertEqual(self.up_env[0][key], expected)
+
+    def test_existing_stack_keeps_the_operator_search_limit(self):
+        key = adapter.SEARCH_LIMIT_KEY
+        with patch.dict(os.environ):
+            os.environ.pop(key, None)
+            code, _report = self.run_adapter(stack_mode='existing')
+            self.assertEqual(code, 0)
+            self.assertNotIn(key, os.environ)
+
+    def test_e2e_search_limit_value_is_a_positive_integer(self):
+        self.assertGreater(int(adapter.E2E_SEARCH_REQUESTS_PER_WINDOW), 60)
 
     def test_missing_or_other_label_blocks_before_runner(self):
         for label in ('', 'other', '<no value>'):
