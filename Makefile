@@ -19,7 +19,7 @@ TELEMETRY_UID ?= $(shell id -u)
 TELEMETRY_GID ?= $(shell id -g)
 export EVENT_MAP_TELEMETRY_DIR TELEMETRY_UID TELEMETRY_GID
 
-.PHONY: telemetry-up telemetry-down telemetry-status telemetry-logs setup config-sync secrets-init secrets-list secrets-status secrets-check secrets-set secrets-remove config build up postgis-image infra-up down reset logs status test-e2e test-e2e-mocked test-runner seed-synthetic seed-reference grant-admin test-accounts smoke-oauth docker-prune
+.PHONY: telemetry-up telemetry-down telemetry-status telemetry-logs setup config-sync secrets-init secrets-list secrets-status secrets-check secrets-set secrets-remove config build up postgis-image infra-up down reset logs status test-e2e test-e2e-mocked test-runner seed-synthetic seed-reference grant-admin test-accounts smoke-oauth docker-prune model-cache-status model-cache-remove
 
 setup:
 	@test -f .env || cp .env.example .env
@@ -79,6 +79,18 @@ docker-prune:
 reset:
 	@test "$(CONFIRM)" = "yes" || (echo "Odmowa: użyj 'make reset CONFIRM=yes', aby usunąć lokalne wolumeny."; exit 1)
 	@$(COMPOSE) down --volumes --remove-orphans
+
+# Wspólny cache modelu embeddingów (wolumen external): down i reset go nie usuwają.
+MODEL_CACHE_VOLUME = $(or $(EVENT_AI_MODEL_CACHE_VOLUME),$(shell sed -n 's/^EVENT_AI_MODEL_CACHE_VOLUME=//p' .env 2>/dev/null | tail -1 | tr -d '"'"'"'"'),event-map-model-cache)
+
+model-cache-status:
+	@$(CONTAINER_ENGINE) volume inspect "$(MODEL_CACHE_VOLUME)" --format 'Wolumen {{.Name}}: {{.Mountpoint}}' 2>/dev/null \
+		|| echo "Wolumen $(MODEL_CACHE_VOLUME) nie istnieje; powstanie przy pierwszym make up (pierwszy start event-ai pobierze model)."
+
+# Jedyny sposób usunięcia wspólnego cache. Silnik odmówi, gdy używa go jakikolwiek kontener (też zatrzymany).
+model-cache-remove:
+	@test "$(CONFIRM)" = "yes" || (echo "Odmowa: użyj 'make model-cache-remove CONFIRM=yes', aby usunąć wspólny cache modelu (kolejny start event-ai pobierze go ponownie)."; exit 1)
+	@$(CONTAINER_ENGINE) volume rm "$(MODEL_CACHE_VOLUME)"
 
 logs:
 	@$(COMPOSE) logs --follow --tail=200 $(SERVICE)

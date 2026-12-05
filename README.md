@@ -195,9 +195,33 @@ osobnego klucza. Pliki z lokalnego
 katalogu sekretów mają nad nimi pierwszeństwo, więc ustawione dane Google są
 wczytywane automatycznie bez zmiany Compose ani plików śledzonych przez Git.
 
-Model embeddingowy `event-ai` jest przy pierwszym starcie pobierany do trwałego
-wolumenu silnika kontenerowego. Kolejne odtworzenia kontenera korzystają z cache i nie pobierają
-modelu ponownie. Healthcheck uwzględnia do 10 minut na ten pierwszy rozruch.
+### Wspólny cache modelu embeddingów
+
+Model embeddingowy `event-ai` (ok. 480 MB) jest przy pierwszym starcie pobierany do
+wolumenu `event-map-model-cache`. Wolumen jest wspólny dla wszystkich projektów Compose
+na tym silniku (`external` w `compose.yaml`), więc kolejny izolowany projekt uruchamia
+`event-ai` bez pobierania wag. Healthcheck nadal uwzględnia do 10 minut na pierwszy rozruch
+na pustym cache.
+
+- `bin/compose` tworzy wolumen przed `up`, `run`, `create`, `start` i `restart` (skrypt
+  `bin/model-cache-ensure`, uruchamiany przez nadzorcę blokady po wejściu z kolejki, więc
+  czekający start nie dotyka silnika); `make up` i `bin/test-ui` korzystają z tego wrappera. Polecenia `config`, `ps`, `logs` i `down` go
+  nie dotykają. W trybie `EVENT_MAP_AI_MODE=off` wolumen powstaje pusty i nic go nie montuje.
+- `make down` oraz `make reset CONFIRM=yes` nie usuwają wspólnego cache ani nie wpływają
+  na inne projekty. Pozostałe wolumeny (Postgres, Qdrant, Redis, logi) zostają per projekt.
+- Równoległe pierwsze starty na pustym cache są bezpieczne: blokady plików Hugging Face Hub
+  w wolumenie serializują pobranie, a drugi proces korzysta z wag pierwszego (sprawdzone na
+  Dockerze; bramka stacku i tak ogranicza liczbę jednocześnie startujących projektów).
+- Stan: `make model-cache-status`. Usunięcie to osobne, jawne polecenie
+  `make model-cache-remove CONFIRM=yes`; silnik odmówi, gdy jakikolwiek kontener
+  (także zatrzymany) nadal używa wolumenu. Po usunięciu następny start `event-ai`
+  pobierze model ponownie.
+- Nazwę zmienia `EVENT_AI_MODEL_CACHE_VOLUME` (zmienna procesu albo `.env`), np. do
+  odseparowania próby od wspólnego cache. Zmienną czytają wrapper, Compose i `make`.
+- Dawne wolumeny `<projekt>_event-ai-model-cache` nie są migrowane ani używane. Po sprawdzeniu,
+  że projekt jest zbędny, usuń je ręcznie (`docker volume rm <projekt>_event-ai-model-cache`,
+  za zgodą właściciela projektu), aby odzyskać dysk.
+- Podmana ta zmiana nie była sprawdzana.
 
 ### Limit wyszukiwania tekstowego (LOCAL)
 
@@ -415,6 +439,8 @@ Usunięcie wolumenów jest chronione jawnym potwierdzeniem:
 ```bash
 make reset CONFIRM=yes
 ```
+
+Reset usuwa wolumeny projektu, ale zostawia [wspólny cache modelu](#wspólny-cache-modelu-embeddingów).
 
 ## Sprzątanie obrazów i build cache
 
