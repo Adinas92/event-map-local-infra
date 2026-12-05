@@ -29,10 +29,10 @@ UNITS = {'B': 1, 'kB': 1000, 'KB': 1000, 'MB': 1000 ** 2, 'GB': 1000 ** 3, 'TB':
          'KiB': 1024, 'MiB': 1024 ** 2, 'GiB': 1024 ** 3, 'TiB': 1024 ** 4}
 
 # Compose subcommands that only read state or release resources never wait in the queue.
-FREE_SUBCOMMANDS = frozenset({'stop', 'down', 'kill', 'rm', 'ps', 'ls', 'logs', 'top', 'images', 'port',
-                              'config', 'version', 'events', 'pause', 'unpause'})
+FREE_SUBCOMMANDS = frozenset({'stop', 'down', 'kill', 'rm', 'ps', 'ls', 'logs', 'top', 'images', 'port', 'stats',
+                              'config', 'version', 'events', 'pause', 'unpause', 'wait', 'attach'})
 # Subcommands that start containers or build images also need free memory.
-START_SUBCOMMANDS = frozenset({'up', 'build', 'run', 'start', 'restart', 'create', 'watch'})
+START_SUBCOMMANDS = frozenset({'up', 'build', 'run', 'start', 'restart', 'create', 'watch', 'scale'})
 # Global Compose options that take a separate value (as in bin/compose).
 OPTIONS_WITH_VALUE = frozenset({'-f', '--file', '-p', '--project-name', '--profile', '--env-file',
                                 '--project-directory', '--parallel', '--progress', '--ansi'})
@@ -105,14 +105,13 @@ def default_project(env=None, repo_dir=None):
         return env['COMPOSE_PROJECT_NAME']
     env_file = Path(env.get('EVENT_MAP_ENV_FILE') or (repo_dir or Path(__file__).resolve().parent.parent) / '.env')
     try:
-        for line in env_file.read_text().splitlines():
-            match = re.match(r'\s*COMPOSE_PROJECT_NAME\s*=\s*(.*)', line)
-            if match:
-                value = match.group(1).split('#', 1)[0].replace('"', '').replace("'", '').strip()
-                if value:
-                    return value
+        lines = [line for line in env_file.read_text().splitlines() if line.startswith('COMPOSE_PROJECT_NAME=')]
     except OSError:
-        pass
+        lines = []
+    # Same rule as bin/local-up: the last line, quotes removed.
+    value = lines[-1].split('=', 1)[1].replace('"', '').replace("'", '') if lines else ''
+    if value:
+        return value
     return DEFAULT_PROJECT
 
 
@@ -177,6 +176,17 @@ class StartGate:
             self.log(f'Resource check skipped: {why}.')
         return None
 
+    def exempt(self):
+        """True when the start needs no resources: checks are off, or the project already runs as a stack."""
+        if not self.min_free and not self.max_full:
+            return True
+        if self.engine != 'docker':
+            return True
+        try:
+            return stack_weight(running_stacks(self.engine, self.query).get(self.project, ())) is not None
+        except EngineUnreadable:
+            return True
+
     def __call__(self):
         if not self.min_free and not self.max_full:
             return None
@@ -184,7 +194,7 @@ class StartGate:
             return self.skip(f'the {printable(self.engine)} engine is not measured, only docker')
         try:
             stacks = running_stacks(self.engine, self.query)
-            if self.project in stacks:
+            if stack_weight(stacks.get(self.project, ())) is not None:
                 # A restart or rebuild of a stack that already runs does not add a stack and its memory is in use.
                 return None
             reason = self.limit_reason(stacks) if self.max_full else None

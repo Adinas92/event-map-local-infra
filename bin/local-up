@@ -16,7 +16,12 @@
 # a procesy potomne nie dziedziczą deskryptora.
 set -euo pipefail
 locked_phase=0
+# --locked-phase jest wewnętrzny: uruchamia go wyłącznie nadzorca stack_lock.py (token blokady w środowisku).
 [[ "${1:-}" == --locked-phase ]] && { locked_phase=1; shift; }
+if (( locked_phase )) && [[ -z "${EVENT_MAP_STACK_LOCK_TOKEN:-}" ]]; then
+  echo 'BLOCKED: --locked-phase jest wewnętrzny; użyj make up.' >&2
+  exit 2
+fi
 config_only=0
 [[ "${1:-}" == --config-only ]] && config_only=1
 repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

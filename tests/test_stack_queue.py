@@ -119,6 +119,12 @@ class QueueCase(unittest.TestCase):
         finally:
             os.close(fd)
 
+    def wait_for_tickets(self, count, timeout=10):
+        deadline = time.monotonic() + timeout
+        while len(self.tickets()) < count and time.monotonic() < deadline:
+            time.sleep(0.05)
+        self.assertGreaterEqual(len(self.tickets()), count, 'the waiter did not join the queue')
+
     def tickets(self):
         path = self.lock_dir / 'queue'
         return sorted(os.listdir(path)) if path.exists() else []
@@ -149,11 +155,9 @@ class FifoTests(QueueCase):
     def test_waiter_reports_position_and_a_killed_waiter_leaves_no_place(self):
         holder = self.hold_lock(4)
         dead = self.spawn([sys.executable, HELPER, 'true'], **{stack_lock_module.WAIT_KEY: '60'})
-        while len(self.tickets()) < 1:
-            time.sleep(0.05)
+        self.wait_for_tickets(1)
         live = self.spawn([sys.executable, HELPER, 'true'], **{stack_lock_module.WAIT_KEY: '60'})
-        while len(self.tickets()) < 2:
-            time.sleep(0.05)
+        self.wait_for_tickets(2)
         dead.send_signal(signal.SIGKILL)
         dead.communicate(timeout=30)
         _, live_stderr = live.communicate(timeout=60)
@@ -170,12 +174,56 @@ class FifoTests(QueueCase):
         self.assertEqual(self.tickets(), [])
 
 
+class BlockedStartTests(QueueCase):
+    def blocked_head(self, *args):
+        self.set_engine(memtotal=4 * GIB, used=['2GiB'])
+        head = self.spawn([sys.executable, HELPER, '--policy', 'compose', '--ai-mode', 'live', 'docker', 'compose', *args],
+                          **{stack_lock_module.WAIT_KEY: '120'})
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            tickets = self.tickets()
+            if tickets and (self.lock_dir / 'queue' / tickets[0]).read_bytes() == b'gated':
+                return head
+            time.sleep(0.05)
+        self.fail('the head never reported that it waits for resources')
+
+    def test_operation_without_resource_need_passes_a_start_that_waits_for_memory(self):
+        # A blocked start keeps its place but does not hold up a `down`, `exec` or a test run on an existing stack.
+        head = self.blocked_head('-p', 'new', 'up', '-d')
+        for command in (['docker', 'compose', 'exec', 'web', 'true'], ['true']):
+            policy = ['--policy', 'compose'] if command[0] == 'docker' else []
+            result = self.run_cli([sys.executable, HELPER, *policy, *command], timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.engine_calls(), ['compose exec web true'])
+        self.assertIsNone(head.poll())
+        self.assertEqual(len(self.tickets()), 1, 'the blocked start keeps its place')
+        self.set_engine(memtotal=8 * GIB)
+        _, stderr = head.communicate(timeout=60)
+        self.assertEqual(head.returncode, 0, stderr)
+        self.assertEqual(self.engine_calls(), ['compose exec web true', 'compose -p new up -d'])
+
+    def test_reload_of_a_running_stack_passes_a_start_that_waits_for_memory(self):
+        head = self.blocked_head('-p', 'new', 'up', '-d')
+        self.set_engine(memtotal=4 * GIB, used=['2GiB'], running=stack('mine'))
+        result = self.run_cli([sys.executable, HELPER, '--policy', 'compose', '--ai-mode', 'live', 'docker', 'compose', '-p', 'mine', 'up', '-d'],
+                              timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('compose -p mine up -d', self.engine_calls())
+        self.assertIsNone(head.poll())
+
+    def test_a_second_new_start_keeps_its_place_behind_the_blocked_start(self):
+        self.blocked_head('-p', 'first', 'up', '-d')
+        result = self.run_cli([sys.executable, HELPER, '--policy', 'compose', '--ai-mode', 'live', 'docker', 'compose', '-p', 'second', 'up', '-d'])
+        self.assertEqual(result.returncode, 2)
+        self.assertIn('BLOCKED: local stack is busy (1 operation(s) queued ahead)', result.stderr)
+
+
 class PolicyTests(unittest.TestCase):
     def test_compose_subcommands_are_classified(self):
         cases = {
             'stop': 'free', 'down': 'free', 'ps': 'free', 'logs': 'free', 'config': 'free', 'rm': 'free',
             'up': 'start', 'build': 'start', 'run': 'start', 'restart': 'start',
-            'exec': 'queue', 'pull': 'queue',
+            'scale': 'start', 'stats': 'free', 'wait': 'free', 'attach': 'free', 'exec': 'queue', 'pull': 'queue',
         }
         for subcommand, expected in cases.items():
             self.assertEqual(stack_gate.compose_kind(['docker', 'compose', subcommand])[0], expected, subcommand)
@@ -193,7 +241,7 @@ class PolicyTests(unittest.TestCase):
     def test_project_resolution_follows_the_stack_scripts(self):
         with tempfile.TemporaryDirectory() as directory:
             env_file = Path(directory) / '.env'
-            env_file.write_text('OTHER=1\nCOMPOSE_PROJECT_NAME="from-file"  # note\n')
+            env_file.write_text('OTHER=1\nCOMPOSE_PROJECT_NAME=first\nCOMPOSE_PROJECT_NAME="from-file"\n')
             self.assertEqual(stack_gate.default_project({'EVENT_MAP_ENV_FILE': str(env_file)}), 'from-file')
             self.assertEqual(stack_gate.default_project({'EVENT_MAP_ENV_FILE': str(env_file), 'COMPOSE_PROJECT_NAME': 'proc'}), 'proc')
             self.assertEqual(stack_gate.default_project({'EVENT_MAP_ENV_FILE': str(Path(directory) / 'missing')}), 'event-map-local')
@@ -265,6 +313,12 @@ class GateTests(unittest.TestCase):
         self.assertIsNone(self.gate(query, 'alpha')())
         self.assertIsNotNone(self.gate(query, 'gamma')())
 
+    def test_infrastructure_only_project_is_gated_like_a_new_stack(self):
+        query = fake_query(memtotal=2 * GIB, used=['1GiB'], running=[('demo', 'postgres'), ('demo', 'redis')])
+        gate = self.gate(query, 'demo')
+        self.assertFalse(gate.exempt())
+        self.assertIn('not enough free engine memory', gate())
+
     def test_non_docker_engine_skips_the_check_with_a_message(self):
         # AC-6: no query is made for Podman; the message appears once.
         query = fake_query(memtotal=1 * GIB, used=['1GiB'])
@@ -332,10 +386,9 @@ class CliGateTests(QueueCase):
         self.assertEqual(self.engine_calls(), [])
         off = self.run_cli([sys.executable, HELPER, '--policy', 'compose', '--ai-mode', 'off', 'docker', 'compose', '-p', 'gamma', 'up', '-d'])
         self.assertEqual(off.returncode, 2)
-        one = self.set_engine(memtotal=16 * GIB, running=stack('alpha'))
+        self.set_engine(memtotal=16 * GIB, running=stack('alpha'))
         ok = self.run_cli([sys.executable, HELPER, '--policy', 'compose', '--ai-mode', 'off', 'docker', 'compose', '-p', 'gamma', 'up', '-d'])
         self.assertEqual(ok.returncode, 0, ok.stderr)
-        self.assertIsNone(one)
 
     def test_invalid_setting_blocks_before_the_command(self):
         result = self.start('up', **{stack_gate.MAX_FULL_KEY: 'many'})
@@ -374,8 +427,7 @@ class WrapperQueueTests(QueueCase):
             self.assertIn('BLOCKED: local stack is busy', blocked.stderr)
         self.assertEqual(self.engine_calls(), [])
         waiting = self.spawn([COMPOSE, 'build'], **{stack_lock_module.WAIT_KEY: '60'})
-        while not self.tickets():
-            time.sleep(0.05)
+        self.wait_for_tickets(1)
         self.assertIsNone(waiting.poll())
         holder.kill()
         _, waiting_stderr = waiting.communicate(timeout=60)

@@ -38,6 +38,8 @@ HELPER_PREFIX = 'docker-credential-'
 QUEUE_DIR = 'queue'
 SEQ_FILE = 'queue.seq'
 TICKET_PATTERN = re.compile(r'[0-9]{16}-[0-9]+')
+# Content of a ticket whose start is waiting for memory or a free place among the running stacks.
+GATED = b'gated'
 BUSY = 'local stack is busy.'
 POLL_SECONDS = 1.0
 # The resource gate runs docker commands, so the head of the queue re-evaluates it at most this often.
@@ -163,30 +165,40 @@ def _enqueue():
     return name, fd
 
 
-def _ticket_alive(path):
+def _ticket_state(path):
+    """None for a dead ticket, else its content (GATED while its start waits for resources)."""
     try:
         fd = os.open(path, os.O_RDWR | os.O_NOFOLLOW)
     except OSError:
-        return False
+        return None
     try:
-        return not _try_lock(fd)
+        if _try_lock(fd):
+            return None
+        return os.pread(fd, 16, 0)
     finally:
         os.close(fd)
 
 
 def _tickets_ahead(name):
-    """Live tickets before `name`; tickets of dead waiters are removed on the way."""
+    """States of the live tickets before `name`; tickets of dead waiters are removed on the way."""
     queue = _queue_path()
-    ahead = 0
+    ahead = []
     with _queue_guard():
         for entry in sorted(item for item in os.listdir(queue) if TICKET_PATTERN.fullmatch(item)):
             if entry == name:
                 return ahead
-            if _ticket_alive(queue / entry):
-                ahead += 1
-            else:
+            state = _ticket_state(queue / entry)
+            if state is None:
                 (queue / entry).unlink(missing_ok=True)
+            else:
+                ahead.append(state)
     raise ValueError('stack queue ticket is missing')
+
+
+def _mark_ticket(fd, gated):
+    os.ftruncate(fd, 0)
+    if gated:
+        os.pwrite(fd, GATED, 0)
 
 
 def _leave_queue(ticket):
@@ -198,20 +210,33 @@ def _leave_queue(ticket):
     os.close(fd)
 
 
-def _wait_for_turn(fd, name, wait, gate):
-    """Return holding the stack lock once this ticket is first, the lock is free and the gate admits the start."""
+def _wait_for_turn(fd, ticket, wait, gate):
+    """Return holding the stack lock once this ticket is first, the lock is free and the gate admits the start.
+
+    A start that waits for resources marks its ticket; operations behind it that need no resources, or whose
+    project already runs, do not wait for it, so a blocked start never holds up a `down` or a reload.
+    """
+    name, ticket_fd = ticket
     deadline = monotonic() + wait if wait > 0 else None
     next_gate = 0.0
     reason = BUSY
     busy = True
     reported = None
     reported_at = 0.0
+    exempt = None
     while True:
         now = monotonic()
-        ahead = _tickets_ahead(name)
+        states = _tickets_ahead(name)
+        if GATED in states and gate is not None:
+            if exempt is None or now >= exempt[1]:
+                exempt = (gate.exempt(), now + GATE_SECONDS)
+            skip_gated = exempt[0]
+        else:
+            skip_gated = gate is None
+        ahead = len([state for state in states if not (skip_gated and state == GATED)])
         if ahead:
             reason, busy = f'local stack is busy ({ahead} operation(s) queued ahead).', True
-        elif gate is not None and now < next_gate:
+        elif gate is not None and now < next_gate and not skip_gated:
             pass  # keep the last gate reason until the next evaluation
         elif _try_lock(fd):
             reason = gate() if gate is not None else None
@@ -219,6 +244,7 @@ def _wait_for_turn(fd, name, wait, gate):
                 return
             busy = False
             next_gate = monotonic() + GATE_SECONDS
+            _mark_ticket(ticket_fd, True)
             fcntl.flock(fd, fcntl.LOCK_UN)
         else:
             reason, busy = BUSY, True
@@ -242,7 +268,7 @@ def stack_lock(wait=0, gate=None):
     acquired = False
     try:
         ticket = _enqueue()
-        _wait_for_turn(fd, ticket[0], wait, gate)
+        _wait_for_turn(fd, ticket, wait, gate)
         acquired = True
         _leave_queue(ticket)
         ticket = None
