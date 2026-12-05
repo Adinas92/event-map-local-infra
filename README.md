@@ -242,7 +242,25 @@ i `discovery` nie wykonują tur AI.
 ```sh
 make test-e2e                    # deterministic (domyślnie)
 make test-e2e E2E_AI_MODE=live   # tylko na żądanie; nic nie wymusza, zostaje konfiguracja operatora
+make test-e2e E2E_AI_MODE=off PROJECT=<projekt>   # stack bez event-ai i Qdrant, tylko zestawy bez AI
 ```
+
+`E2E_AI_MODE=off` (z `STACK_MODE=start` i `existing`) ustawia w procesie `EVENT_MAP_AI_MODE=off`, więc
+`bin/compose` dokłada `compose.no-ai.yaml`; adapter nie uruchamia ani nie czeka na `event-ai` i Qdrant
+i nie czyta etykiety trybu `event-ai`. Przed startem stacku sprawdza w `config/suites.json` checkoutu
+E2E zestaw `SUITE`: wymagany `ai: none`, a pole `needsEventAi: true` (dziś `business` i `discovery`:
+wyszukiwanie tekstowe potrzebuje `event-ai` i Qdrant) blokuje go. Tryb stacku adapter mierzy: po readiness
+sprawdza w silniku kontenerów, że w projekcie nie działa żaden kontener usług `event-ai` ani `qdrant`
+(etykiety Compose, nigdy `Config.Env`). Raport `orchestration.json` ma wtedy
+`aiMode: {requested: off, observed: off, absentServices: [event-ai, qdrant], runningServices: []}`,
+`stackServices` bez obu usług i `services.ai: not deployed (ai-mode off)`; komunikat końcowy dopisuje
+`ai-mode off: no AI evidence`. Do kontenera runnera trafia `E2E_AI_MODE=off`, a adapter wymaga, by raport
+suity E2E miał `aiMode.requested: off` (starsze E2E bez tej obsługi daje `BLOCKED`, więc scal najpierw zmianę w
+`event-map-e2e`). PASS w tym trybie nie dowodzi niczego o AI ani o wyszukiwaniu wektorowym; w runtime sprawdzono
+tylko zestaw `entry`. `PROJECT=<projekt>` (opcjonalny, bez niego `event-map-local`) wskazuje Compose project
+stacku, np. izolowany stack worktree; bez `PROJECT` `make test-e2e` zawsze celuje w `event-map-local`.
+Projekt wcześniej uruchomiony pełnym stackiem trzeba zatrzymać (`make down` bez trybu), bo `off` nie zatrzymuje
+działających kontenerów `event-ai` i Qdrant (wynik `AI_MODE_MISMATCH`).
 
 Po `make test-e2e` w trybie domyślnym stack zostaje w trybie `deterministic` (czat AI
 odpowiada ze skryptu); `make up` bez przełącznika przywraca Claude. Stack montuje skrypty z checkoutu `E2E_REPO`, więc wskazuj trwały checkout `event-map-e2e`, a nie worktree zadania, który potem zostanie usunięty.
@@ -257,9 +275,12 @@ nakładka ustawia ją na `deterministic`, brak etykiety oznacza `live`. Raport m
 
 | Kod | Znaczenie |
 | --- | --- |
-| `AI_MODE_INVALID` | `E2E_AI_MODE` (albo `--ai-mode`) inne niż `deterministic` i `live`. |
+| `AI_MODE_INVALID` | `E2E_AI_MODE` (albo `--ai-mode`) inne niż `deterministic`, `live` i `off`. |
 | `AI_MODE_UNCONFIRMED` | Żądany `deterministic`, a `event-ai` nie ma etykiety `deterministic` (albo nie da się jej odczytać). |
-| `AI_MODE_MISMATCH` | Żądany `live`, a `event-ai` działa w trybie `deterministic`. |
+| `AI_MODE_MISMATCH` | Żądany `live`, a `event-ai` działa w trybie `deterministic`; albo żądany `off`, a w projekcie działa kontener `event-ai` lub `qdrant`. |
+| `AI_OFF_SUITE_REQUIRES_AI` | Żądany `off`, a zestaw ma `ai` inne niż `none` (przed startem stacku). |
+| `AI_OFF_SUITE_REQUIRES_EVENT_AI` | Żądany `off`, a zestaw ma `needsEventAi: true` (przed startem stacku). |
+| `SUITE_CONFIG_UNAVAILABLE` | Żądany `off`, a `config/suites.json` checkoutu E2E nie opisuje zestawu. |
 | `AI_SCRIPT_MISSING` | Brak `config/llm-scripts/ai-specific-event.json` w checkoucie repo E2E (start deterministyczny). |
 
 Kody adaptera (`AI_MODE_UNCONFIRMED`, `AI_MODE_MISMATCH`) różnią się od kodów runnera

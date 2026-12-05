@@ -169,6 +169,8 @@ class InvocationBase(unittest.TestCase):
         self.runtime_drift = False
         self.runner_completed = False
         self.ai_label = 'deterministic'
+        self.ai_running = []
+        self.old_e2e = False
         self.up_env = []
         self.args = type('Args', (), dict(engine='docker', project='isolated', suite='entry',
               e2e_repo=str(self.source), stack_mode='existing', fixture=None, base_url='http://127.0.0.1:4200', lock_dir=str(self.root / 'locks'),
@@ -201,6 +203,10 @@ class InvocationBase(unittest.TestCase):
             self.up_env.append(dict(os.environ))
         if 'ps' in args:
             output = ('d' if self.runtime_drift and self.runner_completed else 'a') * 64
+        if args[1:2] == ['ps'] and '--filter' in args:
+            # Kontenery usług AI projektu wg etykiet Compose (tryb off mierzy ich brak).
+            service = args[-1].rsplit('=', 1)[1]
+            output = 'e' * 64 if service in self.ai_running else ''
         if args[:3] == [self.args.engine, 'image', 'inspect']:
             output = 'b' * 40
         elif 'inspect' in args and 'com.event-map.ai-mode' in args[3]:
@@ -229,6 +235,8 @@ class InvocationBase(unittest.TestCase):
                     report_dir.mkdir(parents=True)
                     report = successful_report()
                     report['suite'] = {'sha': 'abc123', 'dirty': False}
+                    if any(arg == 'E2E_AI_MODE=off' for arg in invocation) and not outer.old_e2e:
+                        report['aiMode'] = {'requested': 'off', 'suite': 'none', 'observed': 'not-probed', 'maxTurns': None}
                     if outer.test_code:
                         report['status'] = 'FAIL'
                     (report_dir / 'report.json').write_text(json.dumps(report))
@@ -574,11 +582,135 @@ class AiModeTests(InvocationBase):
         # Zła wartość dociera do run(), który zwraca BLOCKED AI_MODE_INVALID.
         self.assertEqual(self.parse_ai_mode({'E2E_AI_MODE': 'bad'}), 'bad')
 
+    def off_config(self, **entry):
+        return {'entry': {'timeoutMs': 120_000, 'ai': 'none', **entry}}
+
+    def test_off_start_runs_without_ai_services_and_reports_measured_mode(self):
+        self.suite_config = self.off_config()
+        with patch.dict(os.environ):
+            os.environ.pop('EVENT_MAP_AI_MODE', None)
+            code, report = self.run_adapter(ai_mode='off', stack_mode='start')
+        self.assertEqual((code, report['status'], report['reason']), (0, 'PASS', 'SUITE_PASS'))
+        self.assertEqual(self.up_env[0]['EVENT_MAP_AI_MODE'], 'off')
+        self.assertNotIn('LLM_SCRIPT_FILE', self.up_env[0])
+        up = next(c for c in self.calls if 'up' in c and 'ps' not in c)
+        self.assertEqual(up[up.index('--build') + 1:], ['postgres', 'redis', 'mailhog', 'oauth-local', 'next-to-you', 'next-to-you-ui'])
+        self.assertEqual(report['aiMode'], {'requested': 'off', 'observed': 'off', 'absentServices': ['event-ai', 'qdrant'], 'runningServices': []})
+        self.assertEqual(report['services']['ai'], 'not deployed (ai-mode off)')
+        self.assertNotIn('event-ai', report['runtimeServices'])
+        self.assertNotIn('qdrant', report['stackServices'])
+        invocation = next(c for c in self.calls if c[:2] == ['docker', 'run'])
+        self.assertIn('E2E_AI_MODE=off', invocation)
+        # Brak kontenera event-ai: nie czytamy etykiety trybu providera ani nie pytamy Compose o event-ai.
+        self.assertFalse(any('com.event-map.ai-mode' in str(c) for c in self.calls))
+        self.assertFalse(any(c[-1:] == ['event-ai'] for c in self.calls))
+        self.assertIn('ai-mode off: no AI evidence', adapter.sys.stdout.getvalue())
+
+    def test_off_with_existing_stack_sets_view_env_and_measures(self):
+        self.suite_config = self.off_config()
+        with patch.dict(os.environ):
+            os.environ.pop('EVENT_MAP_AI_MODE', None)
+            code, report = self.run_adapter(ai_mode='off')
+            self.assertEqual(os.environ['EVENT_MAP_AI_MODE'], 'off')
+        self.assertEqual((code, report['aiMode']['observed']), (0, 'off'))
+        self.assertFalse(any('up' in c and 'ps' not in c for c in self.calls))
+
+    def test_off_blocks_suite_with_ai_before_stack_and_runner(self):
+        for ai in ('scripted', 'gated', 'live'):
+            with self.subTest(ai=ai):
+                self.calls.clear(); self.up_env.clear()
+                shutil.rmtree(self.root / 'reports', ignore_errors=True)
+                self.suite_config = self.off_config(ai=ai)
+                code, report = self.run_adapter(ai_mode='off', stack_mode='start')
+                self.assertEqual((code, report['status'], report['reason']), (2, 'BLOCKED', 'AI_OFF_SUITE_REQUIRES_AI'))
+                self.assertEqual(self.up_env, [])
+                self.assertFalse(self.runner_started())
+
+    def test_off_blocks_suite_that_needs_event_ai_despite_ai_none(self):
+        self.suite_config = self.off_config(needsEventAi=True)
+        code, report = self.run_adapter(ai_mode='off', stack_mode='start')
+        self.assertEqual((code, report['reason']), (2, 'AI_OFF_SUITE_REQUIRES_EVENT_AI'))
+        self.assertEqual(self.up_env, [])
+        self.assertFalse(self.runner_started())
+
+    def test_off_without_suite_configuration_blocks(self):
+        self.suite_config = None
+        code, report = self.run_adapter(ai_mode='off', stack_mode='start')
+        self.assertEqual((code, report['reason']), (2, 'SUITE_CONFIG_UNAVAILABLE'))
+        self.assertEqual(self.up_env, [])
+        self.suite_config = {'discovery': {'ai': 'none'}}
+        shutil.rmtree(self.root / 'reports', ignore_errors=True)
+        code, report = self.run_adapter(ai_mode='off', stack_mode='start')
+        self.assertEqual((code, report['reason']), (2, 'SUITE_CONFIG_UNAVAILABLE'))
+
+    def test_off_with_running_ai_service_is_mismatch_not_pass(self):
+        self.suite_config = self.off_config()
+        for running in (['event-ai'], ['qdrant'], ['event-ai', 'qdrant']):
+            with self.subTest(running=running):
+                self.calls.clear()
+                shutil.rmtree(self.root / 'reports', ignore_errors=True)
+                self.ai_running = running
+                code, report = self.run_adapter(ai_mode='off')
+                self.assertEqual((code, report['reason']), (2, 'AI_MODE_MISMATCH'))
+                self.assertEqual(report['aiMode']['observed'], 'ai-services-running')
+                self.assertEqual(report['aiMode']['runningServices'], running)
+                self.assertFalse(self.runner_started())
+
+    def test_off_with_older_e2e_without_off_support_cannot_pass(self):
+        self.suite_config = self.off_config()
+        self.old_e2e = True
+        code, report = self.run_adapter(ai_mode='off')
+        self.assertEqual((code, report['status']), (2, 'BLOCKED'))
+        self.assertTrue(self.runner_started())
+
+    def test_assess_requires_off_in_suite_report_only_for_off(self):
+        passed = successful_report()
+        self.assertEqual(adapter.assess(passed, 0, 'entry', {'UI-ENTRY'}, 'http://127.0.0.1:4200'), ('PASS', 0))
+        self.assertEqual(adapter.assess(passed, 0, 'entry', {'UI-ENTRY'}, 'http://127.0.0.1:4200', 'live'), ('PASS', 0))
+        self.assertEqual(adapter.assess(passed, 0, 'entry', {'UI-ENTRY'}, 'http://127.0.0.1:4200', 'off'), ('BLOCKED', 2))
+        passed['aiMode'] = {'requested': 'deterministic'}
+        self.assertEqual(adapter.assess(passed, 0, 'entry', {'UI-ENTRY'}, 'http://127.0.0.1:4200', 'off'), ('BLOCKED', 2))
+        passed['aiMode'] = {'requested': 'off'}
+        self.assertEqual(adapter.assess(passed, 0, 'entry', {'UI-ENTRY'}, 'http://127.0.0.1:4200', 'off'), ('PASS', 0))
+
+    def test_default_and_live_runs_keep_all_services_and_do_not_measure_off(self):
+        self.suite_config = self.off_config()
+        for mode in ('deterministic', 'live'):
+            with self.subTest(mode=mode):
+                self.calls.clear()
+                shutil.rmtree(self.root / 'reports', ignore_errors=True)
+                self.ai_label = '' if mode == 'live' else 'deterministic'
+                code, report = self.run_adapter(ai_mode=mode, stack_mode='start')
+                self.assertEqual(code, 0)
+                up = next(c for c in self.calls if 'up' in c and 'ps' not in c)
+                self.assertIn('event-ai', up)
+                self.assertIn('qdrant', up)
+                self.assertEqual(report['services']['ai']['imageId'], 'sha256:' + 'c' * 64)
+                self.assertNotIn('absentServices', report['aiMode'])
+                self.assertFalse(any('--filter' in c for c in self.calls))
+                self.assertNotIn('E2E_AI_MODE=off', next(c for c in self.calls if c[:2] == ['docker', 'run']))
+
+    def test_cli_accepts_off(self):
+        self.assertEqual(self.parse_ai_mode({'E2E_AI_MODE': 'off'}), 'off')
+
     def test_missing_script_blocks_start(self):
         self.args.stack_mode = 'start'
         with patch.object(adapter.Path, 'is_file', return_value=False):
             code, report = self.run_adapter()
         self.assertEqual((code, report['reason']), (2, 'AI_SCRIPT_MISSING'))
+
+
+class MakefileTests(unittest.TestCase):
+    def test_test_e2e_forwards_explicit_project_only(self):
+        make = shutil.which('make')
+        if not make:
+            self.skipTest('make unavailable')
+        repo = Path(adapter.__file__).resolve().parents[1]
+        base = [make, '-n', '-C', str(repo), 'test-e2e', 'E2E_AI_MODE=off']
+        with_project = subprocess.run(base + ['PROJECT=isolated'], capture_output=True, text=True)
+        without = subprocess.run(base, capture_output=True, text=True)
+        self.assertIn('--ai-mode "off" --project "isolated"', with_project.stdout)
+        self.assertNotIn('--project', without.stdout)
 
 
 class WrapperTests(unittest.TestCase):

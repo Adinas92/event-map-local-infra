@@ -25,14 +25,32 @@ SYNTHETIC_DIR = ROOT / '.synthetic-seed'
 SERVICES = ('postgres', 'qdrant', 'redis', 'mailhog', 'oauth-local', 'event-ai', 'next-to-you', 'next-to-you-ui')
 HEALTH = {'postgres', 'redis', 'oauth-local', 'event-ai', 'next-to-you', 'next-to-you-ui'}
 IMAGE = 'mcr.microsoft.com/playwright:v1.60.0-noble'
-AI_MODES = ('deterministic', 'live')
+AI_MODES = ('deterministic', 'live', 'off')
 AI_MODE_LABEL = 'com.event-map.ai-mode'
+# Usługi, których tryb off (compose.no-ai.yaml) nie uruchamia; ich brak w projekcie mierzy adapter.
+AI_SERVICES = ('event-ai', 'qdrant')
 # Skrypt tur AI z repo E2E; zestawy entry/business/discovery nie wykonują tur AI, więc wystarcza istniejący.
 DETERMINISTIC_SCRIPT = 'ai-specific-event.json'
 
 
 class Blocked(Exception):
     pass
+
+
+def stack_services(ai_mode):
+    """Usługi wymagane do readiness; tryb off pomija event-ai i Qdrant."""
+    return tuple(s for s in SERVICES if ai_mode != 'off' or s not in AI_SERVICES)
+
+
+def check_suite_for_off(suite_config, suite):
+    """Tryb off wpuszcza tylko zestaw bez AI, który nie potrzebuje event-ai; wynik to BLOCKED przed stackiem."""
+    if not isinstance(suite_config, dict) or not isinstance(suite_config.get(suite), dict):
+        raise Blocked('SUITE_CONFIG_UNAVAILABLE')
+    entry = suite_config[suite]
+    if entry.get('ai') != 'none':
+        raise Blocked('AI_OFF_SUITE_REQUIRES_AI')
+    if entry.get('needsEventAi') is True:
+        raise Blocked('AI_OFF_SUITE_REQUIRES_EVENT_AI')
 
 
 def command(args, timeout=30, cwd=None, capture=True):
@@ -56,7 +74,7 @@ def private_json(path, value):
     path.chmod(0o600)
 
 
-def assess(report, code, suite, expected, base_url):
+def assess(report, code, suite, expected, base_url, ai_mode=None):
     """Require both the real CLI outcome and nonempty application evidence."""
     expected = set(expected)
     if report.get('status') == 'BLOCKED':
@@ -70,6 +88,8 @@ def assess(report, code, suite, expected, base_url):
             or report.get('profile') != 'local'
             or report.get('target') != base_url.rstrip('/') + '/'
             or report.get('suiteSelection') != suite
+            # Raport suity musi nazywać żądany tryb off: starsze E2E bez tej obsługi nie daje PASS dla off.
+            or (ai_mode == 'off' and (report.get('aiMode') or {}).get('requested') != 'off')
             or set(report.get('requiredScenarioIds', [])) != expected
             or set(execution.get('discovered', [])) != expected
             or any(counts.get(key, 0) for key in ('failed', 'notRun', 'expectedFailures', 'flaky', 'skipped', 'retries'))
@@ -112,7 +132,22 @@ def observed_ai_mode(engine, compose):
     return 'deterministic' if label.stdout.strip() == 'deterministic' else 'live'
 
 
+def observed_off_stack(engine, project):
+    """Tryb off z faktów: żaden kontener event-ai ani qdrant projektu nie działa (etykiety Compose, nigdy Config.Env)."""
+    running = []
+    for service in AI_SERVICES:
+        result = command([engine, 'ps', '-q', '--filter', f'label=com.docker.compose.project={project}',
+                          '--filter', f'label=com.docker.compose.service={service}'])
+        if result.returncode:
+            raise Blocked('AI_MODE_UNCONFIRMED')
+        if result.stdout.strip():
+            running.append(service)
+    return running
+
+
 def confirm_ai_mode(requested, observed):
+    if requested == 'off' and observed != 'off':
+        raise Blocked('AI_MODE_MISMATCH')
     if requested == 'deterministic' and observed != 'deterministic':
         raise Blocked('AI_MODE_UNCONFIRMED')
     if requested == 'live' and observed == 'deterministic':
@@ -135,6 +170,7 @@ def run(args):
     child = None
     lease = None
     compose = [str(ROOT / 'bin/compose'), '-p', args.project, '-f', str(ROOT / 'compose.yaml')]
+    services = stack_services(args.ai_mode)
     os.environ['CONTAINER_ENGINE'] = args.engine
 
     def event(stage, result):
@@ -178,6 +214,9 @@ def run(args):
         if not expected:
             raise Blocked('SUITE_NOT_SUPPORTED_OR_EMPTY')
         suite_config = workspace / 'config/suites.json'
+        if args.ai_mode == 'off':
+            # Przed stackiem i kontenerem testów: zestaw z AI albo zależny od event-ai nie ma szans na dowód.
+            check_suite_for_off(json.loads(suite_config.read_text()) if suite_config.is_file() else None, args.suite)
         # Include the E2E CLI's 30-second process margin plus installation/proxy time.
         timeout_ms = 120_000
         if suite_config.exists():
@@ -242,20 +281,23 @@ def run(args):
         except (OSError, ValueError):
             lease = None
             raise Blocked('STACK_BUSY_OR_LOCK_INVALID') from None
+        if args.ai_mode == 'off':
+            # bin/compose dokłada compose.no-ai.yaml; env zostaje w procesie także dla STACK_MODE=existing.
+            os.environ['EVENT_MAP_AI_MODE'] = 'off'
         if args.stack_mode == 'start':
             # Operator owns the stack; existing mode is required during concurrent shared runs.
             # Env zostaje w procesie, więc każde kolejne wywołanie compose (ps) widzi ten sam projekt.
             # Przy live nic nie wymuszamy: zostaje konfiguracja operatora.
             if args.ai_mode == 'deterministic':
                 os.environ.update(deterministic_stack_env(source))
-            started = command(compose + ['up', '-d', '--build', *SERVICES], timeout=args.start_timeout, capture=False)
+            started = command(compose + ['up', '-d', '--build', *services], timeout=args.start_timeout, capture=False)
             event('stack-start', 'ok' if started.returncode == 0 else 'failed')
             if started.returncode:
                 raise Blocked('STACK_START_FAILED')
         deadline = time.monotonic() + args.readiness_timeout
         while True:
             ready = True
-            for service in SERVICES:
+            for service in services:
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     raise Blocked('STACK_READINESS_TIMEOUT')
@@ -279,17 +321,27 @@ def run(args):
                 raise Blocked('STACK_READINESS_TIMEOUT')
             time.sleep(min(2, max(0, deadline - time.monotonic())))
         event('readiness', 'ready')
-        report['aiMode']['observed'] = observed_ai_mode(args.engine, compose)
+        if args.ai_mode == 'off':
+            running = observed_off_stack(args.engine, args.project)
+            report['aiMode']['observed'] = 'off' if not running else 'ai-services-running'
+            report['aiMode']['absentServices'] = [s for s in AI_SERVICES if s not in running]
+            report['aiMode']['runningServices'] = running
+        else:
+            report['aiMode']['observed'] = observed_ai_mode(args.engine, compose)
         confirm_ai_mode(args.ai_mode, report['aiMode']['observed'])
+        report['stackServices'] = list(services)
         event('ai-mode', args.ai_mode)
         report['runtimeServices'] = {}
-        for service in SERVICES:
+        for service in services:
             container_id = command(compose + ['ps', '-q', service]).stdout.strip()
             if not re.fullmatch(r'[a-f0-9]{12,64}', container_id):
                 raise Blocked('RUNTIME_CONTAINER_ID_UNAVAILABLE')
             report['runtimeServices'][service] = runtime_version(args.engine, container_id)
         for alias, service in [('ui', 'next-to-you-ui'), ('backend', 'next-to-you'), ('ai', 'event-ai')]:
-            report['services'][alias] = report['runtimeServices'][service]
+            if service in report['runtimeServices']:
+                report['services'][alias] = report['runtimeServices'][service]
+            else:
+                report['services'][alias] = 'not deployed (ai-mode off)'
         output = run_dir / 'container'
         output.mkdir(mode=0o700)
         invocation = [args.engine, 'run', '--rm', '--name', name,
@@ -301,6 +353,9 @@ def run(args):
                       '--mount', f'type=bind,src={output},dst=/run/runner-output',
                       '--mount', f'type=bind,src={ROOT / "bin/run-ui-container"},dst=/opt/event-map/run-ui-container,readonly',
                       '--mount', f'type=bind,src={ROOT / "bin/ui-proxy.mjs"},dst=/opt/event-map/ui-proxy.mjs,readonly']
+        if args.ai_mode == 'off':
+            # CLI E2E w kontenerze powtarza kontrolę zestawu i nazywa tryb w raporcie suity.
+            invocation += ['--env', 'E2E_AI_MODE=off']
         if args.engine == 'podman':
             invocation += ['--userns=keep-id']
         if synthetic:
@@ -332,7 +387,7 @@ def run(args):
                 or suite_report.get('suite', {}).get('dirty') is not False):
             raise Blocked('SUITE_VERSION_MISMATCH')
         after = {}
-        for service in SERVICES:
+        for service in services:
             container_id = command(compose + ['ps', '-q', service]).stdout.strip()
             if not re.fullmatch(r'[a-f0-9]{12,64}', container_id):
                 raise Blocked('RUNTIME_CHANGED_DURING_RUN')
@@ -340,7 +395,7 @@ def run(args):
         report['runtimeServicesAfter'] = after
         if after != report['runtimeServices']:
             raise Blocked('RUNTIME_CHANGED_DURING_RUN')
-        report['status'], report['exitCode'] = assess(suite_report, code, args.suite, expected, args.base_url)
+        report['status'], report['exitCode'] = assess(suite_report, code, args.suite, expected, args.base_url, args.ai_mode)
         report['suiteReport'] = str(files[0].relative_to(run_dir))
         report['reason'] = 'SUITE_' + report['status']
     except InterruptedError as error:
@@ -371,7 +426,8 @@ def run(args):
         private_json(run_dir / 'orchestration.json', report)
         for s, handler in old_handlers.items():
             signal.signal(s, handler)
-        print(f"{report['status']}: {report['reason']}; report: {run_dir / 'orchestration.json'}")
+        mode_note = '; ai-mode off: no AI evidence' if args.ai_mode == 'off' else ''
+        print(f"{report['status']}: {report['reason']}; report: {run_dir / 'orchestration.json'}{mode_note}")
     return report['exitCode']
 
 

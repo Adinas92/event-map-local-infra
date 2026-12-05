@@ -7,6 +7,7 @@ E2E_REPO ?=../event-map-e2e
 SUITE ?=entry
 STACK_MODE ?=start
 BASE_URL ?=http://127.0.0.1:4200
+# deterministic (domyślnie), live albo off (stack bez event-ai i Qdrant, tylko zestawy bez AI).
 E2E_AI_MODE ?=deterministic
 export CONTAINER_ENGINE
 # Przełączniki make up (bin/local-up): źródło konfiguracji, tryb awaryjny, nadpisanie, seed.
@@ -78,7 +79,7 @@ status:
 	@$(COMPOSE) ps
 
 test-e2e: config-sync
-	@./bin/test-ui --engine "$(CONTAINER_ENGINE)" --e2e-repo "$(E2E_REPO)" --suite "$(SUITE)" --stack-mode "$(STACK_MODE)" --base-url "$(BASE_URL)" --ai-mode "$(E2E_AI_MODE)" $(if $(FIXTURE),--fixture "$(FIXTURE)") $(if $(TEST_TIMEOUT),--test-timeout "$(TEST_TIMEOUT)")
+	@./bin/test-ui --engine "$(CONTAINER_ENGINE)" --e2e-repo "$(E2E_REPO)" --suite "$(SUITE)" --stack-mode "$(STACK_MODE)" --base-url "$(BASE_URL)" --ai-mode "$(E2E_AI_MODE)" $(if $(PROJECT),--project "$(PROJECT)") $(if $(FIXTURE),--fixture "$(FIXTURE)") $(if $(TEST_TIMEOUT),--test-timeout "$(TEST_TIMEOUT)")
 
 # Projekt: PROJECT albo COMPOSE_PROJECT_NAME z lokalnego .env, domyślnie event-map-local.
 SEED_PROJECT = $(or $(PROJECT),$(shell sed -n 's/^COMPOSE_PROJECT_NAME=//p' .env 2>/dev/null | tail -1 | tr -d '"'"'"'"'),event-map-local)
