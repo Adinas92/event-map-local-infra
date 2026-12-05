@@ -65,8 +65,12 @@ def tool(args, *, payload=None, timeout=60, env=None):
 def container(engine, project, service, health):
     # Tylko odczyt etykiet Compose: bez wrappera bin/compose, którego blokada stacku
     # jest wspólna dla całego hosta i nie chroni danych tego projektu.
+    # Obraz budowany przez Compose niesie etykiety project i service, więc kontener spoza stacku
+    # (np. Testcontainers z obrazu PostGIS) wygląda jak serwis projektu. Numer kontenera nadaje
+    # Compose wyłącznie kontenerom serwisów, nigdy obrazowi.
     ident = tool([engine, 'ps', '-q', '--filter', f'label=com.docker.compose.project={project}',
-                  '--filter', f'label=com.docker.compose.service={service}'])
+                  '--filter', f'label=com.docker.compose.service={service}',
+                  '--filter', 'label=com.docker.compose.container-number'])
     if not re.fullmatch(r'[a-f0-9]{12,64}', ident):
         raise SeedError(f'{service.upper().replace("-", "_")}_CONTAINER_UNAVAILABLE')
     template = '{{.State.Status}}' + (' {{.State.Health.Status}}' if health else '')
