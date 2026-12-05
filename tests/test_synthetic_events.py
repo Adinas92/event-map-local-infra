@@ -5,6 +5,7 @@ import os
 import sys
 import types
 import unittest
+import unittest.mock
 from argparse import Namespace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -504,6 +505,84 @@ class WorkerIdempotencyTest(unittest.TestCase):
         client.points[event_id] = {'event_id': event_id}
         with self.assertRaises(sys.modules['fixture_index_worker'].WorkerError):
             self.run_index(client, event_id, '2026-12-01', 0)
+
+
+PROJECT_LABEL = 'com.docker.compose.project'
+SERVICE_LABEL = 'com.docker.compose.service'
+NUMBER_LABEL = 'com.docker.compose.container-number'
+# Etykiety, które Compose zapisuje w obrazie postgis; dziedziczy je każdy kontener z tego obrazu.
+IMAGE_LABELS = {PROJECT_LABEL: 'event-map-test', SERVICE_LABEL: 'postgres', 'maintainer': 'PostGIS Project'}
+STACK_ID, TESTCONTAINERS_ID = 'a' * 12, 'b' * 12
+
+
+class FakeEngine:
+    """Atrapa `docker ps -q` i `docker inspect`: kontener pasuje, gdy spełnia każdy `--filter label=`."""
+
+    def __init__(self, containers):
+        self.containers = containers
+        self.calls = []
+
+    def __call__(self, args, **_):
+        self.calls.append(args)
+        if args[1] == 'inspect':
+            return 'running healthy' if 'Health' in args[3] else 'running'
+        filters = [args[i + 1][len('label='):] for i, arg in enumerate(args) if arg == '--filter']
+        return '\n'.join(ident for ident, labels in self.containers.items()
+                         if all((f.split('=', 1)[0] in labels) if '=' not in f else
+                                labels.get(f.split('=', 1)[0]) == f.split('=', 1)[1] for f in filters))
+
+
+class ComposeContainerSelectionTest(unittest.TestCase):
+    """Wybór kontenera serwisu: kontener spoza stacku z etykietami obrazu nie jest serwisem projektu."""
+
+    stack = dict(IMAGE_LABELS, **{NUMBER_LABEL: '1'})
+
+    def select(self, containers, service='postgres', health=True):
+        engine = FakeEngine(containers)
+        with unittest.mock.patch.object(seed, 'tool', engine):
+            return seed.container('docker', 'event-map-test', service, health), engine
+
+    def test_stack_container_wins_over_container_with_image_labels(self):
+        ident, _ = self.select({TESTCONTAINERS_ID: dict(IMAGE_LABELS), STACK_ID: self.stack})
+        self.assertEqual(ident, STACK_ID)
+
+    def test_selection_does_not_depend_on_container_order(self):
+        ident, _ = self.select({STACK_ID: self.stack, TESTCONTAINERS_ID: dict(IMAGE_LABELS)})
+        self.assertEqual(ident, STACK_ID)
+
+    def test_grant_admin_and_accounts_use_the_same_selection(self):
+        import grant_admin
+        import local_accounts
+        self.assertIs(grant_admin.seed, seed)
+        self.assertIs(local_accounts.seed, seed)
+        for service in ('postgres', 'next-to-you', 'qdrant'):
+            labels = dict(self.stack, **{SERVICE_LABEL: service})
+            decoy = dict(IMAGE_LABELS, **{SERVICE_LABEL: service})
+            ident, _ = self.select({TESTCONTAINERS_ID: decoy, STACK_ID: labels}, service, service != 'qdrant')
+            self.assertEqual(ident, STACK_ID)
+
+    def test_only_container_with_image_labels_is_unavailable(self):
+        with self.assertRaises(seed.SeedError) as caught:
+            self.select({TESTCONTAINERS_ID: dict(IMAGE_LABELS)})
+        self.assertEqual(str(caught.exception), 'POSTGRES_CONTAINER_UNAVAILABLE')
+
+    def test_no_container_is_unavailable(self):
+        with self.assertRaises(seed.SeedError) as caught:
+            self.select({}, service='event-ai')
+        self.assertEqual(str(caught.exception), 'EVENT_AI_CONTAINER_UNAVAILABLE')
+
+    def test_other_project_and_other_service_are_not_selected(self):
+        other = dict(self.stack, **{PROJECT_LABEL: 'event-map-other'})
+        sibling = dict(self.stack, **{SERVICE_LABEL: 'qdrant'})
+        with self.assertRaises(seed.SeedError):
+            self.select({STACK_ID: other, TESTCONTAINERS_ID: sibling})
+
+    def test_query_filters_by_project_service_and_container_number(self):
+        _, engine = self.select({STACK_ID: self.stack})
+        ps = next(call for call in engine.calls if call[1] == 'ps')
+        self.assertIn(f'label={PROJECT_LABEL}=event-map-test', ps)
+        self.assertIn(f'label={SERVICE_LABEL}=postgres', ps)
+        self.assertIn(f'label={NUMBER_LABEL}', ps)
 
 
 @unittest.skipUnless(os.environ.get('SYNTHETIC_SEED_LIVE_PROJECT'), 'wymaga działającego lokalnego stacku')

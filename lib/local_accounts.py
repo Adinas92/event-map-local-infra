@@ -56,7 +56,7 @@ MESSAGES = {
     'PROJECT_NOT_RUNNING': 'Projekt Compose nie działa; uruchom make up z tym projektem.',
     'ENGINE_OR_TOOL_UNAVAILABLE': 'Silnik kontenerów albo narzędzie nie odpowiada.',
     'ENGINE_OR_TOOL_NONZERO': 'Silnik kontenerów zwrócił błąd.',
-    'POSTGRES_CONTAINER_UNAVAILABLE': 'Brak jednego kontenera postgres projektu (zob. równoległe Testcontainers).',
+    'POSTGRES_CONTAINER_UNAVAILABLE': 'Brak jednego kontenera postgres projektu (brak serwisu albo kilka replik).',
     'POSTGRES_NOT_READY': 'Postgres projektu nie jest gotowy.',
     'NEXT_TO_YOU_CONTAINER_UNAVAILABLE': 'Brak kontenera next-to-you projektu.',
     'NEXT_TO_YOU_NOT_READY': 'next-to-you projektu nie jest gotowy.',
