@@ -18,7 +18,8 @@ from datetime import datetime, timezone
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import docker_config
-from stack_lock import describe_holders, stack_lock, wait_seconds
+from stack_gate import GateConfigError, StartGate
+from stack_lock import UsageError, describe_holders, stack_lock, wait_seconds
 
 ROOT = Path(__file__).resolve().parents[1]
 SYNTHETIC_DIR = ROOT / '.synthetic-seed'
@@ -243,11 +244,22 @@ def run(args):
             except (OSError, ValueError):
                 raise Blocked('DOCKER_CONFIG_INVALID') from None
         try:
-            lease = stack_lock(wait_seconds())
+            # Only a run that starts the stack needs free memory and a place among the running stacks;
+            # with `existing` the stack already occupies its memory.
+            gate = StartGate(args.engine, args.project, 'off' if args.ai_mode == 'off' else 'live') \
+                if args.stack_mode == 'start' else None
+            lease = stack_lock(wait_seconds(), gate)
             lease.__enter__()
-        except BlockingIOError:
+        except BlockingIOError as busy:
             lease = None
-            describe_holders()
+            if getattr(busy, 'busy', True):
+                describe_holders()
+            else:
+                print(f'BLOCKED: {busy.reason}', file=sys.stderr)
+            raise Blocked('STACK_BUSY_OR_LOCK_INVALID') from None
+        except (GateConfigError, UsageError) as error:
+            lease = None
+            print(f'BLOCKED: {error}', file=sys.stderr)
             raise Blocked('STACK_BUSY_OR_LOCK_INVALID') from None
         except (OSError, ValueError):
             lease = None

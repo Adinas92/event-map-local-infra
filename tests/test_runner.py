@@ -38,8 +38,12 @@ def setUpModule():
     # The host lock may be held by another checkout running Compose; tests must not contend with it.
     global _LOCK_TMP
     _LOCK_TMP = tempfile.TemporaryDirectory(prefix='event-map-test-lock-')
-    for key in (stack_lock_module.DIR_KEY, stack_lock_module.KEY, 'XDG_CACHE_HOME', 'DOCKER_CONFIG'):
+    for key in (stack_lock_module.DIR_KEY, stack_lock_module.KEY, 'XDG_CACHE_HOME', 'DOCKER_CONFIG',
+                'EVENT_MAP_STACK_MIN_FREE_MEMORY_GIB', 'EVENT_MAP_STACK_MAX_FULL'):
         _SAVED_LOCK_ENV[key] = os.environ.pop(key, None)
+    # The adapter tests do not measure the host engine: both resource checks of a stack start are off.
+    os.environ['EVENT_MAP_STACK_MIN_FREE_MEMORY_GIB'] = '0'
+    os.environ['EVENT_MAP_STACK_MAX_FULL'] = '0'
     os.environ[stack_lock_module.DIR_KEY] = str(Path(_LOCK_TMP.name) / 'stack-lock')
     # bin/compose prepares the stack Docker config under XDG_CACHE_HOME; keep it out of the real home.
     os.environ['XDG_CACHE_HOME'] = str(Path(_LOCK_TMP.name) / 'cache')
