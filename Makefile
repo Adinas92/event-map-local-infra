@@ -18,7 +18,7 @@ TELEMETRY_UID ?= $(shell id -u)
 TELEMETRY_GID ?= $(shell id -g)
 export EVENT_MAP_TELEMETRY_DIR TELEMETRY_UID TELEMETRY_GID
 
-.PHONY: telemetry-up telemetry-down telemetry-status telemetry-logs setup config-sync secrets-init secrets-list secrets-status secrets-check secrets-set secrets-remove config build up postgis-image infra-up down reset logs status test-e2e test-e2e-mocked test-runner seed-synthetic seed-reference grant-admin test-accounts smoke-oauth
+.PHONY: telemetry-up telemetry-down telemetry-status telemetry-logs setup config-sync secrets-init secrets-list secrets-status secrets-check secrets-set secrets-remove config build up postgis-image infra-up down reset logs status test-e2e test-e2e-mocked test-runner seed-synthetic seed-reference grant-admin test-accounts smoke-oauth docker-prune
 
 setup:
 	@test -f .env || cp .env.example .env
@@ -66,6 +66,13 @@ infra-up: secrets-init
 
 down:
 	@$(COMPOSE) down --remove-orphans
+
+# Podgląd, potem usuwanie z CONFIRM=yes: nieużywane obrazy projektów event-map-* starsze niż MIN_AGE_HOURS
+# (domyślnie 24) i nieużywany build cache. PROJECT=<projekt> sprząta obrazy jednego projektu bez progu wieku
+# (finalize), CACHE_ONLY=yes tylko cache. Nigdy nie dotyka tagów spoza <projekt>-<usługa> ani wolumenów.
+MIN_AGE_HOURS ?=24
+docker-prune:
+	@./bin/docker-prune --engine "$(CONTAINER_ENGINE)" --min-age-hours "$(MIN_AGE_HOURS)" --project "$(PROJECT)" $(if $(filter yes,$(CACHE_ONLY)),--cache-only) $(if $(filter yes,$(CONFIRM)),--confirm)
 
 reset:
 	@test "$(CONFIRM)" = "yes" || (echo "Odmowa: użyj 'make reset CONFIRM=yes', aby usunąć lokalne wolumeny."; exit 1)
