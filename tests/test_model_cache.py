@@ -27,7 +27,9 @@ class ModelCacheRenderTest(IsolatedEnv):
         self.env["LLM_SCRIPT_FILE"] = "synthetic-script.json"
 
     def render(self, *prefix, extra_env=None):
-        result = self.run_tool([str(REPO / "bin/compose"), *prefix, "config"], extra_env)
+        # Pusty plik zmiennych: Compose nie czyta wtedy lokalnego .env repo (wynik niezależny od stanowiska).
+        self.env_file.write_text("")
+        result = self.run_tool([str(REPO / "bin/compose"), "--env-file", str(self.env_file), *prefix, "config"], extra_env)
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout
 
@@ -121,7 +123,7 @@ class ModelCacheWrapperTest(StubDockerEnv):
         self.assertIn(f"volume create {DEFAULT_VOLUME}", self.calls())
 
     def test_start_create_and_restart_ensure_the_volume(self):
-        for subcommand in ("start", "create", "restart"):
+        for subcommand in ("start", "create", "restart", "watch", "scale"):
             self.log.unlink(missing_ok=True)
             (self.root / "volume-exists").unlink(missing_ok=True)
             self.run_tool([self.compose, subcommand, "event-ai"])
@@ -143,6 +145,11 @@ class ModelCacheWrapperTest(StubDockerEnv):
 
     def test_name_from_stack_env_file(self):
         self.env_file.write_text("EVENT_AI_MODEL_CACHE_VOLUME=\"env-cache\"\n")
+        self.run_tool([self.compose, "up"])
+        self.assertIn("volume create env-cache", self.calls())
+
+    def test_env_file_value_with_comment_and_spaces_is_trimmed_like_compose(self):
+        self.env_file.write_text("  EVENT_AI_MODEL_CACHE_VOLUME = env-cache  # proba\n")
         self.run_tool([self.compose, "up"])
         self.assertIn("volume create env-cache", self.calls())
 
@@ -185,6 +192,11 @@ class ModelCacheMakeTargetsTest(StubDockerEnv):
     def test_remove_uses_configured_name(self):
         self.make("model-cache-remove", "CONFIRM=yes", extra_env={"EVENT_AI_MODEL_CACHE_VOLUME": "own-cache"})
         self.assertEqual(self.calls(), ["volume rm own-cache"])
+
+    def test_make_and_wrapper_share_the_name_from_the_env_file(self):
+        self.env_file.write_text("EVENT_AI_MODEL_CACHE_VOLUME=env-cache # proba\n")
+        self.make("model-cache-remove", "CONFIRM=yes")
+        self.assertEqual(self.calls(), ["volume rm env-cache"])
 
     def test_status_reports_missing_and_existing_volume(self):
         missing = self.make("model-cache-status")

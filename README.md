@@ -217,7 +217,8 @@ na pustym cache.
   (także zatrzymany) nadal używa wolumenu. Po usunięciu następny start `event-ai`
   pobierze model ponownie.
 - Nazwę zmienia `EVENT_AI_MODEL_CACHE_VOLUME` (zmienna procesu albo `.env`), np. do
-  odseparowania próby od wspólnego cache. Zmienną czytają wrapper, Compose i `make`.
+  odseparowania próby od wspólnego cache. Zmienną czytają wrapper, Compose i `make` (`bin/model-cache-name`); wartość z pliku podanego
+  przez `--env-file` nie jest brana pod uwagę, więc ustaw ją w `.env` albo w procesie.
 - Dawne wolumeny `<projekt>_event-ai-model-cache` nie są migrowane ani używane. Po sprawdzeniu,
   że projekt jest zbędny, usuń je ręcznie (`docker volume rm <projekt>_event-ai-model-cache`,
   za zgodą właściciela projektu), aby odzyskać dysk.

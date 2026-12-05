@@ -81,7 +81,7 @@ reset:
 	@$(COMPOSE) down --volumes --remove-orphans
 
 # Wspólny cache modelu embeddingów (wolumen external): down i reset go nie usuwają.
-MODEL_CACHE_VOLUME = $(or $(EVENT_AI_MODEL_CACHE_VOLUME),$(shell sed -n 's/^EVENT_AI_MODEL_CACHE_VOLUME=//p' .env 2>/dev/null | tail -1 | tr -d '"'"'"'"'),event-map-model-cache)
+MODEL_CACHE_VOLUME = $(or $(EVENT_AI_MODEL_CACHE_VOLUME),$(shell ./bin/model-cache-name))
 
 model-cache-status:
 	@$(CONTAINER_ENGINE) volume inspect "$(MODEL_CACHE_VOLUME)" --format 'Wolumen {{.Name}}: {{.Mountpoint}}' 2>/dev/null \

@@ -458,8 +458,14 @@ def main():
             return run_supervised(command)
         with stack_lock(wait_seconds(), gate):
             # Przygotowanie (np. wspólny wolumen) po wejściu z kolejki, więc czekająca operacja nie dotyka silnika.
-            if 'prepare' in options and run_supervised([options['prepare'], *command]) != 0:
-                return 2
+            if 'prepare' in options:
+                try:
+                    prepared = run_supervised([options['prepare'], *command])
+                except OSError:
+                    print('BLOCKED: the prepare step cannot be started.', file=sys.stderr)
+                    return 2
+                if prepared != 0:
+                    return prepared
             return run_supervised(command)
     except StackBusy as busy:
         print(f'BLOCKED: {busy.reason}', file=sys.stderr)

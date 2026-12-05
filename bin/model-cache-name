@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Wypisuje nazwę wspólnego wolumenu cache modelu embeddingów: EVENT_AI_MODEL_CACHE_VOLUME z procesu
+# albo z .env stacku (bez spacji i komentarza, jak Compose), inaczej event-map-model-cache.
+# Jedno źródło dla bin/model-cache-ensure i celów make. Nie uwzględnia plików z `--env-file`.
+set -euo pipefail
+repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=bin/ai-mode.sh
+source "${repo_dir}/bin/ai-mode.sh"
+name="$(ai_mode_setting EVENT_AI_MODEL_CACHE_VOLUME)"
+printf '%s\n' "${name:-event-map-model-cache}"
