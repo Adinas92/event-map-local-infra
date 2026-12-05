@@ -8,17 +8,19 @@
 #   EVENT_MAP_AI_MODE=off      stack bez event-ai i Qdrant (smoke zmian niezależnych od AI), bez seeda syntetycznego
 #   EVENT_MAP_AI_MODE=deterministic + LLM_SCRIPT_FILE=<plik>  event-ai ze skryptu; błędną konfigurację zatrzymuje preflight
 # Wartości sekretów nigdy nie są wypisywane.
+# Slot stacku: konfiguracja, build, odtworzenie serwisów i `up --wait` idą w kolejce FIFO pod blokadą
+# stacku (faza --locked-phase uruchamiana przez nadzorcę stack_lock.py, z bramką pamięci i limitu
+# stacków); blokada jest zwalniana po `up --wait`. Syntetyczny seed działa po zwolnieniu blokady:
+# używa bezpośrednio silnika kontenerów, nie bin/compose, więc nie blokuje startu innego wątku.
+# Wywołania bin/compose z fazy blokady dołączają do niej przez token EVENT_MAP_STACK_LOCK_TOKEN,
+# a procesy potomne nie dziedziczą deskryptora.
 set -euo pipefail
+locked_phase=0
+[[ "${1:-}" == --locked-phase ]] && { locked_phase=1; shift; }
 config_only=0
 [[ "${1:-}" == --config-only ]] && config_only=1
 repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${repo_dir}"
-# Jedna blokada stacku na cały przebieg: inny checkout nie wejdzie między start a seed.
-# Blokadę trzyma wyłącznie nadzorca stack_lock.py; wywołania bin/compose dołączają do niej
-# przez token EVENT_MAP_STACK_LOCK_TOKEN, a procesy potomne nie dziedziczą deskryptora.
-if [[ -z "${EVENT_MAP_STACK_LOCK_TOKEN:-}" && -f bin/stack_lock.py ]]; then
-  exec python3 bin/stack_lock.py "${repo_dir}/bin/local-up" "$@"
-fi
 config_dir="${XDG_CONFIG_HOME:-${HOME}/.config}/event-map"
 export EVENT_MAP_SECRETS_DIR="${EVENT_MAP_SECRETS_DIR:-${config_dir}/secrets}"
 descriptors="${EVENT_MAP_OCI_DESCRIPTORS:-${config_dir}/oci-descriptors}"
@@ -34,14 +36,14 @@ project="${project:-event-map-local}"
 compose=(./bin/compose)
 [[ -n "${PROJECT:-}" ]] && compose+=(-p "${PROJECT}")
 
-python3 bin/local_config.py env-check
+(( locked_phase )) || python3 bin/local_config.py env-check
 
 # shellcheck source=bin/ai-mode.sh
 source "${repo_dir}/bin/ai-mode.sh"
 ai_mode="$(ai_mode_kind)" || { echo 'Stack nie został uruchomiony.' >&2; exit 2; }
 
 # Tryb deterministic wymaga istniejącego skryptu: błąd pada tu, zanim ruszy OCI, build albo usługi.
-if (( ! config_only )) && [[ "${ai_mode}" == deterministic ]]; then
+if (( ! locked_phase && ! config_only )) && [[ "${ai_mode}" == deterministic ]]; then
   script_file="$(ai_mode_setting LLM_SCRIPT_FILE)"
   # Ustawiona, ale pusta zmienna procesu wygrywa z .env także w Compose (`${LLM_SCRIPT_FILE:?}` wtedy zawodzi).
   [[ -z "${LLM_SCRIPT_FILE+x}" ]] || script_file="${LLM_SCRIPT_FILE}"
@@ -64,6 +66,27 @@ if (( ! config_only )) && [[ "${ai_mode}" == deterministic ]]; then
     echo 'Stack nie został uruchomiony.' >&2
     exit 2
   fi
+fi
+
+seed_phase() {
+  if [[ "${ai_mode}" == off ]]; then
+    echo 'EVENT_MAP_AI_MODE=off — pomijam syntetyczny zestaw wydarzeń (wymaga event-ai i Qdrant); miasta i role seeduje reference-seed.'
+  elif [[ "${seed}" == 0 ]]; then
+    echo 'SEED=0 — pomijam syntetyczny zestaw wydarzeń.'
+  else
+    ./bin/seed-synthetic-events --engine "${CONTAINER_ENGINE:-docker}" --project "${project}"
+  fi
+}
+
+# Wejście bez blokady: faza blokady idzie przez nadzorcę (kolejka FIFO, bramka zasobów), seed po niej.
+if (( ! locked_phase )) && [[ -z "${EVENT_MAP_STACK_LOCK_TOKEN:-}" && -f bin/stack_lock.py ]]; then
+  policy=start
+  (( config_only )) && policy=serialize
+  python3 bin/stack_lock.py --policy "${policy}" --engine "${CONTAINER_ENGINE:-docker}" --project "${project}" \
+    --ai-mode "${ai_mode}" "${repo_dir}/bin/local-up" --locked-phase "$@" || exit $?
+  (( config_only )) && exit 0
+  seed_phase
+  exit 0
 fi
 
 changed=()
@@ -120,10 +143,6 @@ if (( ${#changed[@]} )); then
 fi
 "${compose[@]}" up -d --wait --wait-timeout "${WAIT_TIMEOUT:-900}"
 
-if [[ "${ai_mode}" == off ]]; then
-  echo 'EVENT_MAP_AI_MODE=off — pomijam syntetyczny zestaw wydarzeń (wymaga event-ai i Qdrant); miasta i role seeduje reference-seed.'
-elif [[ "${seed}" == 0 ]]; then
-  echo 'SEED=0 — pomijam syntetyczny zestaw wydarzeń.'
-else
-  ./bin/seed-synthetic-events --engine "${CONTAINER_ENGINE:-docker}" --project "${project}"
-fi
+# Faza blokady kończy się tutaj; seed wykonuje proces zewnętrzny po zwolnieniu blokady.
+(( locked_phase )) && exit 0
+seed_phase

@@ -58,4 +58,5 @@ if [[ -n "${overlay}" ]]; then
     args=(-f "${repo_dir}/compose.yaml" -f "${overlay}" ${args[@]+"${args[@]}"})
   fi
 fi
-exec python3 "${repo_dir}/bin/stack_lock.py" "$engine" compose ${args[@]+"${args[@]}"}
+# Polityka compose: stop/down/ps/logs bez kolejki; up/build/run czekają w kolejce FIFO i przechodzą bramkę pamięci i limitu stacków.
+exec python3 "${repo_dir}/bin/stack_lock.py" --policy compose --ai-mode "${mode}" "$engine" compose ${args[@]+"${args[@]}"}

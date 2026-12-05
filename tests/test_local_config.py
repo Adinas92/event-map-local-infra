@@ -455,6 +455,10 @@ class LocalUpTest(unittest.TestCase):
             "    print('CHANGED ' + os.environ.get('STUB_CHANGED', '-'))\n")
         (self.repo / ".env").write_text("COMPOSE_PROJECT_NAME=event-map-synthetic\n")  # pragma: allowlist secret -- synthetic project name, no value
 
+    def copy_stack_lock(self):
+        for name in ("stack_lock.py", "stack_gate.py"):
+            shutil.copy(REPO / "bin" / name, self.repo / "bin" / name)
+
     def stub(self, name, body):
         path = self.repo / "bin" / name
         path.write_text("#!/usr/bin/env bash\n" + body + "\n")
@@ -464,7 +468,9 @@ class LocalUpTest(unittest.TestCase):
         environment = {k: v for k, v in os.environ.items()
                        if not k.startswith(("CONFIG_", "SEED", "PROJECT", "COMPOSE_PROJECT_NAME", "EVENT_MAP_STACK_LOCK",
                                             "EVENT_MAP_AI_MODE", "LLM_"))}
-        environment.update({"LOG": str(self.log), "EVENT_MAP_SECRETS_DIR": str(self.repo / "secrets"), **env})
+        # The host engine is not measured in these tests: both resource checks are off unless a test turns them on.
+        environment.update({"LOG": str(self.log), "EVENT_MAP_SECRETS_DIR": str(self.repo / "secrets"),
+                            "EVENT_MAP_STACK_MIN_FREE_MEMORY_GIB": "0", "EVENT_MAP_STACK_MAX_FULL": "0", **env})
         result = subprocess.run([str(self.repo / "bin/local-up"), *args], cwd=self.repo, env=environment,
                                 capture_output=True, text=True, timeout=30)
         calls = self.log.read_text().splitlines() if self.log.exists() else []
@@ -558,7 +564,7 @@ class LocalUpTest(unittest.TestCase):
 
     def test_busy_stack_lock_blocks_run(self):
         import fcntl
-        shutil.copy(REPO / "bin/stack_lock.py", self.repo / "bin/stack_lock.py")
+        self.copy_stack_lock()
         lock_dir = self.repo / "lock"
         lock_dir.mkdir(mode=0o700)
         fd = os.open(lock_dir / "stack.lock", os.O_CREAT | os.O_RDWR, 0o600)
@@ -567,7 +573,8 @@ class LocalUpTest(unittest.TestCase):
         result, calls = self.run_up(EVENT_MAP_STACK_LOCK_DIR=str(lock_dir))
         self.assertEqual(result.returncode, 2)
         self.assertIn("busy", result.stderr)
-        self.assertEqual(calls, [])
+        # Only the cheap environment check runs before the queue; OCI, build and seed wait for the lock.
+        self.assertEqual(calls, ["config env-check"])
 
     def test_fallback_and_overwrite_flags_are_passed(self):
         _, calls = self.run_up(CONFIG_FALLBACK="last-valid", CONFIG_OVERWRITE="1", SEED="0")
@@ -585,7 +592,7 @@ class LocalUpTest(unittest.TestCase):
         self.assertFalse(any(c.startswith(("compose", "seed")) for c in calls))
 
     def test_whole_run_holds_one_stack_lock(self):
-        shutil.copy(REPO / "bin/stack_lock.py", self.repo / "bin/stack_lock.py")
+        self.copy_stack_lock()
         self.stub("compose", 'echo "compose lock=${EVENT_MAP_STACK_LOCK_TOKEN:-none}" >> "$LOG"')
         lock_dir = self.repo / "lock"
         lock_dir.mkdir(mode=0o700)
@@ -594,6 +601,69 @@ class LocalUpTest(unittest.TestCase):
         compose_calls = [c for c in calls if c.startswith("compose")]
         self.assertTrue(compose_calls)
         self.assertNotIn("lock=none", " ".join(compose_calls))
+
+    def test_seed_runs_after_the_stack_lock_is_released(self):
+        # AC-5: the lock covers configuration, build and `up --wait`; the synthetic seed does not hold it.
+        self.copy_stack_lock()
+        probe = (
+            'python3 -c "import fcntl, os, sys\n'
+            'fd = os.open(sys.argv[1], os.O_RDWR)\n'
+            'try:\n'
+            '    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)\n'
+            '    print(\'free\')\n'
+            'except BlockingIOError:\n'
+            '    print(\'held\')\n'
+            '" "$EVENT_MAP_STACK_LOCK_DIR/stack.lock"'
+        )
+        self.stub("seed-synthetic-events", f'echo "seed lock=$({probe})" >> "$LOG"')
+        self.stub("compose", f'echo "compose lock=$({probe})" >> "$LOG"')
+        lock_dir = self.repo / "lock"
+        lock_dir.mkdir(mode=0o700)
+        result, calls = self.run_up(EVENT_MAP_STACK_LOCK_DIR=str(lock_dir))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        compose_calls = [c for c in calls if c.startswith("compose")]
+        self.assertTrue(compose_calls)
+        self.assertEqual({c for c in compose_calls}, {"compose lock=held"})
+        self.assertEqual(calls[-1], "seed lock=free")
+
+    def test_another_start_can_take_the_lock_while_the_seed_runs(self):
+        self.copy_stack_lock()
+        marker = self.repo / "second-start.log"
+        # The seed waits until a second `stack_lock.py` operation has run: it can only have run if the lock was free.
+        self.stub("seed-synthetic-events",
+                  f'python3 "{REPO}/bin/stack_lock.py" sh -c \'echo entered > "{marker}"\'; echo "seed after second start" >> "$LOG"')
+        lock_dir = self.repo / "lock"
+        lock_dir.mkdir(mode=0o700)
+        result, calls = self.run_up(EVENT_MAP_STACK_LOCK_DIR=str(lock_dir))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(marker.read_text().strip(), "entered")
+        self.assertEqual(calls[-1], "seed after second start")
+
+    def test_start_is_blocked_by_the_resource_gate_before_configuration_and_build(self):
+        # AC-3 for `make up`: low engine memory ends with BLOCKED before OCI, build and seed.
+        self.copy_stack_lock()
+        engine = self.repo / "engine"
+        engine.mkdir()
+        docker = engine / "docker"
+        docker.write_text('#!/bin/sh\ncase "$1" in info) echo 2147483648 ;; *) ;; esac\n')
+        docker.chmod(0o755)
+        lock_dir = self.repo / "lock"
+        lock_dir.mkdir(mode=0o700)
+        result, calls = self.run_up(EVENT_MAP_STACK_LOCK_DIR=str(lock_dir), EVENT_MAP_STACK_MIN_FREE_MEMORY_GIB="3",
+                                    PATH=f"{engine}:{os.environ['PATH']}")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("BLOCKED: not enough free engine memory", result.stderr)
+        self.assertFalse(any(c.startswith(("config ensure", "compose", "seed", "secrets")) for c in calls), calls)
+
+    def test_config_only_is_serialized_without_the_resource_gate(self):
+        self.copy_stack_lock()
+        lock_dir = self.repo / "lock"
+        lock_dir.mkdir(mode=0o700)
+        result, calls = self.run_up("--config-only", EVENT_MAP_STACK_LOCK_DIR=str(lock_dir),
+                                    EVENT_MAP_STACK_MIN_FREE_MEMORY_GIB="3", EVENT_MAP_STACK_MAX_FULL="2",
+                                    PATH=f"{self.repo}/missing-engine:{os.environ['PATH']}")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(any(c.startswith("config ensure") for c in calls))
 
     def test_unknown_switch_values_are_rejected(self):
         for env in [{"CONFIG_SOURCE": "vault"}, {"CONFIG_FALLBACK": "any"}]:
