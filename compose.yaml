@@ -302,7 +302,12 @@ volumes:
   qdrant-data:
   redis-data:
   event-ai-logs:
+  # Wagi modelu embeddingów współdzielą wszystkie projekty Compose, więc nowy izolowany stack
+  # nie pobiera ich od zera. Wolumen jest external: `down --volumes` i `make reset` go nie usuwają,
+  # a tworzy go bin/compose przed up/run/create/start. Usuwa go wyłącznie `make model-cache-remove`.
   event-ai-model-cache:
+    external: true
+    name: ${EVENT_AI_MODEL_CACHE_VOLUME:-event-map-model-cache}
   playwright-npm-cache:
   playwright-results:
 

@@ -30,7 +30,7 @@ class IsolatedEnv(unittest.TestCase):
         self.env_file = self.root / "stack.env"
         self.env = {
             key: value for key, value in os.environ.items()
-            if not key.startswith(("EVENT_MAP_AI_MODE", "LLM_", "COMPOSE_FILE"))
+            if not key.startswith(("EVENT_MAP_AI_MODE", "EVENT_AI_MODEL_CACHE_VOLUME", "LLM_", "COMPOSE_FILE"))
         }
         self.env.update(
             EVENT_MAP_SECRETS_DIR=str(self.secrets),

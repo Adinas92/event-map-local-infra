@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Tworzy wspólny wolumen cache modelu embeddingów przed poleceniami Compose, które uruchamiają kontenery.
+# Wywołuje go nadzorca stack_lock.py (--prepare) po wejściu z kolejki; argumenty to polecenie `<silnik> compose ...`.
+# Compose nie tworzy wolumenów external, a `config`, `ps`, `logs` i `down` go nie potrzebują.
+# Nazwa wolumenu z bin/model-cache-name (zmienna procesu albo .env), jak w compose.yaml.
+set -euo pipefail
+repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+engine="${1:-}"
+[[ -n "${engine}" && "${2:-}" == compose ]] || exit 0
+words=("${@:3}")
+i=0
+while (( i < ${#words[@]} )); do
+  case "${words[i]}" in
+    -f|--file|-p|--project-name|--profile|--env-file|--project-directory|--parallel|--progress|--ansi) i=$((i + 2)) ;;
+    -*) i=$((i + 1)) ;;
+    *) break ;;
+  esac
+done
+case "${words[i]:-}" in
+  up|run|create|start|restart|watch|scale) ;;
+  *) exit 0 ;;
+esac
+volume="$("${repo_dir}/bin/model-cache-name")" \
+  || { echo "BLOCKED: nie można ustalić nazwy wolumenu cache modelu." >&2; exit 2; }
+# Pusty wolumen jest nieszkodliwy także w trybie off. Drugi inspect łapie wyścig dwóch startów.
+"${engine}" volume inspect "${volume}" >/dev/null 2>&1 \
+  || "${engine}" volume create "${volume}" >/dev/null 2>&1 \
+  || "${engine}" volume inspect "${volume}" >/dev/null 2>&1 \
+  || { echo "BLOCKED: nie można utworzyć wolumenu cache modelu ${volume}." >&2; exit 2; }

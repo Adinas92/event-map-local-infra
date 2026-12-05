@@ -488,7 +488,8 @@ class WrapperQueueTests(QueueCase):
         podman = self.compose('up', '-d', CONTAINER_ENGINE='podman')
         self.assertEqual(podman.returncode, 0, podman.stderr)
         self.assertIn('Resource check skipped: the podman engine is not measured', podman.stderr)
-        self.assertEqual(self.engine_calls(), ['compose up -d'])
+        # bin/model-cache-ensure sprawdza wspólny wolumen cache dopiero po wejściu z kolejki.
+        self.assertEqual(self.engine_calls(), ['volume inspect event-map-model-cache', 'compose up -d'])
 
     def test_off_mode_from_the_environment_counts_as_a_lighter_stack(self):
         self.set_engine(memtotal=16 * GIB, running=stack('alpha') + stack('beta') + stack('gamma', ai=False))

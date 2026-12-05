@@ -404,7 +404,7 @@ def run_supervised(argv):
 
 
 USAGE = ('usage: stack_lock.py [--policy serialize|start|compose] [--engine ENGINE] [--project NAME] '
-         '[--ai-mode live|deterministic|off] COMMAND [ARG...]')
+         '[--ai-mode live|deterministic|off] [--prepare EXECUTABLE] COMMAND [ARG...]')
 
 
 def parse_options(argv):
@@ -416,7 +416,7 @@ def parse_options(argv):
         if name == '':
             index += 1
             break
-        if name not in ('policy', 'engine', 'project', 'ai-mode') or index + 1 >= len(argv):
+        if name not in ('policy', 'engine', 'project', 'ai-mode', 'prepare') or index + 1 >= len(argv):
             raise UsageError(USAGE)
         options[name] = argv[index + 1]
         index += 2
@@ -457,6 +457,15 @@ def main():
         if kind == 'free':
             return run_supervised(command)
         with stack_lock(wait_seconds(), gate):
+            # Przygotowanie (np. wspólny wolumen) po wejściu z kolejki, więc czekająca operacja nie dotyka silnika.
+            if 'prepare' in options:
+                try:
+                    prepared = run_supervised([options['prepare'], *command])
+                except OSError:
+                    print('BLOCKED: the prepare step cannot be started.', file=sys.stderr)
+                    return 2
+                if prepared != 0:
+                    return prepared
             return run_supervised(command)
     except StackBusy as busy:
         print(f'BLOCKED: {busy.reason}', file=sys.stderr)
