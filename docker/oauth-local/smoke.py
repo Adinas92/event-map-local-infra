@@ -148,6 +148,12 @@ def main() -> int:
         expect(results, "R9 ingest z obcym podpisem",
                request("POST", ingest_url, ingest_payload(), {**ingest_headers, "Authorization": f"Bearer {forged(token)}"}), 401)
     expect(results, "R9 ingest bez tokenu", request("POST", ingest_url, ingest_payload(), ingest_headers), 401)
+    # Znane ograniczenie kontraktu (ADR 0025): weryfikator next-to-you przyjmuje dowolny scope z NTY_S2S_SCOPE,
+    # więc token R10 (events:search) też przechodzi ingest. Tylko informacja, nie wpływa na wynik.
+    mcp_token = fetch_token("R10")
+    if mcp_token:
+        status = request("POST", ingest_url, ingest_payload(), {**ingest_headers, "Authorization": f"Bearer {mcp_token}"})
+        print(f"INFO R9 ingest z tokenem R10 (scope events:search): HTTP {status}; 200 = scope ingestu nie jest egzekwowany (znane ograniczenie)")
     # Token R2 ma audience event-map-ai, więc next-to-you odrzuca go na ingeście mimo ważnego podpisu.
     r2_token = fetch_token("R2")
     if r2_token:

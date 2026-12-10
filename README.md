@@ -132,7 +132,10 @@ make smoke-oauth
 `make smoke-oauth` pobiera token klientów, wywołuje `event-ai`, MCP
 `next-to-you` i ingest (`POST /api/v1/events/ingest` ze scope `events:ingest`, syntetyczne
 wydarzenie `oauth-local-smoke`, zapisywane przez upsert, więc bez duplikatów) oraz sprawdza
-odrzucenie tokenu z obcym podpisem i brak tokenu. Dla R15
+odrzucenie tokenu z obcym podpisem i brak tokenu. Smoke zostawia na stacku jedno wydarzenie
+`source=oauth-local-smoke` w kolejce `NEEDS_REVIEW` (kolejne przebiegi je aktualizują). Po
+aktualizacji repo uruchom raz `make secrets-init`: bez pliku klienta ingestu `make up` zatrzymuje
+się w każdym trybie AI na `MISSING event-ai/NTY_INGESTION_OAUTH_CLIENT_*`. Dla R15
 (`SearchProjectionCommand`, ADR 0008) pobiera token klienta `next-to-you` ze scope
 `event-data.search-project` i sprawdza, że endpoint `event-ai` przyjmuje go (komenda
 z celowo błędnym digestem kończy się `422`), a token R2 bez tego scope dostaje `403`. Wypisuje tylko
