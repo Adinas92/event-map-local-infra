@@ -193,7 +193,8 @@ def seed(args, now=None):
     write_catalog(Path(args.catalog_out), cat)
     return {'status': 'SEEDED', 'events': expected, 'offers': len(plan['offers']), 'retired': len(retired),
             'runDay': plan['runDay'], 'validUntil': cat['validUntil'], 'qdrantPoints': indexed['points'],
-            'stalePointsRemoved': indexed['stalePointsRemoved'], 'catalog': str(args.catalog_out)}, cat
+            'stalePointsRemoved': indexed['stalePointsRemoved'], 'catalog': str(args.catalog_out),
+            'enrichment': indexed.get('enrichment')}, cat
 
 
 def parse(argv):
