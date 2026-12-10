@@ -99,6 +99,7 @@ make secrets-list
 make secrets-check PROFILE=full-ai
 make secrets-set SERVICE=event-ai NAME=LLM_API_KEY
 make secrets-set SERVICE=event-ai NAME=NTY_MCP_OAUTH_CLIENT_SECRET
+make secrets-set SERVICE=event-ai NAME=NTY_INGESTION_OAUTH_CLIENT_SECRET
 make secrets-remove SERVICE=event-ai NAME=LLM_API_KEY
 ```
 
@@ -113,8 +114,9 @@ trybowi `CONFIG_SOURCE=local` i nazwom spoza OCI.
 
 ### OAuth S2S na LOCAL
 
-Tokeny service-to-service (`next-to-you` → `event-ai` i `event-ai` → MCP
-`next-to-you`) wydaje kontener `oauth-local` (ADR 0025). Działa tylko w sieci
+Tokeny service-to-service (`next-to-you` → `event-ai`, `event-ai` → MCP
+`next-to-you` i ingest `event-ai` → `next-to-you`) wydaje kontener `oauth-local`
+(ADR 0025). Działa tylko w sieci
 Compose, bez portu na hoście, z własnym kluczem i `iss`, więc jego tokeny nie
 przechodzą w DEV/PROD. `make secrets-init` tworzy klucz podpisu, generuje
 brakujące poświadczenia klientów i buduje rejestr `oauth-local/clients.json` ze
@@ -127,8 +129,10 @@ make up
 make smoke-oauth
 ```
 
-`make smoke-oauth` pobiera token obu klientów, wywołuje `event-ai` i MCP
-`next-to-you` oraz sprawdza odrzucenie tokenu z obcym podpisem. Dla R15
+`make smoke-oauth` pobiera token klientów, wywołuje `event-ai`, MCP
+`next-to-you` i ingest (`POST /api/v1/events/ingest` ze scope `events:ingest`, syntetyczne
+wydarzenie `oauth-local-smoke`, zapisywane przez upsert, więc bez duplikatów) oraz sprawdza
+odrzucenie tokenu z obcym podpisem i brak tokenu. Dla R15
 (`SearchProjectionCommand`, ADR 0008) pobiera token klienta `next-to-you` ze scope
 `event-data.search-project` i sprawdza, że endpoint `event-ai` przyjmuje go (komenda
 z celowo błędnym digestem kończy się `422`), a token R2 bez tego scope dostaje `403`. Wypisuje tylko

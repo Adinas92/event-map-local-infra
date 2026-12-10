@@ -118,6 +118,21 @@ class RegistryTest(SecretsRootMixin, unittest.TestCase):
         self.assertIn("event-ai/NTY_MCP_OAUTH_CLIENT_SECRET", result.stdout)
         self.assertNotIn("synthetic-rotated-secret", result.stdout)
 
+    def test_check_names_missing_ingest_client_without_values(self):
+        # R9: ingest event-ai -> next-to-you ma własnego klienta; brak pliku daje nazwę pozycji.
+        self.run_registry("sync")
+        (self.root / "event-ai/NTY_INGESTION_OAUTH_CLIENT_SECRET").unlink()
+        result = self.run_registry("check")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("MISSING event-ai/NTY_INGESTION_OAUTH_CLIENT_SECRET", result.stdout)
+        self.run_registry("sync")
+        self.assertEqual(self.run_registry("check").returncode, 0)
+        self.write("event-ai/NTY_INGESTION_OAUTH_CLIENT_SECRET", "synthetic-rotated-ingest-secret")
+        result = self.run_registry("check")
+        self.assertIn("MISMATCH", result.stdout)
+        self.assertIn("event-ai/NTY_INGESTION_OAUTH_CLIENT_SECRET", result.stdout)
+        self.assertNotIn("synthetic-rotated-ingest-secret", result.stdout)
+
     def test_bin_secrets_check_full_ai_reports_registry(self):
         env = {**os.environ, "EVENT_MAP_SECRETS_DIR": str(self.root), "EVENT_MAP_ENV_FILE": str(self.root / "none.env")}
         secrets_tool = str(REPO / "bin/secrets")
@@ -188,6 +203,48 @@ class IssuerTest(SecretsRootMixin, unittest.TestCase):
         with self.assertRaises(issuer.TokenError) as raised:
             issuer.authorize(self.clients, self.params(client_secret="wrong"))  # pragma: allowlist secret -- synthetic test credential
         self.assertIn("next-to-you/NTY_EVENTMAP_AI_OAUTH_CLIENT_SECRET", raised.exception.log_detail)
+
+    def ingest_params(self, **overrides):
+        entry = next(c for c in json.loads((self.config / "clients.json").read_text())["clients"]
+                     if c["client_id_name"] == "event-ai/NTY_INGESTION_OAUTH_CLIENT_ID")
+        base = {"grant_type": "client_credentials", "client_id": entry["client_id"],
+                "client_secret": (self.root / "event-ai/NTY_INGESTION_OAUTH_CLIENT_SECRET").read_text(),
+                "audience": "https://next-to-you/api", "scope": "events:ingest"}
+        return {**base, **overrides}
+
+    def test_ingest_client_gets_events_ingest_token_for_next_to_you_audience(self):
+        client, scopes = issuer.authorize(self.clients, self.ingest_params())
+        token = issuer.issue_token(self.key, ISSUER, client, scopes, now=1_000)
+        claims = verify(token, self.key.jwk(), ISSUER, "https://next-to-you/api")
+        self.assertIsNotNone(claims)
+        self.assertEqual(claims["scope"], "events:ingest")
+        _, default_scopes = issuer.authorize(self.clients, self.ingest_params(scope=""))
+        self.assertEqual(default_scopes, ("events:ingest",))
+
+    def test_ingest_client_is_limited_to_its_audience_scope_and_secret(self):
+        cases = [
+            (self.ingest_params(audience="https://event-map-ai/api"), 403, "access_denied"),
+            (self.ingest_params(scope="events:search"), 400, "invalid_scope"),
+            (self.ingest_params(scope="ai:event-search"), 400, "invalid_scope"),
+            (self.ingest_params(client_secret="wrong"), 401, "invalid_client"),  # pragma: allowlist secret -- synthetic test credential
+        ]
+        for params, status, error in cases:
+            with self.subTest(error=error, scope=params["scope"], audience=params["audience"]):
+                with self.assertRaises(issuer.TokenError) as raised:
+                    issuer.authorize(self.clients, params)
+                self.assertEqual((raised.exception.status, raised.exception.error), (status, error))
+        with self.assertRaises(issuer.TokenError) as raised:
+            issuer.authorize(self.clients, self.ingest_params(client_secret="wrong"))  # pragma: allowlist secret -- synthetic test credential
+        self.assertIn("event-ai/NTY_INGESTION_OAUTH_CLIENT_SECRET", raised.exception.log_detail)
+        self.assertNotIn("synthetic-ai-secret", raised.exception.log_detail)
+
+    def test_ingest_token_signature_is_not_valid_for_other_key(self):
+        client, scopes = issuer.authorize(self.clients, self.ingest_params())
+        token = issuer.issue_token(self.key, ISSUER, client, scopes)
+        head, payload, signature = token.split(".")
+        raw = b64decode(signature)[::-1]
+        forged = f"{head}.{payload}." + base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+        self.assertIsNone(verify(forged, self.key.jwk(), ISSUER, "https://next-to-you/api"))
 
     def test_empty_scope_grants_registered_scopes(self):
         _, scopes = issuer.authorize(self.clients, self.params(scope=""))
