@@ -186,6 +186,12 @@ def seed(args, now=None):
     if (counts['published'] != expected or counts['distinct'] != counts['rows']
             or not so.counts_ok(counts, plan)):
         raise SeedError('DATABASE_VERIFICATION_FAILED')
+    if getattr(args, 'index', 'worker') == 'projection':
+        # Indeks wypełnia projekcja EM-414 (producent NTY i rekonsyliacja z zapisem), nie worker: zob. README.
+        write_catalog(Path(args.catalog_out), cat)
+        return {'status': 'SEEDED', 'events': expected, 'offers': len(plan['offers']), 'retired': len(retired),
+                'runDay': plan['runDay'], 'validUntil': cat['validUntil'], 'index': 'projection',
+                'catalog': str(args.catalog_out)}, cat
     request = dict(se.index_request(dataset, plan), retiredIds=retired)
     indexed = index(args.engine, ai, request, args.worker_timeout)
     if indexed['events'] != expected:
@@ -205,6 +211,9 @@ def parse(argv):
     parser.add_argument('--catalog-out', default=str(DEFAULT_CATALOG))
     parser.add_argument('--worker-timeout', type=int, default=600)
     parser.add_argument('--dry-run', action='store_true')
+    parser.add_argument('--index', choices=['worker', 'projection'], default=os.environ.get('SEED_INDEX', 'worker'),
+                        help='worker: punkty zapisuje worker w event-ai (visibility ACTIVE, wzbogacenie); '
+                             'projection: tylko baza, indeks wypełnia rekonsyliacja NTY (EM-414)')
     args = parser.parse_args(argv)
     if not 1 <= args.worker_timeout <= 900:
         parser.error('--worker-timeout 1–900')

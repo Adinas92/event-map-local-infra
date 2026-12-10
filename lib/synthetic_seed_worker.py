@@ -63,7 +63,8 @@ class SyntheticStore:
         from qdrant_client.models import PointStruct
         self.client.upsert(collection_name=self.collection, wait=True,
                            points=[PointStruct(id=point_id, vector=vector,
-                                               payload=dict(payload, synthetic_seed=self.marker))])
+                                               payload=dict(payload, visibility=payload.get('visibility', 'ACTIVE'),
+                                                            synthetic_seed=self.marker))])
         self.written.append(point_id)
         self.written_by_event.setdefault(payload['event_id'], []).append(point_id)
 

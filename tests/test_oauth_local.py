@@ -191,10 +191,10 @@ class IssuerTest(SecretsRootMixin, unittest.TestCase):
 
     def test_empty_scope_grants_registered_scopes(self):
         _, scopes = issuer.authorize(self.clients, self.params(scope=""))
-        self.assertEqual(scopes, ("ai:event-search", "event-data.search-project"))
+        self.assertEqual(scopes, ("ai:event-search", "event-data.search-project", "event-data.search-projection-read"))
 
     def test_explicit_scope_limits_token_to_one_relation(self):
-        for scope in ("ai:event-search", "event-data.search-project"):
+        for scope in ("ai:event-search", "event-data.search-project", "event-data.search-projection-read"):
             _, scopes = issuer.authorize(self.clients, self.params(scope=scope))
             self.assertEqual(scopes, (scope,))
 
@@ -288,6 +288,11 @@ class ComposeContractTest(unittest.TestCase):
         self.assertIn("NTY_S2S_SCOPE: events:ingest event-data.ingest-authorize events:search", compose)
         self.assertIn("NTY_SEARCH_PROJECTION_OAUTH_SCOPE: event-data.search-project", compose)
         self.assertIn("EVENT_AI_AUTH_SEARCH_PROJECTION_SCOPE: event-data.search-project", compose)
+        self.assertIn("NTY_SEARCH_PROJECTION_STATE_OAUTH_SCOPE: event-data.search-projection-read", compose)
+        self.assertIn("EVENT_AI_AUTH_SEARCH_PROJECTION_READ_SCOPE: event-data.search-projection-read", compose)
+        for removed in ("VISIBILITY_FILTER_ENABLED", "PROJECTION_ENABLED", "PROJECTION_UPSERT_ENABLED",
+                        "PROJECTION_RECONCILIATION_ENABLED", "CANDIDATE_SOURCE_ENABLED"):
+            self.assertNotIn(removed, compose)
         oauth_service = compose.split("  oauth-local:")[1].split("\n\n")[0]
         self.assertNotIn("ports:", oauth_service)
 

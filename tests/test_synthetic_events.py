@@ -503,6 +503,16 @@ class WorkerIdempotencyTest(unittest.TestCase):
         self.assertEqual(len(client.points), len(dataset['events']))
         self.assertTrue(all(p['synthetic_seed']['datasetId'] == 'synthetic-events-v1' for p in client.points.values()))
 
+    def test_points_are_written_visible_for_the_always_on_visibility_filter(self):
+        client = FakeQdrant()
+        event_id = 'ffffffff-ffff-5fff-8fff-ffffffffff99'
+        self.run_index(client, event_id, '2026-12-01', 2)
+        self.assertTrue(all(p['visibility'] == 'ACTIVE' for p in client.points.values()))
+
+    def test_index_mode_defaults_to_the_worker_and_projection_is_selectable(self):
+        self.assertEqual(seed.parse([]).index, 'worker')
+        self.assertEqual(seed.parse(['--index', 'projection']).index, 'projection')
+
     def test_foreign_point_blocks_write(self):
         client = FakeQdrant()
         event_id = 'cccccccc-cccc-5ccc-8ccc-cccccccccc99'
