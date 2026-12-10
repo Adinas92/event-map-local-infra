@@ -121,6 +121,10 @@ services:
       NTY_MCP_OAUTH_TOKEN_URL: http://oauth-local:9400/oauth/token
       NTY_MCP_OAUTH_AUDIENCE: https://next-to-you/api
       NTY_MCP_OAUTH_SCOPE: events:search
+      # R9 (ingest event-ai -> next-to-you): ten sam wystawca, osobny klient i scope events:ingest.
+      NTY_INGESTION_OAUTH_TOKEN_URL: http://oauth-local:9400/oauth/token
+      NTY_INGESTION_OAUTH_AUDIENCE: https://next-to-you/api
+      NTY_INGESTION_OAUTH_SCOPE: events:ingest
       STAGE_N_SMOKE_EVENTMAP_BASE_URL: http://event-ai:8000
       STAGE_N_SMOKE_NTY_READ_URL: http://next-to-you:8100
       CRAWL4_AI_BASE_DIRECTORY: /tmp
