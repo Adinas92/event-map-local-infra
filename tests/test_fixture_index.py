@@ -342,7 +342,7 @@ class RuntimeWiringTests(unittest.TestCase):
     def settings(self, url='http://qdrant:6333'):
         return types.SimpleNamespace(qdrant_url=url, qdrant_host='qdrant', qdrant_port=6333,
             qdrant_api_key=None, qdrant_collection_events='events', qdrant_vector_size=2,
-            embeddings_model='actual-runtime-model-reference')
+            embeddings_provider='voyage', embeddings_model='legacy-ignored')
 
     def test_runtime_binds_selected_compose_containers_without_reading_configuration(self):
         calls = []
@@ -398,36 +398,41 @@ class RuntimeWiringTests(unittest.TestCase):
         data, client = inventory(), FakeClient()
         plan = points(data)
         events = {e['id']: types.SimpleNamespace(name=e['title']) for e in data['events'].values()}
-        configured_models = []
+        configured_settings = []
         class Service:
             def __init__(self, database, vector_store, embeddings):
                 self.database, self.vector_store, self.embeddings = database, vector_store, embeddings
             def index_event(self, event_id, event):
                 self.vector_store.upsert(event_id, self.embeddings.embed(event.name), {'event_id': event_id, 'name': event.name})
         class Embeddings:
-            def __init__(self, model_name):
-                configured_models.append(model_name); self.model_name = model_name; self.device = 'cpu'
             def get_dimension(self): return 2
             def embed(self, value): return [0.25, 0.75]
+        def build_embeddings_factory(settings):
+            configured_settings.append(settings)
+            return lambda: Embeddings()
         models = types.ModuleType('qdrant_client.models'); models.PointStruct = lambda **kw: types.SimpleNamespace(**kw)
         services = types.ModuleType('app.core.usecase.event_service'); services.EventService = Service
-        embeddings = types.ModuleType('app.adapters.embeddings'); embeddings.SentenceTransformerAdapter = Embeddings
+        provider = types.ModuleType('app.config.embeddings_provider')
+        provider.build_embeddings_factory = build_embeddings_factory
+        provider.embeddings_model_id = lambda settings: 'voyage/actual-runtime-model-reference'
         import hashlib
         digest = hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()
         request = {'action': 'plan', 'inventory': data, 'inventorySha256': digest}
-        with patch.dict(sys.modules, {'app.core.usecase.event_service': services, 'app.adapters.embeddings': embeddings, 'qdrant_client.models': models}), \
+        with patch.dict(sys.modules, {'app.core.usecase.event_service': services, 'app.config.embeddings_provider': provider, 'qdrant_client.models': models}), \
              patch.object(worker, 'connect_existing_collection', return_value=(client, self.settings())), \
              patch.object(worker, 'events_for_service', return_value=events), \
              patch.object(worker, 'points_for_service', return_value=plan), \
              patch.object(worker.importlib.metadata, 'version', return_value='synthetic-unit-test'):
             prepared = worker.execute(request)
             self.assertEqual(prepared['status'], 'PLANNED')
-            self.assertEqual(configured_models, []); self.assertEqual(client.writes, [])
+            self.assertEqual(configured_settings, []); self.assertEqual(client.writes, [])
             request.update(action='index', points=plan, indexImplementationSha256=prepared['runtime']['indexImplementationSha256'],
                            projectionTarget=prepared['projectionTarget'])
             result = worker.execute(request)
             self.assertEqual(result['status'], 'INDEXED_NOT_UI_VERIFIED')
-            self.assertEqual(configured_models, ['actual-runtime-model-reference'])
+            self.assertEqual(len(configured_settings), 1)
+            self.assertEqual(result['runtime']['embeddingModel'], 'voyage/actual-runtime-model-reference')
+            self.assertEqual(result['runtime']['embeddingProvider'], 'voyage')
             self.assertEqual(set(client.writes), {e['id'] for e in data['events'].values()})
             self.assertEqual(result['runtime']['embeddingDimension'], 2)
             self.assertNotIn('uiVerifiedAt', result)

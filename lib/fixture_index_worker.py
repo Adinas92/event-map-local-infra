@@ -160,7 +160,7 @@ def execute(request):
     implementation = hashlib.sha256(inspect.getsource(EventService.index_event).encode()).hexdigest()
     metadata = {'python': sys.version.split()[0], 'indexImplementationSha256': implementation,
                 'qdrantClient': importlib.metadata.version('qdrant-client'),
-                'embeddingModel': 'not-loaded', 'modelRevision': 'unknown (runtime cache not attested)'}
+                'embeddingModel': 'not-loaded', 'modelRevision': 'unknown (model hosted by the provider, not attested)'}
     if action == 'cleanup':
         points = request['points']
         validate_points(points, inv)
@@ -177,8 +177,9 @@ def execute(request):
         return {'complete': True, 'status': 'PLANNED', 'points': points, 'runtime': metadata, 'projectionTarget': target}
     if points != request['points'] or implementation != request['indexImplementationSha256']:
         raise WorkerError('RUNTIME_PLAN_CHANGED')
-    from app.adapters.embeddings import SentenceTransformerAdapter
-    embeddings = SentenceTransformerAdapter(model_name=settings.embeddings_model)
+    from app.config.embeddings_provider import build_embeddings_factory, embeddings_model_id
+    # Jedyny model to Voyage (ścieżka dokumentowa adaptera, z jego limitami partii i ponowieniami).
+    embeddings = build_embeddings_factory(settings)()
     if embeddings.get_dimension() != settings.qdrant_vector_size:
         raise WorkerError('EMBEDDING_DIMENSION_MISMATCH')
     service.embeddings, service.vector_store = embeddings, store
@@ -188,11 +189,11 @@ def execute(request):
         raise WorkerError('INDEX_PLAN_INCOMPLETE')
     if store.inspect_owned(list(store.allowed)) != set(store.allowed):
         raise WorkerError('INDEX_CONFIRMATION_MISSING')
-    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._/-]{0,199}', embeddings.model_name):
+    model_id = embeddings_model_id(settings)
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._/-]{0,199}', model_id):
         raise WorkerError('EMBEDDING_MODEL_METADATA_INVALID')
-    metadata.update(embeddingModel=embeddings.model_name, embeddingDevice=embeddings.device,
-                    embeddingDimension=embeddings.get_dimension(),
-                    sentenceTransformers=importlib.metadata.version('sentence-transformers'))
+    metadata.update(embeddingModel=model_id, embeddingProvider=settings.embeddings_provider,
+                    embeddingDimension=embeddings.get_dimension())
     return {'complete': True, 'status': 'INDEXED_NOT_UI_VERIFIED', 'points': points, 'runtime': metadata, 'projectionTarget': target}
 
 

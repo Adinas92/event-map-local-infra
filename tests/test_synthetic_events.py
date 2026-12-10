@@ -474,12 +474,14 @@ class WorkerIdempotencyTest(unittest.TestCase):
             def index_event(self, event_id, event):
                 self.store.upsert(event_id, [0.5], {'event_id': event_id, 'date': event.event_date.isoformat()})
 
-        embeddings = types.SimpleNamespace(get_dimension=lambda: 1, model_name='fake-model')
-        settings = types.SimpleNamespace(qdrant_collection_events='events', embeddings_model='m', qdrant_vector_size=1)
+        embeddings = types.SimpleNamespace(get_dimension=lambda: 1)
+        settings = types.SimpleNamespace(qdrant_collection_events='events', embeddings_provider='voyage', qdrant_vector_size=1)
         base = sys.modules['fixture_index_worker']
         base.connect_existing_collection = lambda: (client, settings)
         base.projection_target = lambda _settings: {'qdrantTarget': 'http://qdrant:6333', 'collection': 'events'}
-        fakes = {'app.adapters.embeddings': types.SimpleNamespace(SentenceTransformerAdapter=lambda model_name: embeddings),
+        fakes = {'app.config.embeddings_provider': types.SimpleNamespace(
+                    build_embeddings_factory=lambda given: (lambda: embeddings if given is settings else None),
+                    embeddings_model_id=lambda given: 'voyage/fake-model'),
                  'app.core.usecase.event_service': types.SimpleNamespace(EventService=Service),
                  'app.core.domain': types.SimpleNamespace(Event=lambda **kw: types.SimpleNamespace(**kw),
                                                          EventSource=types.SimpleNamespace(MANUAL='manual'))}

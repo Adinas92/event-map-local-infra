@@ -102,9 +102,10 @@ def execute(request):
     target = _base.projection_target(settings)
     marker = {'datasetId': request['datasetId'], 'datasetSha256': request['datasetSha256']}
     store = SyntheticStore(client, settings.qdrant_collection_events, marker)
-    from app.adapters.embeddings import SentenceTransformerAdapter
+    from app.config.embeddings_provider import build_embeddings_factory, embeddings_model_id
     from app.core.usecase.event_service import EventService
-    embeddings = SentenceTransformerAdapter(model_name=settings.embeddings_model)
+    # Jedyny model to Voyage (ścieżka dokumentowa adaptera, z jego limitami partii i ponowieniami).
+    embeddings = build_embeddings_factory(settings)()
     if embeddings.get_dimension() != settings.qdrant_vector_size:
         raise WorkerError('EMBEDDING_DIMENSION_MISMATCH')
     service = EventService(NoDatabase(), store, embeddings)
@@ -121,7 +122,7 @@ def execute(request):
     for event_id in request.get('retiredIds', []):
         stale += len(store.delete(candidate_ids(event_id), event_id))
     return {'complete': True, 'status': 'INDEXED', 'events': len(request['events']), 'points': len(store.written),
-            'stalePointsRemoved': stale, 'projectionTarget': target, 'embeddingModel': embeddings.model_name}
+            'stalePointsRemoved': stale, 'projectionTarget': target, 'embeddingModel': embeddings_model_id(settings)}
 
 
 def main():

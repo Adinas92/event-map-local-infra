@@ -110,6 +110,10 @@ services:
       AI_EVENT_SEARCH_LLM_PROVIDER: ${AI_EVENT_SEARCH_LLM_PROVIDER:-anthropic}
       AI_EVENT_SEARCH_LLM_MODEL: ${AI_EVENT_SEARCH_LLM_MODEL:-claude-haiku-5-5}
       EVENT_AI_ENVIRONMENT: local
+      # Jedyny model embeddingów to Voyage voyage-4-lite (1024, API zewnętrzne; dane LOCAL są syntetyczne).
+      # Klucz VOYAGE_API_KEY czyta event-ai z katalogu sekretów (/run/secrets); bez niego event-ai nie startuje.
+      EMBEDDINGS_PROVIDER: voyage
+      QDRANT_VECTOR_SIZE: 1024
       NTY_INGESTION_BASE_URL: http://next-to-you:8100
       NTY_MCP_BASE_URL: http://next-to-you:8100
       # S2S OAuth LOCAL (ADR 0025): wystawca oauth-local; audience i scope zgodne z bin/oauth_local.py.
@@ -132,6 +136,7 @@ services:
         target: /run/secrets
         read_only: true
       - event-ai-logs:/app/logs
+      # Cache wag HF nie jest już potrzebny (embeddingi liczy Voyage); mount i wolumen zostają do osobnej decyzji (README).
       - event-ai-model-cache:/root/.cache/huggingface
     depends_on:
       postgres:

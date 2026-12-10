@@ -195,13 +195,24 @@ osobnego klucza. Pliki z lokalnego
 katalogu sekretów mają nad nimi pierwszeństwo, więc ustawione dane Google są
 wczytywane automatycznie bez zmiany Compose ani plików śledzonych przez Git.
 
-### Wspólny cache modelu embeddingów
+### Embeddingi (Voyage) i wspólny cache modelu
 
-Model embeddingowy `event-ai` (ok. 480 MB) jest przy pierwszym starcie pobierany do
-wolumenu `event-map-model-cache`. Wolumen jest wspólny dla wszystkich projektów Compose
-na tym silniku (`external` w `compose.yaml`), więc kolejny izolowany projekt uruchamia
-`event-ai` bez pobierania wag. Healthcheck nadal uwzględnia do 10 minut na pierwszy rozruch
-na pustym cache.
+`event-ai` liczy embeddingi wyłącznie modelem Voyage `voyage-4-lite` (1024 wymiary, API zewnętrzne;
+`EMBEDDINGS_PROVIDER=voyage` w `compose.yaml`). Wymaga sekretu `event-ai/VOYAGE_API_KEY`
+(`make secrets-set SERVICE=event-ai NAME=VOYAGE_API_KEY`; profil `full-ai` w manifeście sekretów,
+wartość nigdy nie trafia do `.env` ani logów). Bez klucza `event-ai` nie startuje. Wysyłaj do Voyage
+wyłącznie dane syntetyczne (LOCAL i DEV, warunki D-47..D-52). Worker seeda (`bin/seed-synthetic-events`)
+i indeksu fixture (`bin/index-fixture`) budują embeddingi tym samym adapterem (ścieżka dokumentowa
+z limitami partii i ponowieniami), więc seed wykonuje wywołania do API Voyage. Kolekcja o innym
+wymiarze (np. dawna 384) jest odrzucana przy starcie; dla takiego projektu użyj nowej kolekcji
+(`QDRANT_COLLECTION_EVENTS`) albo `make reset CONFIRM=yes`.
+
+**Cache wag Hugging Face nie jest już potrzebny.** `event-ai` nie pobiera żadnego modelu lokalnie,
+ale mount `/root/.cache/huggingface` i wolumen `event-map-model-cache` zostają bez zmian do osobnej
+decyzji o ich usunięciu (nie usuwaj ich przy okazji tej zmiany). Wolumen służył dawnemu lokalnemu
+modelowi (ok. 480 MB), jest wspólny dla wszystkich projektów Compose na tym silniku (`external` w
+`compose.yaml`) i poniższe zasady jego tworzenia i usuwania nadal obowiązują. Pierwszy start `event-ai`
+nie pobiera już wag, więc healthcheck nie potrzebuje długiego rozruchu.
 
 - `bin/compose` tworzy wolumen przed `up`, `run`, `create`, `start` i `restart` (skrypt
   `bin/model-cache-ensure`, uruchamiany przez nadzorcę blokady po wejściu z kolejki, więc
