@@ -191,6 +191,10 @@ services:
       # DRY_RUN=false i CRON (np. `0 * * * * *`, co minutę); zob. README (sekcja o wypełnieniu indeksu).
       NTY_SEARCH_PROJECTION_RECONCILIATION_DRY_RUN: ${NTY_SEARCH_PROJECTION_RECONCILIATION_DRY_RUN:-true}
       NTY_SEARCH_PROJECTION_RECONCILIATION_CRON: ${NTY_SEARCH_PROJECTION_RECONCILIATION_CRON:-0 15 3 * * *}
+      # Wydanie wzbogaconego UPSERT trwa kilkanaście sekund (Haiku i Voyage w event-ai); domyślne 5 s i partia 20
+      # kończą się timeoutem i powtórzeniami, więc na LOCAL daj dłuższy czas odpowiedzi i mniejszą partię.
+      NTY_SEARCH_PROJECTION_RESPONSE_TIMEOUT_MILLIS: ${NTY_SEARCH_PROJECTION_RESPONSE_TIMEOUT_MILLIS:-60000}
+      NTY_SEARCH_PROJECTION_BATCH_SIZE: ${NTY_SEARCH_PROJECTION_BATCH_SIZE:-10}
       NTY_SEARCH_PROJECTION_RECONCILIATION_MAX_COMMANDS_PER_RUN: ${NTY_SEARCH_PROJECTION_RECONCILIATION_MAX_COMMANDS_PER_RUN:-1000}
       NTY_S2S_ISSUER: http://oauth-local:9400/
       NTY_S2S_JWK_SET_URI: http://oauth-local:9400/.well-known/jwks.json

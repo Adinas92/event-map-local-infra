@@ -226,6 +226,8 @@ tylko do pomiaru A/B; przy trybie `scripted` jest ono wyłączone zawsze. `AI_SE
   `NTY_SEARCH_PROJECTION_RECONCILIATION_DRY_RUN=false` i `NTY_SEARCH_PROJECTION_RECONCILIATION_CRON=0 * * * * *`
   (co minutę), uruchom `SEED_INDEX=projection make up`, czytaj log `Search projection reconciliation finished` i
   powtarzaj do zera `missing`, `stale`, `visibilityMismatch`, `orphan` (bramka z runbooka synchronizacji projekcji).
+  Wzbogacone `UPSERT` trwa kilkanaście sekund, więc compose podnosi `NTY_SEARCH_PROJECTION_RESPONSE_TIMEOUT_MILLIS` do
+  60000 i zmniejsza `NTY_SEARCH_PROJECTION_BATCH_SIZE` do 10 (domyślne 5 s i 20 dawały timeouty i powtórzenia).
   Rekonsyliacja na LOCAL potrzebuje scope `event-data.search-projection-read`, który `oauth-local` nadaje
   klientowi `next-to-you` (po aktualizacji repo uruchom `make secrets-init`). Po bramce przywróć domyślny harmonogram.
 
