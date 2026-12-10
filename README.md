@@ -207,6 +207,13 @@ z limitami partii i ponowieniami), więc seed wykonuje wywołania do API Voyage.
 wymiarze (np. dawna 384) jest odrzucana przy starcie; dla takiego projektu użyj nowej kolekcji
 (`QDRANT_COLLECTION_EVENTS`) albo `make reset CONFIRM=yes`.
 
+**Wzbogacenie indeksu i próg źródła kandydatów AI.** Przy `LLM_PROVIDER=anthropic` seed (`bin/seed-synthetic-events`)
+indeksuje wydarzenia jak produkcja: `EventService` z wzbogaceniem (jedno wywołanie Haiku na wydarzenie: destylat i
+frazy wyszukiwania) i planem punktów `planned_point_ids(..., enriched=True)`; wynik workera ma pole `enrichment`
+(liczba wywołań, tokeny, wyniki). `INDEX_ENRICHMENT_ENABLED=false` (zmienna procesu albo `.env`) wyłącza wzbogacenie,
+tylko do pomiaru A/B; przy trybie `scripted` jest ono wyłączone zawsze. `AI_SEARCH_CANDIDATE_MIN_SIMILARITY`
+(domyślnie `0`, czyli bez progu) trafia do `event-ai` i ustawia próg podobieństwa źródła kandydatów AI.
+
 **Cache wag Hugging Face nie jest już potrzebny.** `event-ai` nie pobiera żadnego modelu lokalnie,
 ale mount `/root/.cache/huggingface` i wolumen `event-map-model-cache` zostają bez zmian do osobnej
 decyzji o ich usunięciu (nie usuwaj ich przy okazji tej zmiany). Wolumen służył dawnemu lokalnemu

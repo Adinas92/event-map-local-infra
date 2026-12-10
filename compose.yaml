@@ -114,6 +114,12 @@ services:
       # Klucz VOYAGE_API_KEY czyta event-ai z katalogu sekretów (/run/secrets); bez niego event-ai nie startuje.
       EMBEDDINGS_PROVIDER: voyage
       QDRANT_VECTOR_SIZE: 1024
+      # Próg bezwzględny źródła kandydatów AI (podobieństwo cosinusowe najlepszego punktu); 0 wyłącza próg.
+      # Wartość z kalibracji na Voyage ustawia .env (AI_SEARCH_CANDIDATE_MIN_SIMILARITY); domyślnie bez progu.
+      AI_SEARCH_CANDIDATE_MIN_SIMILARITY: ${AI_SEARCH_CANDIDATE_MIN_SIMILARITY:-0}
+      # Wzbogacenie indeksu (destylat i frazy wyszukiwania z Haiku) jak w produkcji; false tylko do pomiaru A/B bez niego.
+      # Dotyczy też seeda syntetycznego (jego worker działa w tym kontenerze) i jest wyłączone przy LLM_PROVIDER=scripted.
+      INDEX_ENRICHMENT_ENABLED: ${INDEX_ENRICHMENT_ENABLED:-true}
       NTY_INGESTION_BASE_URL: http://next-to-you:8100
       NTY_MCP_BASE_URL: http://next-to-you:8100
       # S2S OAuth LOCAL (ADR 0025): wystawca oauth-local; audience i scope zgodne z bin/oauth_local.py.

@@ -466,16 +466,18 @@ class WorkerIdempotencyTest(unittest.TestCase):
         client.points[retired] = {'event_id': retired, 'synthetic_seed': {'datasetId': 'synthetic-events-v1'}}
 
         class Service:
-            def __init__(self, database, store, embeddings):
+            def __init__(self, database, store, embeddings, enrichment=None):
                 self.store = store
-                self.chunking_service = types.SimpleNamespace(should_chunk_event=lambda t, d: False)
+                self.chunking_service = types.SimpleNamespace(
+                    planned_point_ids=lambda event_id, *args, **kwargs: [event_id])
             _build_bilingual_title = staticmethod(lambda event: event.name)
             _build_bilingual_description = staticmethod(lambda event: '')
             def index_event(self, event_id, event):
                 self.store.upsert(event_id, [0.5], {'event_id': event_id, 'date': event.event_date.isoformat()})
 
         embeddings = types.SimpleNamespace(get_dimension=lambda: 1)
-        settings = types.SimpleNamespace(qdrant_collection_events='events', embeddings_provider='voyage', qdrant_vector_size=1)
+        settings = types.SimpleNamespace(qdrant_collection_events='events', embeddings_provider='voyage', qdrant_vector_size=1,
+                                         index_enrichment_enabled=False, llm_provider='anthropic')
         base = sys.modules['fixture_index_worker']
         base.connect_existing_collection = lambda: (client, settings)
         base.projection_target = lambda _settings: {'qdrantTarget': 'http://qdrant:6333', 'collection': 'events'}

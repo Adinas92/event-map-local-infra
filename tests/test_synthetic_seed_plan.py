@@ -6,16 +6,21 @@ from pathlib import Path
 
 
 class FakeChunking:
-    def __init__(self, distillate):
-        self._distillate = distillate
+    """Plan punktów jak `ChunkingService.planned_point_ids`: krótkie wydarzenie, główny punkt pod UUID wydarzenia."""
+
+    def __init__(self, rule_distillate=True):
+        self.rule_distillate = rule_distillate
         self.calls = []
 
-    def should_chunk_event(self, title, description):
-        return False
-
-    def distillate_chunk(self, **kwargs):
-        self.calls.append(kwargs)
-        return self._distillate
+    def planned_point_ids(self, event_id, title, description, venue='', categories=(), *, enriched=False,
+                          legacy_short_main=False):
+        self.calls.append({'enriched': enriched, 'legacy_short_main': legacy_short_main, 'categories': categories})
+        ids = [event_id if legacy_short_main else f'{event_id}#0']
+        if enriched:
+            ids += [f'{event_id}#1', f'{event_id}#2']
+        elif self.rule_distillate:
+            ids.append(f'{event_id}#1')
+        return ids
 
 
 class FakeService:
@@ -53,25 +58,40 @@ class PlannedIdsTest(unittest.TestCase):
                 sys.modules[name] = value
 
     def event(self):
-        return types.SimpleNamespace(url='https://example.invalid/e')
+        return types.SimpleNamespace(url='https://example.invalid/e', venue='Sala')
 
-    def test_short_event_plans_main_point_and_distillate(self):
-        chunking = FakeChunking(types.SimpleNamespace(chunk_index=1))
+    def test_without_enrichment_plans_main_point_and_rule_distillate(self):
+        chunking = FakeChunking()
         ids = self.worker.planned_ids(FakeService(chunking), 'e1', self.event())
         self.assertEqual(ids, {'e1', 'e1#1'})
-        self.assertEqual(chunking.calls[0]['categories'], ())
+        self.assertEqual(chunking.calls[0], {'enriched': False, 'legacy_short_main': True, 'categories': ()})
 
-    def test_short_event_without_distillate_plans_main_point_only(self):
-        ids = self.worker.planned_ids(FakeService(FakeChunking(None)), 'e1', self.event())
+    def test_without_enrichment_and_without_distillate_plans_main_point_only(self):
+        ids = self.worker.planned_ids(FakeService(FakeChunking(rule_distillate=False)), 'e1', self.event())
         self.assertEqual(ids, {'e1'})
 
-    def test_older_event_ai_without_distillate_keeps_main_point_only(self):
-        class Legacy:
-            def should_chunk_event(self, title, description):
-                return False
+    def test_with_enrichment_plans_distillate_and_search_phrases(self):
+        chunking = FakeChunking()
+        ids = self.worker.planned_ids(FakeService(chunking), 'e1', self.event(), enriched=True)
+        self.assertEqual(ids, {'e1', 'e1#1', 'e1#2'})
+        self.assertTrue(chunking.calls[0]['enriched'])
 
-        ids = self.worker.planned_ids(FakeService(Legacy()), 'e1', self.event())
-        self.assertEqual(ids, {'e1'})
+    def test_plan_over_the_limit_is_rejected(self):
+        class Huge(FakeChunking):
+            def planned_point_ids(self, event_id, *args, **kwargs):
+                return [f'{event_id}#{i}' for i in range(self.worker_max + 1)]
+        huge = Huge()
+        huge.worker_max = self.worker.MAX_CHUNKS
+        with self.assertRaises(sys.modules['fixture_index_worker'].WorkerError):
+            self.worker.planned_ids(FakeService(huge), 'e1', self.event())
+
+    def test_enrichment_is_off_without_the_setting_or_with_scripted_llm(self):
+        tally = {}
+        old = types.SimpleNamespace(llm_provider='anthropic')
+        scripted = types.SimpleNamespace(index_enrichment_enabled=True, llm_provider=' Scripted ')
+        disabled = types.SimpleNamespace(index_enrichment_enabled=False, llm_provider='anthropic')
+        for settings in (old, scripted, disabled):
+            self.assertIsNone(self.worker.build_enrichment(settings, tally))
 
 
 if __name__ == '__main__':
