@@ -82,7 +82,15 @@ def planned_ids(service, event_id, event):
     title = service._build_bilingual_title(event)
     description = service._build_bilingual_description(event)
     if not service.chunking_service.should_chunk_event(title, description):
-        return {event_id}
+        # Krótkie wydarzenie: punkt główny plus fragment-destylat, jeśli nie powtarza tytułu (jak EventService.index_event).
+        ids = {event_id}
+        make_distillate = getattr(service.chunking_service, 'distillate_chunk', None)  # starsze event-ai bez destylatu
+        distillate = make_distillate(
+            event_id=event_id, chunk_index=1, title=title, categories=(), description=description, url=event.url
+        ) if make_distillate else None
+        if distillate is not None:
+            ids.add(build_chunk_point_id(event_id, distillate.chunk_index))
+        return ids
     chunks = service.chunking_service.chunk_event(event_id, title, description, event.venue or '', event.url)
     if not chunks or len(chunks) > MAX_CHUNKS:
         raise WorkerError('CHUNK_PLAN_INVALID')
