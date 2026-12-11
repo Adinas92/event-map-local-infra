@@ -202,13 +202,48 @@ osobnego klucza. Pliki z lokalnego
 katalogu sekretów mają nad nimi pierwszeństwo, więc ustawione dane Google są
 wczytywane automatycznie bez zmiany Compose ani plików śledzonych przez Git.
 
-### Wspólny cache modelu embeddingów
+### Embeddingi (Voyage) i wspólny cache modelu
 
-Model embeddingowy `event-ai` (ok. 480 MB) jest przy pierwszym starcie pobierany do
-wolumenu `event-map-model-cache`. Wolumen jest wspólny dla wszystkich projektów Compose
-na tym silniku (`external` w `compose.yaml`), więc kolejny izolowany projekt uruchamia
-`event-ai` bez pobierania wag. Healthcheck nadal uwzględnia do 10 minut na pierwszy rozruch
-na pustym cache.
+`event-ai` liczy embeddingi wyłącznie modelem Voyage `voyage-4-lite` (1024 wymiary, API zewnętrzne;
+`EMBEDDINGS_PROVIDER=voyage` w `compose.yaml`). Wymaga sekretu `event-ai/VOYAGE_API_KEY`
+(`make secrets-set SERVICE=event-ai NAME=VOYAGE_API_KEY`; profil `full-ai` w manifeście sekretów,
+wartość nigdy nie trafia do `.env` ani logów). Bez klucza `event-ai` nie startuje. Wysyłaj do Voyage
+wyłącznie dane syntetyczne (LOCAL i DEV, warunki D-47..D-52). Worker seeda (`bin/seed-synthetic-events`)
+i indeksu fixture (`bin/index-fixture`) budują embeddingi tym samym adapterem (ścieżka dokumentowa
+z limitami partii i ponowieniami), więc seed wykonuje wywołania do API Voyage. Kolekcja o innym
+wymiarze (np. dawna 384) jest odrzucana przy starcie; dla takiego projektu użyj nowej kolekcji
+(`QDRANT_COLLECTION_EVENTS`) albo `make reset CONFIRM=yes`.
+
+**Wzbogacenie indeksu i próg źródła kandydatów AI.** Przy `LLM_PROVIDER=anthropic` seed (`bin/seed-synthetic-events`)
+indeksuje wydarzenia jak produkcja: `EventService` z wzbogaceniem (jedno wywołanie Haiku na wydarzenie: destylat i
+frazy wyszukiwania) i planem punktów `planned_point_ids(..., enriched=True)`; wynik workera ma pole `enrichment`
+(liczba wywołań, tokeny, wyniki). `INDEX_ENRICHMENT_ENABLED=false` (zmienna procesu albo `.env`) wyłącza wzbogacenie,
+tylko do pomiaru A/B; przy trybie `scripted` jest ono wyłączone zawsze. `AI_SEARCH_CANDIDATE_MIN_SIMILARITY`
+(domyślnie `0.50`, skalibrowany na Voyage; `0` wyłącza próg) trafia do `event-ai` i ustawia próg podobieństwa
+źródła kandydatów AI, a `AI_SEARCH_TEXT_CHANNEL_TIMEOUT_SECONDS` (domyślnie `2`) budżet kanału tekstowego.
+
+**Wypełnienie indeksu: worker albo projekcja EM-414.** `event-ai` pokazuje tylko punkty z `visibility == ACTIVE`
+(filtr jest stały), więc indeks musi je mieć. Dwa warianty seeda (`--index` albo `SEED_INDEX`):
+
+- `worker` (domyślny): worker w kontenerze `event-ai` zapisuje punkty z `visibility=ACTIVE` i wzbogaceniem
+  (plan `enriched=True`). Szybki i niezawodny; nie przechodzi przez producenta NTY, więc punkty nie mają
+  `projection_revision` i `fields_digest`, a pierwszy przebieg rekonsyliacji uzna je za nieaktualne.
+- `projection`: seed zapisuje tylko bazę, a indeks wypełnia prawdziwa ścieżka EM-414: rekonsyliacja `next-to-you`
+  wydaje `UPSERT` dla brakujących wydarzeń (embedding Voyage i wzbogacenie Haiku w `event-ai`). Ustaw w `.env`
+  `NTY_SEARCH_PROJECTION_RECONCILIATION_DRY_RUN=false` i `NTY_SEARCH_PROJECTION_RECONCILIATION_CRON=0 * * * * *`
+  (co minutę), uruchom `SEED_INDEX=projection make up`, czytaj log `Search projection reconciliation finished` i
+  powtarzaj do zera `missing`, `stale`, `visibilityMismatch`, `orphan` (bramka z runbooka synchronizacji projekcji).
+  Wzbogacone `UPSERT` trwa kilkanaście sekund, więc compose podnosi `NTY_SEARCH_PROJECTION_RESPONSE_TIMEOUT_MILLIS` do
+  60000 i zmniejsza `NTY_SEARCH_PROJECTION_BATCH_SIZE` do 10 (domyślne 5 s i 20 dawały timeouty i powtórzenia).
+  Rekonsyliacja na LOCAL potrzebuje scope `event-data.search-projection-read`, który `oauth-local` nadaje
+  klientowi `next-to-you` (po aktualizacji repo uruchom `make secrets-init`). Po bramce przywróć domyślny harmonogram.
+
+**Cache wag Hugging Face nie jest już potrzebny.** `event-ai` nie pobiera żadnego modelu lokalnie,
+ale mount `/root/.cache/huggingface` i wolumen `event-map-model-cache` zostają bez zmian do osobnej
+decyzji o ich usunięciu (nie usuwaj ich przy okazji tej zmiany). Wolumen służył dawnemu lokalnemu
+modelowi (ok. 480 MB), jest wspólny dla wszystkich projektów Compose na tym silniku (`external` w
+`compose.yaml`) i poniższe zasady jego tworzenia i usuwania nadal obowiązują. Pierwszy start `event-ai`
+nie pobiera już wag, więc healthcheck nie potrzebuje długiego rozruchu.
 
 - `bin/compose` tworzy wolumen przed `up`, `run`, `create`, `start` i `restart` (skrypt
   `bin/model-cache-ensure`, uruchamiany przez nadzorcę blokady po wejściu z kolejki, więc

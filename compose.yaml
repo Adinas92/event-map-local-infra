@@ -110,6 +110,19 @@ services:
       AI_EVENT_SEARCH_LLM_PROVIDER: ${AI_EVENT_SEARCH_LLM_PROVIDER:-anthropic}
       AI_EVENT_SEARCH_LLM_MODEL: ${AI_EVENT_SEARCH_LLM_MODEL:-claude-haiku-5-5}
       EVENT_AI_ENVIRONMENT: local
+      # Jedyny model embeddingów to Voyage voyage-4-lite (1024, API zewnętrzne; dane LOCAL są syntetyczne).
+      # Klucz VOYAGE_API_KEY czyta event-ai z katalogu sekretów (/run/secrets); bez niego event-ai nie startuje.
+      EMBEDDINGS_PROVIDER: voyage
+      QDRANT_VECTOR_SIZE: 1024
+      # Próg bezwzględny źródła kandydatów AI i budżet kanału tekstowego: domyślnie wartości aplikacji (próg 0,50;
+      # 0 wyłącza próg). Zmienna z procesu albo .env nadpisuje je tylko, gdy jest ustawiona (pusta = domyślna aplikacji).
+      AI_SEARCH_CANDIDATE_MIN_SIMILARITY: ${AI_SEARCH_CANDIDATE_MIN_SIMILARITY:-0.50}
+      AI_SEARCH_TEXT_CHANNEL_TIMEOUT_SECONDS: ${AI_SEARCH_TEXT_CHANNEL_TIMEOUT_SECONDS:-2}
+      # Kolekcje, z których usunięcie wydarzenia kasuje też punkty (po zmianie modelu); pusta = żadna.
+      QDRANT_CLEANUP_COLLECTIONS: ${QDRANT_CLEANUP_COLLECTIONS:-}
+      # Wzbogacenie indeksu (destylat i frazy wyszukiwania z Haiku) jak w produkcji; false tylko do pomiaru A/B bez niego.
+      # Dotyczy też seeda syntetycznego (jego worker działa w tym kontenerze) i jest wyłączone przy LLM_PROVIDER=scripted.
+      INDEX_ENRICHMENT_ENABLED: ${INDEX_ENRICHMENT_ENABLED:-true}
       NTY_INGESTION_BASE_URL: http://next-to-you:8100
       NTY_MCP_BASE_URL: http://next-to-you:8100
       # S2S OAuth LOCAL (ADR 0025): wystawca oauth-local; audience i scope zgodne z bin/oauth_local.py.
@@ -118,6 +131,7 @@ services:
       EVENT_AI_AUTH_AUDIENCE: https://event-map-ai/api
       EVENT_AI_AUTH_REQUIRED_SCOPE: ai:event-search
       EVENT_AI_AUTH_SEARCH_PROJECTION_SCOPE: event-data.search-project
+      EVENT_AI_AUTH_SEARCH_PROJECTION_READ_SCOPE: event-data.search-projection-read
       NTY_MCP_OAUTH_TOKEN_URL: http://oauth-local:9400/oauth/token
       NTY_MCP_OAUTH_AUDIENCE: https://next-to-you/api
       NTY_MCP_OAUTH_SCOPE: events:search
@@ -136,6 +150,7 @@ services:
         target: /run/secrets
         read_only: true
       - event-ai-logs:/app/logs
+      # Cache wag HF nie jest już potrzebny (embeddingi liczy Voyage); mount i wolumen zostają do osobnej decyzji (README).
       - event-ai-model-cache:/root/.cache/huggingface
     depends_on:
       postgres:
@@ -174,6 +189,17 @@ services:
       NTY_SEARCH_PROJECTION_OAUTH_TOKEN_URL: http://oauth-local:9400/oauth/token
       NTY_SEARCH_PROJECTION_OAUTH_AUDIENCE: https://event-map-ai/api
       NTY_SEARCH_PROJECTION_OAUTH_SCOPE: event-data.search-project
+      # Odczyt stanu projekcji przez rekonsyliację (ten sam klient, osobny token).
+      NTY_SEARCH_PROJECTION_STATE_OAUTH_SCOPE: event-data.search-projection-read
+      # Rekonsyliacja: domyślnie dry-run i harmonogram aplikacji. Do wypełnienia indeksu na LOCAL ustaw w .env
+      # DRY_RUN=false i CRON (np. `0 * * * * *`, co minutę); zob. README (sekcja o wypełnieniu indeksu).
+      NTY_SEARCH_PROJECTION_RECONCILIATION_DRY_RUN: ${NTY_SEARCH_PROJECTION_RECONCILIATION_DRY_RUN:-true}
+      NTY_SEARCH_PROJECTION_RECONCILIATION_CRON: ${NTY_SEARCH_PROJECTION_RECONCILIATION_CRON:-0 15 3 * * *}
+      # Wydanie wzbogaconego UPSERT trwa kilkanaście sekund (Haiku i Voyage w event-ai); domyślne 5 s i partia 20
+      # kończą się timeoutem i powtórzeniami, więc na LOCAL daj dłuższy czas odpowiedzi i mniejszą partię.
+      NTY_SEARCH_PROJECTION_RESPONSE_TIMEOUT_MILLIS: ${NTY_SEARCH_PROJECTION_RESPONSE_TIMEOUT_MILLIS:-60000}
+      NTY_SEARCH_PROJECTION_BATCH_SIZE: ${NTY_SEARCH_PROJECTION_BATCH_SIZE:-10}
+      NTY_SEARCH_PROJECTION_RECONCILIATION_MAX_COMMANDS_PER_RUN: ${NTY_SEARCH_PROJECTION_RECONCILIATION_MAX_COMMANDS_PER_RUN:-1000}
       NTY_S2S_ISSUER: http://oauth-local:9400/
       NTY_S2S_JWK_SET_URI: http://oauth-local:9400/.well-known/jwks.json
       NTY_S2S_AUDIENCE: https://next-to-you/api

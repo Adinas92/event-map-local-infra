@@ -70,14 +70,16 @@ i istniejącą kolekcję. Nie tworzy ani nie odtwarza kolekcji i indeksów paylo
 
 Plan punktów powstaje z rzeczywistej logiki chunkowania `EventService`, z tymi samymi
 kanonicznymi UUID i deterministycznymi UUID5 chunków. Jest zapisany trwale na hoście
-przed pierwszą mutacją. Właściwa indeksacja używa prawdziwego `SentenceTransformerAdapter`
-z modelem i wymiarem konfiguracji runtime; nie zastępuje go stałymi wektorami.
+przed pierwszą mutacją. Właściwa indeksacja używa prawdziwego adaptera Voyage zbudowanego z konfiguracji runtime
+(`build_embeddings_factory`, ścieżka dokumentowa z limitami partii i ponowieniami adaptera;
+wymaga sekretu `VOYAGE_API_KEY`); nie zastępuje go stałymi wektorami.
 Rejestr jest związany z silnikiem, projektem Compose, ID kontenerów i obrazów AI/Qdrant
 oraz lokalnym endpointem i nazwą kolekcji. Zmiana któregokolwiek celu blokuje ponowienie
 i cleanup bez zastępowania starego rejestru; nie ma automatycznej migracji punktów.
 Plik, atomowa podmiana i wpisy katalogów są utrwalane przez `fsync` przed mutacją.
-Metadane dowodu obejmują także hash implementacji, model, wymiar, device i wersje
-pakietów; rewizja wag modelu pozostaje `unknown`, jeśli cache jej nie poświadcza.
+Metadane dowodu obejmują także hash implementacji, dostawcę, model (np. `voyage/voyage-4-lite`),
+wymiar i wersje pakietów; rewizja modelu pozostaje `unknown`, bo model jest hostowany
+przez dostawcę.
 
 Adapter dopuszcza wyłącznie zaplanowane ID. Payload otrzymuje marker
 `e2e_setup` z namespace i hashami datasetu/eksportu. Istniejący punkt bez zgodnego

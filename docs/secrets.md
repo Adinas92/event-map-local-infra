@@ -155,7 +155,7 @@ do magazynu sekretów.
 `make up` (oraz `make config-sync` i `make test-e2e`) pobiera albo weryfikuje
 przypiętą generację LOCAL z OCI Vault i kopiuje do tego katalogu wyłącznie nazwy
 z [`config/oci-local-projection.json`](../config/oci-local-projection.json):
-`event-ai/LLM_API_KEY`, `event-ai/IMAGE_API_KEY`,
+`event-ai/LLM_API_KEY`, `event-ai/IMAGE_API_KEY`, `event-ai/VOYAGE_API_KEY`,
 `next-to-you/oauth_google_client_id`, `next-to-you/oauth_google_client_secret`
 i `next-to-you-ui/CARTO_BASEMAPS_API_KEY`. Pozostałe pliki (klienci oauth-local,
 `APP_AUTH_TOKEN_SECRET`, profil OCI zdjęć) zostają lokalne i nie są nadpisywane.
@@ -190,8 +190,9 @@ Po aktualizacji repo `make secrets-init` generuje jego brakujące poświadczenia
 z nazwą pozycji. Zmienne `NTY_INGESTION_OAUTH_TOKEN_URL`, `..._AUDIENCE` i `..._SCOPE`
 ustawia `compose.yaml`.
 
-Klient `next-to-you` ma dwa scope: `ai:event-search` (R2) i `event-data.search-project`
-(R15, `SearchProjectionCommand` z ADR 0008). Serwis prosi o każdy osobno, więc
+Klient `next-to-you` ma trzy scope: `ai:event-search` (R2), `event-data.search-project`
+(R15, `SearchProjectionCommand` z ADR 0008) i `event-data.search-projection-read` (odczyt stanu
+projekcji przez rekonsyliację). Serwis prosi o każdy osobno, więc
 jeden token niesie jeden scope. Po aktualizacji repo uruchom `make secrets-init`,
 żeby odświeżyć `clients.json` o nowy scope.
 

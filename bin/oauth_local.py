@@ -26,8 +26,9 @@ CLIENTS = (
         "client_id_name": "NTY_EVENTMAP_AI_OAUTH_CLIENT_ID",
         "secret_name": "NTY_EVENTMAP_AI_OAUTH_CLIENT_SECRET",  # pragma: allowlist secret -- name of a secret file, not a value
         "audience": "https://event-map-ai/api",
-        # R2 (wyszukiwanie) i R15 (SearchProjectionCommand, ADR 0008); każdy token niesie jeden jawny scope.
-        "scopes": ["ai:event-search", "event-data.search-project"],
+        # R2 (wyszukiwanie), R15 (SearchProjectionCommand, ADR 0008) i odczyt stanu projekcji przez rekonsyliację;
+        # każdy token niesie jeden jawny scope.
+        "scopes": ["ai:event-search", "event-data.search-project", "event-data.search-projection-read"],
     },
     {
         "service": "event-ai",

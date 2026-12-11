@@ -16,6 +16,7 @@ FULL_AI_OAUTH = (
     ("event-ai", "NTY_MCP_OAUTH_CLIENT_SECRET"),
     ("event-ai", "NTY_INGESTION_OAUTH_CLIENT_ID"),
     ("event-ai", "NTY_INGESTION_OAUTH_CLIENT_SECRET"),
+    ("event-ai", "VOYAGE_API_KEY"),
 )
 
 
