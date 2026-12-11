@@ -104,7 +104,7 @@ class LocalConfigTest(unittest.TestCase):
     def test_projection_allowlist_excludes_environment_owned_names(self):
         allow = lc.load_projection()
         names = {name for entry in allow.values() for name in entry["names"]}
-        self.assertEqual(names, {"LLM_API_KEY", "IMAGE_API_KEY", "oauth_google_client_id",
+        self.assertEqual(names, {"LLM_API_KEY", "IMAGE_API_KEY", "VOYAGE_API_KEY", "oauth_google_client_id",
                                  "oauth_google_client_secret", "CARTO_BASEMAPS_API_KEY"})
         for forbidden in ["NTY_MCP_OAUTH_CLIENT_SECRET", "NTY_EVENTMAP_AI_OAUTH_CLIENT_ID", "DB_PASSWORD",
                           "POSTGRES_URL", "QDRANT_URL", "oci_config", "oci_api_key.pem", "NTY_S2S_ISSUER",
