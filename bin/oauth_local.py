@@ -37,6 +37,14 @@ CLIENTS = (
         "audience": "https://next-to-you/api",
         "scopes": ["events:search"],
     },
+    {
+        # R9: ingest event-ai -> next-to-you (POST /api/v1/events/ingest); ten sam serwis co R10, osobny klient.
+        "service": "event-ai",
+        "client_id_name": "NTY_INGESTION_OAUTH_CLIENT_ID",
+        "secret_name": "NTY_INGESTION_OAUTH_CLIENT_SECRET",  # pragma: allowlist secret -- name of a secret file, not a value
+        "audience": "https://next-to-you/api",
+        "scopes": ["events:ingest"],
+    },
 )
 KEY_NAME = "oauth-local/signing_key.pem"
 REGISTRY_NAME = "oauth-local/clients.json"

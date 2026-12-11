@@ -1,4 +1,4 @@
-"""Smoke S2S OAuth na stacku LOCAL (ADR 0025): R2 next-to-you -> event-ai i R10 event-ai -> MCP.
+"""Smoke S2S OAuth na stacku LOCAL (ADR 0025): R2 next-to-you -> event-ai, R10 event-ai -> MCP i R9 ingest event-ai -> next-to-you.
 
 Uruchamiany przez `make smoke-oauth` jako jednorazowy kontener w sieci Compose.
 Czyta poświadczenia klientów z plików zamontowanych tylko do odczytu i wypisuje
@@ -15,6 +15,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+from datetime import datetime, timedelta
 from pathlib import Path
 
 ISSUER_URL = os.environ.get("SMOKE_ISSUER_URL", "http://oauth-local:9400")
@@ -31,6 +32,9 @@ CLIENTS = {
             "https://event-map-ai/api", "event-data.search-project", "form"),
     "R10": ("event-ai", "NTY_MCP_OAUTH_CLIENT_ID", "NTY_MCP_OAUTH_CLIENT_SECRET",
             "https://next-to-you/api", "events:search", "json"),
+    # R9: ingest event-ai -> next-to-you; adapter ingestu wysyła żądanie tokenu jako JSON.
+    "R9": ("event-ai", "NTY_INGESTION_OAUTH_CLIENT_ID", "NTY_INGESTION_OAUTH_CLIENT_SECRET",
+           "https://next-to-you/api", "events:ingest", "json"),
 }
 
 
@@ -68,6 +72,24 @@ def fetch_token(relation: str) -> str | None:
         return None
     print(f"PASS {relation} token ({encoding}): HTTP 200")
     return token
+
+
+def ingest_payload() -> bytes:
+    """Syntetyczne wydarzenie; stałe source i normalizedUrl, więc kolejne przebiegi robią upsert tego samego rekordu."""
+    start = (datetime.now().replace(minute=0, second=0, microsecond=0) + timedelta(days=30)).isoformat()
+    return json.dumps({
+        "url": "https://smoke.invalid/oauth-local/event", "normalizedUrl": "smoke.invalid/oauth-local/event",
+        "contentFingerprint": "oauth-local-smoke-fingerprint", "source": "oauth-local-smoke",
+        "name": "Smoke OAuth LOCAL", "nameEn": "Smoke OAuth LOCAL",
+        "descriptionPl": "Syntetyczne wydarzenie smoke ingestu przez wystawcę LOCAL.",
+        "descriptionEn": "Synthetic ingest smoke event issued through the LOCAL issuer.",
+        "eventImageUrl": "https://eventmap.local/images/event-placeholder.jpg",
+        "eventImageFileName": "event-placeholder.jpg",
+        "citySlug": "warszawa", "city": "Warszawa", "countryCode": "PL",
+        "cityTranslations": [{"languageCode": "pl", "name": "Warszawa"}, {"languageCode": "en", "name": "Warsaw"}],
+        "startDate": start, "scheduleTimezone": "Europe/Warsaw", "schedulePrecision": "EXACT",
+        "latitude": 52.2297, "longitude": 21.0122, "venue": "Smoke", "address": "Smoke 1",
+    }).encode()
 
 
 def forged(token: str) -> str:
@@ -114,6 +136,29 @@ def main() -> int:
                request("POST", mcp_url, initialize, {**mcp_headers, "Authorization": f"Bearer {token}"}), 200)
         expect(results, "R10 MCP z obcym podpisem",
                request("POST", mcp_url, initialize, {**mcp_headers, "Authorization": f"Bearer {forged(token)}"}), 401)
+
+    # R9: ten sam POST co w NextToYouIngestionAdapter; 200 oznacza token przyjęty i wydarzenie zapisane (upsert).
+    ingest_url = f"{NTY_URL}/api/v1/events/ingest"
+    ingest_headers = {"Content-Type": "application/json"}
+    token = fetch_token("R9")
+    results.append(token is not None)
+    if token:
+        expect(results, "R9 ingest z tokenem LOCAL",
+               request("POST", ingest_url, ingest_payload(), {**ingest_headers, "Authorization": f"Bearer {token}"}), 200)
+        expect(results, "R9 ingest z obcym podpisem",
+               request("POST", ingest_url, ingest_payload(), {**ingest_headers, "Authorization": f"Bearer {forged(token)}"}), 401)
+    expect(results, "R9 ingest bez tokenu", request("POST", ingest_url, ingest_payload(), ingest_headers), 401)
+    # Znane ograniczenie kontraktu (ADR 0025): weryfikator next-to-you przyjmuje dowolny scope z NTY_S2S_SCOPE,
+    # więc token R10 (events:search) też przechodzi ingest. Tylko informacja, nie wpływa na wynik.
+    mcp_token = fetch_token("R10")
+    if mcp_token:
+        status = request("POST", ingest_url, ingest_payload(), {**ingest_headers, "Authorization": f"Bearer {mcp_token}"})
+        print(f"INFO R9 ingest z tokenem R10 (scope events:search): HTTP {status}; 200 = scope ingestu nie jest egzekwowany (znane ograniczenie)")
+    # Token R2 ma audience event-map-ai, więc next-to-you odrzuca go na ingeście mimo ważnego podpisu.
+    r2_token = fetch_token("R2")
+    if r2_token:
+        expect(results, "R9 ingest z tokenem R2 (obce audience)",
+               request("POST", ingest_url, ingest_payload(), {**ingest_headers, "Authorization": f"Bearer {r2_token}"}), 401)
 
     # R15: SearchProjectionCommand (ADR 0008). Komenda z celowo błędnym digestem: przejście auth daje 422
     # DIGEST_MISMATCH bez skutku w Qdrant; token R2 bez scope projekcji daje 403.

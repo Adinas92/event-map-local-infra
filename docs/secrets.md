@@ -179,9 +179,16 @@ Katalog `oauth-local/` należy do kontenera `oauth-local` (ADR 0025) i jest
 montowany tylko do odczytu. `signing_key.pem` to klucz RSA podpisu tokenów
 LOCAL, tworzony raz przez `make secrets-init` (OpenSSL). `clients.json` jest
 pochodną plików klientów serwisów (`next-to-you/NTY_EVENTMAP_AI_OAUTH_*`,
-`event-ai/NTY_MCP_OAUTH_*`): zawiera `client_id`, skrót SHA-256 sekretu,
+`event-ai/NTY_MCP_OAUTH_*`, `event-ai/NTY_INGESTION_OAUTH_*`): zawiera `client_id`, skrót SHA-256 sekretu,
 audience i scope, bez sekretu w jawnej postaci. Klientów można ustawić tak
 samo jak w DEV albo zostawić wartości wygenerowane przez `make secrets-init`.
+
+Klient `event-ai/NTY_INGESTION_OAUTH_*` obsługuje ingest `event-ai` → `next-to-you`
+(`POST /api/v1/events/ingest`, audience `https://next-to-you/api`, scope `events:ingest`).
+Po aktualizacji repo `make secrets-init` generuje jego brakujące poświadczenia i odświeża
+`clients.json`; do tego czasu `make secrets-check PROFILE=full-ai` zgłasza `MISSING`
+z nazwą pozycji. Zmienne `NTY_INGESTION_OAUTH_TOKEN_URL`, `..._AUDIENCE` i `..._SCOPE`
+ustawia `compose.yaml`.
 
 Klient `next-to-you` ma trzy scope: `ai:event-search` (R2), `event-data.search-project`
 (R15, `SearchProjectionCommand` z ADR 0008) i `event-data.search-projection-read` (odczyt stanu
