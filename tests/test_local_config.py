@@ -303,6 +303,80 @@ class LocalConfigTest(unittest.TestCase):
         errors, _ = lc.env_check(env, REPO / ".env.example", repo=self.base)
         self.assertEqual(errors, [])
 
+    # Aktualność checkoutów z *_PATH
+
+    def git(self, directory, *args):
+        subprocess.run(["git", "-C", str(directory), "-c", "user.email=t@example.test", "-c", "user.name=t", "-c", "commit.gpgsign=false", *args],
+                       check=True, capture_output=True)
+
+    def make_checkout(self, name, behind=0):
+        """Checkout z lokalnym origin (inny katalog, bez sieci); `behind` commitów jest tylko w origin."""
+        origin, work = self.base / f"{name}-origin", self.base / name
+        origin.mkdir()
+        self.git(origin, "init", "-q", "-b", "main")
+        self.git(origin, "commit", "-q", "--allow-empty", "-m", "first")
+        subprocess.run(["git", "clone", "-q", str(origin), str(work)], check=True, capture_output=True)
+        for index in range(behind):
+            self.git(origin, "commit", "-q", "--allow-empty", "-m", f"next {index}")
+        if behind:
+            self.git(work, "fetch", "-q", "origin")
+        return work
+
+    def notes_for(self, **paths):
+        env = self.base / ".env"
+        env.write_text("".join(f"{name}={path}\n" for name, path in paths.items()))
+        return lc.stale_checkout_notes(env, repo=self.base)
+
+    def test_stale_checkout_warns_when_behind_local_origin(self):
+        work = self.make_checkout("event-ai", behind=2)
+        warnings, notes = self.notes_for(EVENT_AI_PATH=work)
+        self.assertEqual(warnings, ["EVENT_AI_PATH: branch main jest za origin/main o 2 commit(ów); "
+                                    "zaktualizuj checkout albo użyj worktree z origin/main"])
+        self.assertEqual(notes, [])
+
+    def test_current_checkout_has_no_warning(self):
+        warnings, notes = self.notes_for(EVENT_AI_PATH=self.make_checkout("event-ai"))
+        self.assertEqual((warnings, notes), ([], []))
+
+    def test_stale_check_does_not_use_network(self):
+        # Origin zniknął po sklonowaniu: gdyby sprawdzenie robiło fetch, ten katalog byłby błędem.
+        work = self.make_checkout("event-ai", behind=1)
+        shutil.rmtree(self.base / "event-ai-origin")
+        warnings, _ = self.notes_for(EVENT_AI_PATH=work)
+        self.assertEqual(len(warnings), 1)
+
+    def test_missing_origin_branch_and_detached_head_are_information(self):
+        local = self.make_checkout("event-ai")
+        self.git(local, "checkout", "-q", "-b", "feature")
+        detached = self.make_checkout("next-to-you")
+        self.git(detached, "checkout", "-q", "--detach")
+        warnings, notes = self.notes_for(EVENT_AI_PATH=local, NEXT_TO_YOU_PATH=detached)
+        self.assertEqual(warnings, [])
+        self.assertEqual(notes, ["EVENT_AI_PATH: brak lokalnego origin/feature, pominięto sprawdzenie aktualności",
+                                 "NEXT_TO_YOU_PATH: odłączony HEAD, pominięto sprawdzenie aktualności"])
+
+    def test_directory_outside_git_is_information_and_other_names_are_skipped(self):
+        plain = self.base / "plain"
+        plain.mkdir()
+        inner = self.make_checkout("outer") / "inner"
+        inner.mkdir()
+        env = self.base / ".env"
+        env.write_text(f"NEXT_TO_YOU_UI_PATH={plain}\nNEXT_TO_YOU_PATH={inner}\nEVENT_AI_PATH=missing\nSOME_DIR={plain}\n")
+        warnings, notes = lc.stale_checkout_notes(env, repo=self.base)
+        self.assertEqual(warnings, [])
+        self.assertEqual(notes, ["NEXT_TO_YOU_UI_PATH: katalog nie jest repozytorium Git, pominięto sprawdzenie aktualności",
+                                 "NEXT_TO_YOU_PATH: katalog nie jest repozytorium Git, pominięto sprawdzenie aktualności"])
+
+    def test_env_check_cli_prints_stale_warning_without_failing(self):
+        work = self.make_checkout("event-ai", behind=1)
+        env = self.base / ".env"
+        env.write_text(f"EVENT_AI_PATH={work}\n")
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            code = lc.main(["env-check", "--env-file", str(env), "--example", str(REPO / ".env.example")])
+        self.assertEqual(code, 0)
+        self.assertIn("WARN .env EVENT_AI_PATH: branch main jest za origin/main o 1 commit(ów)", stderr.getvalue())
+
     def test_env_example_has_no_active_compose_default_overrides(self):
         active = [line.split("=")[0] for line in (REPO / ".env.example").read_text().splitlines()
                   if line and not line.startswith("#")]

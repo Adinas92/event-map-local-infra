@@ -7,7 +7,8 @@ ponownie tylko wtedy, gdy jest nieważna. Następnie kopiuje do lokalnego katalo
 sekretów (ADR 0004) wyłącznie wspólne z DEV nazwy z `config/oci-local-projection.json`.
 Adresy, OAuth S2S oauth-local, baza i Qdrant pozostają w `compose.yaml`.
 
-`env-check` blokuje znane nadpisania `.env`, które psują start stacku.
+`env-check` blokuje znane nadpisania `.env`, które psują start stacku, i ostrzega (bez sieci i bez
+blokady), gdy checkout z `*_PATH` jest za lokalnym `origin/<branch>`.
 `provision-local` zakłada albo aktualizuje bundle LOCAL z wartości bundle DEV
 i zapisuje descriptor LOCAL. To mutacja Vault: uruchamia ją operator.
 
@@ -266,6 +267,51 @@ def env_check(env_file, example_file, repo=REPO):
     return errors, warnings
 
 
+def _git(directory, *args):
+    """Lokalne wywołanie `git`; nigdy nie dotyka sieci. Zwraca stdout albo None przy błędzie."""
+    try:
+        result = subprocess.run(["git", "-C", str(directory), *args], capture_output=True, text=True,
+                                timeout=10, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+def stale_checkout_notes(env_file, repo=REPO):
+    """Zwraca (ostrzeżenia, informacje) o checkoutach `*_PATH` z `.env` za lokalnym `origin/<branch>`.
+
+    Porównuje tylko lokalne refy, bez `git fetch`, więc nie łączy się z siecią. Brak repo Git,
+    odłączony HEAD albo brak `origin/<branch>` to informacja, nie błąd; wartości nie trafiają do wyniku.
+    """
+    warnings, notes = [], []
+    env_file = Path(env_file)
+    if not env_file.is_file():
+        return warnings, notes
+    for line in env_file.read_text(encoding="utf-8").splitlines():
+        match = re.match(r"^\s*([A-Za-z_][A-Za-z0-9_]*_PATH)\s*=(.*)$", line)
+        value = match.group(2).split("#", 1)[0].strip().strip("'\"") if match else ""
+        directory = (Path(repo) / Path(value).expanduser()) if value else None
+        if directory is None or not directory.is_dir():
+            continue
+        name = match.group(1)
+        toplevel = _git(directory, "rev-parse", "--show-toplevel")
+        # Podkatalog cudzego repo nie jest checkoutem serwisu: jego branch nic nie mówi o aktualności.
+        if toplevel is None or Path(toplevel).resolve() != directory.resolve():
+            notes.append(f"{name}: katalog nie jest repozytorium Git, pominięto sprawdzenie aktualności")
+            continue
+        branch = _git(directory, "symbolic-ref", "--short", "-q", "HEAD")
+        if not branch:
+            notes.append(f"{name}: odłączony HEAD, pominięto sprawdzenie aktualności")
+        elif _git(directory, "rev-parse", "--verify", "-q", f"refs/remotes/origin/{branch}") is None:
+            notes.append(f"{name}: brak lokalnego origin/{branch}, pominięto sprawdzenie aktualności")
+        else:
+            behind = _git(directory, "rev-list", "--count", f"HEAD..refs/remotes/origin/{branch}")
+            if behind and behind.isdigit() and int(behind) > 0:
+                warnings.append(f"{name}: branch {branch} jest za origin/{branch} o {behind} commit(ów); "
+                                f"zaktualizuj checkout albo użyj worktree z origin/{branch}")
+    return warnings, notes
+
+
 def provision_local(service, kind, source_secret_id, compartment_id, vault_id, key_id, region, profile, auth,
                     descriptors, target_secret_id=None, runner=subprocess.run):
     """Przygotowuje bundle LOCAL jednej klasy i zapisuje jego descriptor LOCAL.
@@ -436,6 +482,11 @@ def main(argv=None):
             errors, warnings = env_check(args.env_file, args.example)
             for item in warnings:
                 print(f"WARN .env {item}", file=sys.stderr)
+            stale, notes = stale_checkout_notes(args.env_file)
+            for item in stale:
+                print(f"WARN .env {item}", file=sys.stderr)
+            for item in notes:
+                print(f"INFO .env {item}", file=sys.stderr)
             for item in errors:
                 print(f"BLOCKED: .env {item}; popraw lokalny .env (wzór: .env.example)", file=sys.stderr)
             return 1 if errors else 0
