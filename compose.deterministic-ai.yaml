@@ -2,6 +2,8 @@
 # gdy EVENT_MAP_AI_MODE=deterministic. Nie łączy się z compose.oci.yaml (odrzuca to wrapper).
 # Tylko LOCAL: event-ai odpowiada ze skryptu, bez klucza i bez ruchu do dostawcy LLM.
 # Wynik tego trybu nie dowodzi jakości modelu ani integracji z Claude.
+# Embeddingi: domyślnie bez zmian (Voyage, klucz wymagany). Tryb cache-only (wektory wyłącznie z fixtures/embeddings-cache,
+# bez klucza i bez sieci) włącza tylko jawne EVENT_MAP_EMBEDDINGS_CACHE_MODE=cache-only (make test-e2e ustawia je dla deterministic).
 services:
   event-ai:
     # Sygnał trybu dla bin/test-ui i runnera e2e; odczyt wyłącznie etykiet (nigdy Config.Env).
@@ -11,6 +13,7 @@ services:
       LLM_PROVIDER: scripted
       AI_EVENT_SEARCH_LLM_PROVIDER: scripted
       EVENT_AI_ENVIRONMENT: local
+      EMBEDDINGS_CACHE_MODE: ${EVENT_MAP_EMBEDDINGS_CACHE_MODE:-off}
       # Plik skryptu leży w LLM_SCRIPTS_DIR na hoście; dostarcza go event-map-e2e.
       LLM_SCRIPT_PATH: /run/llm-scripts/${LLM_SCRIPT_FILE:?Ustaw LLM_SCRIPT_FILE (nazwa pliku w LLM_SCRIPTS_DIR)}
     volumes:

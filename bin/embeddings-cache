@@ -1,0 +1,7 @@
+#!/usr/bin/env python3
+"""Cache wektorów embeddingów: check, fill-queries (frazy wyszukiwania) i prune (tylko lokalny stack)."""
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
+from embeddings_cache_tool import main
+sys.exit(main())

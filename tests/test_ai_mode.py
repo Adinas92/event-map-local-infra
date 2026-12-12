@@ -33,7 +33,8 @@ class IsolatedEnv(unittest.TestCase):
         self.env_file = self.root / "stack.env"
         self.env = {
             key: value for key, value in os.environ.items()
-            if not key.startswith(("EVENT_MAP_AI_MODE", "EVENT_AI_MODEL_CACHE_VOLUME", "LLM_", "COMPOSE_FILE"))
+            if not key.startswith(("EVENT_MAP_AI_MODE", "EVENT_MAP_EMBEDDINGS_CACHE_MODE", "EVENT_AI_MODEL_CACHE_VOLUME",
+                                   "LLM_", "COMPOSE_FILE"))
         }
         self.env.update(
             EVENT_MAP_SECRETS_DIR=str(self.secrets),
@@ -120,6 +121,59 @@ class SecretsCheckTest(IsolatedEnv):
         self.assertEqual(result.returncode, 2)
         self.assertIn("BLOCKED", result.stderr)
         self.assertIn("deterministic, off albo puste", result.stderr)
+
+    def drop_voyage_key(self):
+        (self.secrets / "event-ai" / "VOYAGE_API_KEY").unlink()
+
+    def test_cache_only_with_deterministic_does_not_require_voyage_key(self):
+        self.drop_voyage_key()
+        result = self.check({"EVENT_MAP_AI_MODE": "deterministic", "EVENT_MAP_EMBEDDINGS_CACHE_MODE": "cache-only"})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("MISSING", result.stdout)
+        self.assertIn("SKIP embeddings-key", result.stdout)
+
+    def test_cache_only_mode_from_env_file(self):
+        self.drop_voyage_key()
+        self.env_file.write_text("EVENT_MAP_AI_MODE=deterministic\nEVENT_MAP_EMBEDDINGS_CACHE_MODE=cache-only\n")
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("SKIP embeddings-key", result.stdout)
+
+    def test_voyage_key_stays_required_outside_cache_only(self):
+        self.drop_voyage_key()
+        for extra in ({"EVENT_MAP_AI_MODE": "deterministic"},
+                      {"EVENT_MAP_AI_MODE": "deterministic", "EVENT_MAP_EMBEDDINGS_CACHE_MODE": "off"},
+                      {"EVENT_MAP_AI_MODE": "deterministic", "EVENT_MAP_EMBEDDINGS_CACHE_MODE": ""}):
+            with self.subTest(extra=extra):
+                result = self.check(extra)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("MISSING event-ai/VOYAGE_API_KEY", result.stdout)
+
+    def test_cache_only_is_ignored_without_deterministic_mode_with_a_warning(self):
+        self.drop_voyage_key()
+        (self.secrets / "event-ai" / "LLM_API_KEY").write_text("synthetic")
+        for mode in (None, "off"):
+            with self.subTest(mode=mode):
+                extra = {"EVENT_MAP_EMBEDDINGS_CACHE_MODE": "cache-only"}
+                if mode:
+                    extra["EVENT_MAP_AI_MODE"] = mode
+                result = self.check(extra)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("MISSING event-ai/VOYAGE_API_KEY", result.stdout)
+                self.assertIn("WARN: EVENT_MAP_EMBEDDINGS_CACHE_MODE=cache-only", result.stderr)
+
+    def test_cache_only_keeps_the_other_requirements(self):
+        self.drop_voyage_key()
+        (self.secrets / "event-ai" / "NTY_MCP_OAUTH_CLIENT_SECRET").unlink()
+        result = self.check({"EVENT_MAP_AI_MODE": "deterministic", "EVENT_MAP_EMBEDDINGS_CACHE_MODE": "cache-only"})
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("MISSING event-ai/NTY_MCP_OAUTH_CLIENT_SECRET", result.stdout)
+        self.assertNotIn("MISSING event-ai/VOYAGE_API_KEY", result.stdout)
+
+    def test_unknown_cache_mode_is_rejected(self):
+        result = self.check({"EVENT_MAP_AI_MODE": "deterministic", "EVENT_MAP_EMBEDDINGS_CACHE_MODE": "cache"})
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("off albo cache-only", result.stderr)
 
     def test_core_profile_ignores_switch(self):
         result = self.run_tool([str(REPO / "bin/secrets"), "check", "core"], {"EVENT_MAP_AI_MODE": "deterministic"})
@@ -292,6 +346,32 @@ class ComposeRenderTest(IsolatedEnv):
         depends = block[block.index("    depends_on:"):]
         event_ai = depends[depends.index("      event-ai:"):]
         self.assertIn("required: false", event_ai.split("      mailhog:")[0])
+
+    @staticmethod
+    def mount_block(block, target):
+        start = block.rindex("- type: bind", 0, block.index(f"target: {target}"))
+        return block[start:block.index("\n      - ", block.index(f"target: {target}"))] \
+            if "\n      - " in block[block.index(f"target: {target}"):] else block[start:]
+
+    def test_cache_directory_is_mounted_read_only_in_every_mode(self):
+        for extra in (None, {"EVENT_MAP_AI_MODE": "deterministic"}):
+            with self.subTest(extra=extra):
+                block = self.event_ai_block(self.render(extra))
+                self.assertIn("EMBEDDINGS_CACHE_DIR: /run/embeddings-cache", block)
+                mount = self.mount_block(block, "/run/embeddings-cache")
+                self.assertIn("read_only: true", mount)
+                self.assertIn(f"source: {REPO / 'fixtures/embeddings-cache'}", mount)
+
+    def test_cache_mode_is_off_by_default_and_cache_only_only_on_explicit_flag(self):
+        self.assertNotIn("EMBEDDINGS_CACHE_MODE", self.event_ai_block(self.render()))
+        self.assertNotIn("EMBEDDINGS_CACHE_MODE", self.event_ai_block(self.render({"EVENT_MAP_EMBEDDINGS_CACHE_MODE": "cache-only"})))
+        deterministic = {"EVENT_MAP_AI_MODE": "deterministic"}
+        self.assertIn('EMBEDDINGS_CACHE_MODE: "off"', self.event_ai_block(self.render(deterministic)))
+        self.assertIn('EMBEDDINGS_CACHE_MODE: "off"', self.event_ai_block(
+            self.render(dict(deterministic, EVENT_MAP_EMBEDDINGS_CACHE_MODE=""))))
+        block = self.event_ai_block(self.render(dict(deterministic, EVENT_MAP_EMBEDDINGS_CACHE_MODE="cache-only")))
+        self.assertIn("EMBEDDINGS_CACHE_MODE: cache-only", block)
+        self.assertIn("LLM_PROVIDER: scripted", block)
 
     def test_default_render_keeps_event_ai_and_qdrant(self):
         services = self.run_tool([str(REPO / "bin/compose"), "config", "--services"])

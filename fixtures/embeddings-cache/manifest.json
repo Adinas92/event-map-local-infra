@@ -1,0 +1,10 @@
+{
+  "formatVersion": 1,
+  "model": "voyage-4-lite",
+  "dimension": 1024,
+  "entries": {
+    "document": 0,
+    "query": 0
+  },
+  "shards": {}
+}

@@ -7,6 +7,8 @@
 #   SEED=0                     pomija seed syntetycznych wydarzeń
 #   EVENT_MAP_AI_MODE=off      stack bez event-ai i Qdrant (smoke zmian niezależnych od AI), bez seeda syntetycznego
 #   EVENT_MAP_AI_MODE=deterministic + LLM_SCRIPT_FILE=<plik>  event-ai ze skryptu; błędną konfigurację zatrzymuje preflight
+#   EVENT_MAP_EMBEDDINGS_CACHE_MODE=cache-only (tylko z deterministic)  wektory wyłącznie z fixtures/embeddings-cache,
+#                              VOYAGE_API_KEY niewymagany; preflight sprawdza cache (bin/embeddings-cache check)
 # Wartości sekretów nigdy nie są wypisywane.
 # Slot stacku: konfiguracja, build, odtworzenie serwisów i `up --wait` idą w kolejce FIFO pod blokadą
 # stacku (faza --locked-phase uruchamiana przez nadzorcę stack_lock.py, z bramką pamięci i limitu
@@ -71,6 +73,17 @@ if (( ! locked_phase && ! config_only )) && [[ "${ai_mode}" == deterministic ]];
     echo 'Stack nie został uruchomiony.' >&2
     exit 2
   fi
+fi
+
+# Tryb embeddingów (off albo cache-only): nieznana wartość zatrzymuje start przed OCI, buildem i usługami.
+cache_mode="$(ai_mode_embeddings_cache)" || { echo 'Stack nie został uruchomiony.' >&2; exit 2; }
+if (( ! locked_phase && ! config_only )) && [[ "${ai_mode}" == deterministic && "${cache_mode}" == cache-only ]]; then
+  # event-ai w trybie cache-only wymaga spójnego cache (manifest, sumy, kształt wpisów); błąd pada tu, nie po 10 minutach healthchecka.
+  cache_result="$(python3 bin/embeddings-cache check 2>&1)" || {
+    echo "BLOCKED: EVENT_MAP_EMBEDDINGS_CACHE_MODE=cache-only wymaga poprawnego fixtures/embeddings-cache: ${cache_result}" >&2
+    echo 'Stack nie został uruchomiony.' >&2
+    exit 2
+  }
 fi
 
 seed_phase() {

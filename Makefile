@@ -19,7 +19,7 @@ TELEMETRY_UID ?= $(shell id -u)
 TELEMETRY_GID ?= $(shell id -g)
 export EVENT_MAP_TELEMETRY_DIR TELEMETRY_UID TELEMETRY_GID
 
-.PHONY: telemetry-up telemetry-down telemetry-status telemetry-logs setup config-sync secrets-init secrets-list secrets-status secrets-check secrets-set secrets-remove config build up postgis-image infra-up down reset logs status test-e2e test-e2e-mocked test-runner seed-synthetic seed-reference grant-admin test-accounts smoke-oauth docker-prune model-cache-status model-cache-remove
+.PHONY: telemetry-up telemetry-down telemetry-status telemetry-logs setup config-sync secrets-init secrets-list secrets-status secrets-check secrets-set secrets-remove config build up postgis-image infra-up down reset logs status test-e2e test-e2e-mocked test-runner seed-synthetic embeddings-cache-fill embeddings-cache-check embeddings-cache-prune seed-reference grant-admin test-accounts smoke-oauth docker-prune model-cache-status model-cache-remove
 
 setup:
 	@test -f .env || cp .env.example .env
@@ -106,6 +106,18 @@ SEED_PROJECT = $(or $(PROJECT),$(shell sed -n 's/^COMPOSE_PROJECT_NAME=//p' .env
 
 seed-synthetic:
 	@./bin/seed-synthetic-events --engine "$(CONTAINER_ENGINE)" --project "$(SEED_PROJECT)"
+
+# Cache wektorów embeddingów (fixtures/embeddings-cache). fill: wektory fraz wyszukiwania ze skryptów LLM_SCRIPTS_DIR
+# (domyślnie fixtures/llm-scripts) i z E2E_QUERIES_FILE albo E2E_REPO/config/embedding-queries.json (gdy istnieje); wymaga działającego stacku z kluczem
+# Voyage dla fraz spoza cache. prune: podgląd, usuwanie z CONFIRM=yes (po seedzie i fill, które zapisują użyte klucze).
+embeddings-cache-fill:
+	@./bin/embeddings-cache fill-queries --engine "$(CONTAINER_ENGINE)" --project "$(SEED_PROJECT)" --e2e-repo "$(E2E_REPO)" $(if $(E2E_QUERIES_FILE),--e2e-queries "$(E2E_QUERIES_FILE)")
+
+embeddings-cache-check:
+	@./bin/embeddings-cache check
+
+embeddings-cache-prune:
+	@./bin/embeddings-cache prune $(if $(findstring x$(CONFIRM)x,xyesx),--confirm)
 
 # Dane referencyjne (miasta, role) wstawia serwis reference-seed przy każdym starcie stacku;
 # ten cel uruchamia go ponownie na działającym projekcie (PROJECT albo COMPOSE_PROJECT_NAME).

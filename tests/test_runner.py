@@ -547,6 +547,40 @@ class AiModeTests(InvocationBase):
                 self.assertEqual(code, 0)
                 self.assertEqual(self.up_env[0][key], expected)
 
+    def test_start_sets_cache_only_embeddings_unless_operator_set_a_mode(self):
+        key = adapter.EMBEDDINGS_CACHE_MODE_KEY
+        for preset, expected in ((None, 'cache-only'), ('', 'cache-only'), ('off', 'off')):
+            with self.subTest(preset=preset), patch.dict(os.environ):
+                os.environ.pop(key, None)
+                if preset is not None:
+                    os.environ[key] = preset
+                self.up_env.clear()
+                shutil.rmtree(self.root / 'reports', ignore_errors=True)
+                code, _report = self.run_adapter(stack_mode='start')
+                self.assertEqual(code, 0)
+                self.assertEqual(self.up_env[0][key], expected)
+
+    def test_start_with_a_broken_embeddings_cache_is_blocked_before_the_stack(self):
+        broken = self.root / 'broken-cache'
+        broken.mkdir()
+        (broken / 'manifest.json').write_text('{}')
+        with patch.dict(os.environ), patch.object(adapter.embeddings_cache, 'CACHE_DIR', broken):
+            os.environ.pop(adapter.EMBEDDINGS_CACHE_MODE_KEY, None)
+            code, report = self.run_adapter(stack_mode='start')
+        self.assertEqual((code, report['reason']), (2, 'EMBEDDINGS_CACHE_INVALID'))
+        self.assertEqual(self.up_env, [])
+
+    def test_existing_stack_and_live_mode_do_not_set_the_embeddings_mode(self):
+        key = adapter.EMBEDDINGS_CACHE_MODE_KEY
+        with patch.dict(os.environ):
+            os.environ.pop(key, None)
+            self.run_adapter(stack_mode='existing')
+            self.assertNotIn(key, os.environ)
+            self.ai_label = ''
+            shutil.rmtree(self.root / 'reports', ignore_errors=True)
+            self.run_adapter(stack_mode='start', ai_mode='live')
+            self.assertNotIn(key, os.environ)
+
     def test_existing_stack_keeps_the_operator_search_limit(self):
         key = adapter.SEARCH_LIMIT_KEY
         with patch.dict(os.environ):
