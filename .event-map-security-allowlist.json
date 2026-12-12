@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "paths": [
+    {
+      "pattern": "fixtures/embeddings-cache/**",
+      "rules": ["Hex High Entropy String", "Base64 High Entropy String"],
+      "reason": "Cache of embedding vectors of synthetic texts: SHA-256 cache keys and base64 vectors, not credentials. Entropy rules only; keyword rules still apply."
+    }
+  ]
+}

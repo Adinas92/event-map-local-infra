@@ -134,7 +134,7 @@ class SecretsCheckTest(IsolatedEnv):
 
     def test_cache_only_mode_from_env_file(self):
         self.drop_voyage_key()
-        self.env_file.write_text("EVENT_MAP_AI_MODE=deterministic\nEVENT_MAP_EMBEDDINGS_CACHE_MODE=cache-only\n")
+        self.env_file.write_text("EVENT_MAP_AI_MODE=deterministic\nEVENT_MAP_EMBEDDINGS_CACHE_MODE=cache-only\n")  # pragma: allowlist secret -- synthetic env-file content, not a credential
         result = self.check()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("SKIP embeddings-key", result.stdout)
