@@ -54,11 +54,11 @@ class KeyTest(unittest.TestCase):
     def test_golden_keys_are_fixed_literals(self):
         """Wartości stałe, żeby ten sam wektor wejściowy dał ten sam hasz w testach event-ai."""
         golden = [(('voyage-4-lite', 1024, 'document', 1, 'Test'),
-                   'a39c508101da6855d4a27ecaa0962b87d513f78746440c0c54ff6ed003d88a4a'),
+                   'a39c508101da6855d4a27ecaa0962b87d513f78746440c0c54ff6ed003d88a4a'),  # pragma: allowlist secret -- golden SHA-256 cache key, not a credential
                   (('voyage-4-lite', 1024, 'query', 1, 'jazz'),
-                   'b07e50e9952a246ebd3d90f74dd37855cd3af011f0e44ea3c9630a2f38a3fe3f'),
+                   'b07e50e9952a246ebd3d90f74dd37855cd3af011f0e44ea3c9630a2f38a3fe3f'),  # pragma: allowlist secret -- golden SHA-256 cache key, not a credential
                   (('voyage-4-lite', 1024, 'query', 1, 'zażółć gęślą'),
-                   '61a9e0c074ddeb3f501cf23ff08fad5061a73b11601e81438ebde8137effa5ef')]
+                   '61a9e0c074ddeb3f501cf23ff08fad5061a73b11601e81438ebde8137effa5ef')]  # pragma: allowlist secret -- golden SHA-256 cache key, not a credential
         for (model, dimension, input_type, version, text), expected in golden:
             with self.subTest(input_type=input_type, text=text):
                 self.assertEqual(ec.cache_key(model, dimension, input_type, text, version), expected)

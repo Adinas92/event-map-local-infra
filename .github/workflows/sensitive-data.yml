@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      EVENT_MAP_TOOLS_SHA: '07af0c2c0bd420bbe514a2c616eed0559598a537' # pragma: allowlist secret -- immutable source revision, not a credential
+      EVENT_MAP_TOOLS_SHA: '7e85a47a1b6f80e05bd628f82560f57bf1f182db' # pragma: allowlist secret -- immutable source revision, not a credential
     steps:
       - name: Checkout scanned repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
