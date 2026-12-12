@@ -481,7 +481,9 @@ class WorkerIdempotencyTest(unittest.TestCase):
         base = sys.modules['fixture_index_worker']
         base.connect_existing_collection = lambda: (client, settings)
         base.projection_target = lambda _settings: {'qdrantTarget': 'http://qdrant:6333', 'collection': 'events'}
-        fakes = {'app.config.embeddings_provider': types.SimpleNamespace(
+        fakes = {'app.adapters.embeddings.cached_embeddings': types.SimpleNamespace(
+                    build_cached_embeddings=lambda given, directory, record_new: embeddings),
+                 'app.config.embeddings_provider': types.SimpleNamespace(
                     build_embeddings_factory=lambda given: (lambda: embeddings if given is settings else None),
                     embeddings_model_id=lambda given: 'voyage/fake-model'),
                  'app.core.usecase.event_service': types.SimpleNamespace(EventService=Service),

@@ -62,3 +62,28 @@ ai_mode_is_off() {
   kind="$(ai_mode_kind)" || return 2
   [[ "${kind}" == off ]]
 }
+
+# Tryb embeddingów (EM-433): `off` (domyślnie, Voyage i klucz jak dotąd) albo `cache-only` (wektory wyłącznie z
+# fixtures/embeddings-cache, bez klucza i bez sieci). Zmienna EVENT_MAP_EMBEDDINGS_CACHE_MODE (proces ma pierwszeństwo
+# przed .env). Działa tylko z EVENT_MAP_AI_MODE=deterministic: nakładka compose.deterministic-ai.yaml przekazuje ją
+# do event-ai jako EMBEDDINGS_CACHE_MODE. Kod wyjścia: 0 = rozpoznany tryb, 2 = nieznana wartość.
+ai_mode_embeddings_cache() {
+  local mode
+  mode="$(ai_mode_setting EVENT_MAP_EMBEDDINGS_CACHE_MODE)"
+  case "${mode}" in
+    cache-only|off) printf '%s' "${mode}" ;;
+    "") printf 'off' ;;
+    *)
+      echo "BLOCKED: nieznana wartość EVENT_MAP_EMBEDDINGS_CACHE_MODE; dozwolone: off albo cache-only." >&2
+      return 2
+      ;;
+  esac
+}
+
+# Kod wyjścia: 0 = klucz VOYAGE_API_KEY niewymagany (deterministic + cache-only), 1 = wymagany, 2 = nieznana wartość.
+ai_mode_voyage_key_optional() {
+  local kind cache
+  kind="$(ai_mode_kind)" || return 2
+  cache="$(ai_mode_embeddings_cache)" || return 2
+  [[ "${kind}" == deterministic && "${cache}" == cache-only ]]
+}

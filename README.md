@@ -207,7 +207,12 @@ wczytywane automatycznie bez zmiany Compose ani plików śledzonych przez Git.
 `event-ai` liczy embeddingi wyłącznie modelem Voyage `voyage-4-lite` (1024 wymiary, API zewnętrzne;
 `EMBEDDINGS_PROVIDER=voyage` w `compose.yaml`). Wymaga sekretu `event-ai/VOYAGE_API_KEY`
 (`make secrets-set SERVICE=event-ai NAME=VOYAGE_API_KEY`; profil `full-ai` w manifeście sekretów,
-wartość nigdy nie trafia do `.env` ani logów). Bez klucza `event-ai` nie startuje. Wysyłaj do Voyage
+wartość nigdy nie trafia do `.env` ani logów). Bez klucza `event-ai` nie startuje; jedyny wyjątek to stos
+deterministyczny z `EVENT_MAP_EMBEDDINGS_CACHE_MODE=cache-only` (wektory z `fixtures/embeddings-cache/`, szczegóły w
+[`docs/synthetic-events.md`](docs/synthetic-events.md#cache-wektorów-embeddingów); `make test-e2e` ustawia ten tryb sam,
+chyba że operator ustawił go w procesie albo w `.env`, i zatrzymuje się, gdy cache nie ma wpisów). Zestawy z dynamicznymi
+frazami zapytań (`search-limit`, profil `local`) nie działają w `cache-only`: uruchamiaj je z `EVENT_MAP_EMBEDDINGS_CACHE_MODE=off`
+i kluczem Voyage. Wysyłaj do Voyage
 wyłącznie dane syntetyczne (LOCAL i DEV, warunki D-47..D-52). Worker seeda (`bin/seed-synthetic-events`)
 i indeksu fixture (`bin/index-fixture`) budują embeddingi tym samym adapterem (ścieżka dokumentowa
 z limitami partii i ponowieniami), więc seed wykonuje wywołania do API Voyage. Kolekcja o innym

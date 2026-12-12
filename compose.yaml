@@ -111,8 +111,12 @@ services:
       AI_EVENT_SEARCH_LLM_MODEL: ${AI_EVENT_SEARCH_LLM_MODEL:-claude-haiku-5-5}
       EVENT_AI_ENVIRONMENT: local
       # Jedyny model embeddingów to Voyage voyage-4-lite (1024, API zewnętrzne; dane LOCAL są syntetyczne).
-      # Klucz VOYAGE_API_KEY czyta event-ai z katalogu sekretów (/run/secrets); bez niego event-ai nie startuje.
+      # Klucz VOYAGE_API_KEY czyta event-ai z katalogu sekretów (/run/secrets); bez niego event-ai nie startuje
+      # (wyjątek: nakładka deterministic z EVENT_MAP_EMBEDDINGS_CACHE_MODE=cache-only, zob. compose.deterministic-ai.yaml).
       EMBEDDINGS_PROVIDER: voyage
+      # Cache wektorów (EM-433): katalog fixtures/embeddings-cache zamontowany tylko do odczytu; zapisuje wyłącznie host
+      # (bin/seed-synthetic-events, bin/embeddings-cache). Poza trybem cache-only seed bierze trafienia z cache, a braki liczy Voyage.
+      EMBEDDINGS_CACHE_DIR: /run/embeddings-cache
       QDRANT_VECTOR_SIZE: 1024
       # Próg bezwzględny źródła kandydatów AI i budżet kanału tekstowego: domyślnie wartości aplikacji (próg 0,50;
       # 0 wyłącza próg). Zmienna z procesu albo .env nadpisuje je tylko, gdy jest ustawiona (pusta = domyślna aplikacji).
@@ -149,6 +153,12 @@ services:
         source: ${EVENT_MAP_SECRETS_DIR:?Uruchom make secrets-init}/event-ai
         target: /run/secrets
         read_only: true
+      - type: bind
+        source: ./fixtures/embeddings-cache
+        target: /run/embeddings-cache
+        read_only: true
+        bind:
+          create_host_path: false
       - event-ai-logs:/app/logs
       # Cache wag HF nie jest już potrzebny (embeddingi liczy Voyage); mount i wolumen zostają do osobnej decyzji (README).
       - event-ai-model-cache:/root/.cache/huggingface

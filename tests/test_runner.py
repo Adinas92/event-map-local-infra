@@ -20,6 +20,14 @@ adapter = importlib.util.module_from_spec(spec)
 loader.exec_module(adapter)
 # Loading bin/test-ui put bin/ on sys.path; the adapter and these tests share one stack_lock module.
 import stack_lock as stack_lock_module  # noqa: E402
+import embeddings_cache  # noqa: E402
+import support_embeddings  # noqa: E402
+
+
+def cache_entry(text, input_type):
+    key = embeddings_cache.cache_key(embeddings_cache.MODEL, embeddings_cache.DIMENSION, input_type, text)
+    return {'k': key, 'm': embeddings_cache.MODEL, 'd': embeddings_cache.DIMENSION, 't': input_type,
+            'f': embeddings_cache.FORMAT_VERSION, 'v': embeddings_cache.encode_vector(support_embeddings.fake_vector(text))}
 
 
 def successful_report():
@@ -190,6 +198,15 @@ class InvocationBase(unittest.TestCase):
         patch.object(adapter, 'command', side_effect=self.command).start()
         patch.object(adapter.subprocess, 'Popen', side_effect=self.popen).start()
         patch.object(adapter, 'git', side_effect=lambda repo, *a: '' if a[0] == 'status' else 'abc123').start()
+        # Izolacja od .env i od cache w repozytorium: testy dostają mały, wypełniony cache i brak pliku .env operatora.
+        os.environ.pop('EVENT_MAP_ENV_FILE', None)
+        os.environ.pop(adapter.EMBEDDINGS_CACHE_MODE_KEY, None)
+        self.cache = self.root / 'embeddings-cache'
+        self.cache.mkdir()
+        (self.cache / 'manifest.json').write_text(embeddings_cache.manifest_text(embeddings_cache.empty_manifest()))
+        embeddings_cache.merge(self.cache, [cache_entry('Test', 'document'), cache_entry('jazz', 'query')],
+                               lock=self.root / 'cache.lock')
+        patch.object(adapter.embeddings_cache, 'CACHE_DIR', self.cache).start()
 
     def command(self, args, **kwargs):
         self.calls.append(args)
@@ -546,6 +563,98 @@ class AiModeTests(InvocationBase):
                 code, _report = self.run_adapter(stack_mode='start')
                 self.assertEqual(code, 0)
                 self.assertEqual(self.up_env[0][key], expected)
+
+    def test_start_sets_cache_only_embeddings_unless_operator_set_a_mode(self):
+        key = adapter.EMBEDDINGS_CACHE_MODE_KEY
+        for preset, expected in ((None, 'cache-only'), ('', 'cache-only'), ('off', 'off')):
+            with self.subTest(preset=preset), patch.dict(os.environ):
+                os.environ.pop(key, None)
+                if preset is not None:
+                    os.environ[key] = preset
+                self.up_env.clear()
+                shutil.rmtree(self.root / 'reports', ignore_errors=True)
+                code, _report = self.run_adapter(stack_mode='start')
+                self.assertEqual(code, 0)
+                self.assertEqual(self.up_env[0][key], expected)
+
+    def test_start_with_a_broken_embeddings_cache_is_blocked_before_the_stack(self):
+        broken = self.root / 'broken-cache'
+        broken.mkdir()
+        (broken / 'manifest.json').write_text('{}')
+        with patch.dict(os.environ), patch.object(adapter.embeddings_cache, 'CACHE_DIR', broken):
+            os.environ.pop(adapter.EMBEDDINGS_CACHE_MODE_KEY, None)
+            code, report = self.run_adapter(stack_mode='start')
+        self.assertEqual((code, report['reason']), (2, 'EMBEDDINGS_CACHE_INVALID'))
+        self.assertEqual(self.up_env, [])
+
+    def empty_cache(self, queries_only=False):
+        empty = self.root / 'empty-cache'
+        shutil.rmtree(empty, ignore_errors=True)
+        empty.mkdir()
+        (empty / 'manifest.json').write_text(embeddings_cache.manifest_text(embeddings_cache.empty_manifest()))
+        if queries_only:
+            embeddings_cache.merge(empty, [cache_entry('jazz', 'query')], lock=self.root / 'empty.lock')
+        return empty
+
+    def test_start_with_an_empty_embeddings_cache_is_blocked_with_a_hint(self):
+        for queries_only in (False, True):
+            with self.subTest(queries_only=queries_only), patch.dict(os.environ), \
+                    patch.object(adapter.embeddings_cache, 'CACHE_DIR', self.empty_cache(queries_only)), \
+                    patch.object(adapter.sys, 'stderr', new_callable=io.StringIO) as stderr:
+                shutil.rmtree(self.root / 'reports', ignore_errors=True)
+                os.environ.pop(adapter.EMBEDDINGS_CACHE_MODE_KEY, None)
+                code, report = self.run_adapter(stack_mode='start')
+            self.assertEqual((code, report['reason']), (2, 'EMBEDDINGS_CACHE_EMPTY'))
+            self.assertEqual(self.up_env, [])
+            self.assertIn('make embeddings-cache-fill', stderr.getvalue())
+            self.assertIn('EVENT_MAP_EMBEDDINGS_CACHE_MODE=off make test-e2e', stderr.getvalue())
+
+    def test_operator_off_skips_the_cache_preflight_for_an_empty_cache(self):
+        with patch.dict(os.environ), patch.object(adapter.embeddings_cache, 'CACHE_DIR', self.empty_cache()):
+            os.environ[adapter.EMBEDDINGS_CACHE_MODE_KEY] = 'off'
+            code, _ = self.run_adapter(stack_mode='start')
+        self.assertEqual(code, 0)
+        self.assertEqual(self.up_env[0][adapter.EMBEDDINGS_CACHE_MODE_KEY], 'off')
+
+    def test_mode_from_env_file_is_not_overridden_and_skips_the_preflight(self):
+        env_file = self.root / 'operator.env'
+        env_file.write_text('# komentarz\nEVENT_MAP_EMBEDDINGS_CACHE_MODE="off" # operator\n')
+        with patch.dict(os.environ), patch.object(adapter.embeddings_cache, 'CACHE_DIR', self.empty_cache()):
+            os.environ['EVENT_MAP_ENV_FILE'] = str(env_file)
+            code, _ = self.run_adapter(stack_mode='start')
+            self.assertEqual(code, 0)
+            self.assertNotIn(adapter.EMBEDDINGS_CACHE_MODE_KEY, self.up_env[0])
+
+    def test_cache_only_from_env_file_gets_the_preflight(self):
+        env_file = self.root / 'operator.env'
+        env_file.write_text('EVENT_MAP_EMBEDDINGS_CACHE_MODE=cache-only\n')
+        with patch.dict(os.environ), patch.object(adapter.embeddings_cache, 'CACHE_DIR', self.empty_cache()):
+            os.environ['EVENT_MAP_ENV_FILE'] = str(env_file)
+            code, report = self.run_adapter(stack_mode='start')
+        self.assertEqual((code, report['reason']), (2, 'EMBEDDINGS_CACHE_EMPTY'))
+
+    def test_dotenv_setting_follows_the_shell_reader(self):
+        env_file = self.root / 'x.env'
+        env_file.write_text("A=1\n  EVENT_MAP_EMBEDDINGS_CACHE_MODE = 'off'\nEVENT_MAP_EMBEDDINGS_CACHE_MODE=cache-only # c\n")
+        self.assertEqual(adapter.dotenv_setting('EVENT_MAP_EMBEDDINGS_CACHE_MODE', env_file), 'cache-only')
+        self.assertEqual(adapter.dotenv_setting('MISSING', env_file), '')
+        self.assertEqual(adapter.dotenv_setting('A', self.root / 'absent.env'), '')
+        self.assertEqual(adapter.e2e_embeddings_cache_env({}, env_file), {})
+        self.assertEqual(adapter.e2e_embeddings_cache_env({}, self.root / 'absent.env'),
+                         {adapter.EMBEDDINGS_CACHE_MODE_KEY: 'cache-only'})
+        self.assertEqual(adapter.e2e_embeddings_cache_env({adapter.EMBEDDINGS_CACHE_MODE_KEY: '  '}, self.root / 'absent.env'),
+                         {adapter.EMBEDDINGS_CACHE_MODE_KEY: 'cache-only'})
+
+    def test_existing_stack_and_live_mode_do_not_set_the_embeddings_mode(self):
+        key = adapter.EMBEDDINGS_CACHE_MODE_KEY
+        with patch.dict(os.environ):
+            os.environ.pop(key, None)
+            self.run_adapter(stack_mode='existing')
+            self.assertNotIn(key, os.environ)
+            self.ai_label = ''
+            shutil.rmtree(self.root / 'reports', ignore_errors=True)
+            self.run_adapter(stack_mode='start', ai_mode='live')
+            self.assertNotIn(key, os.environ)
 
     def test_existing_stack_keeps_the_operator_search_limit(self):
         key = adapter.SEARCH_LIMIT_KEY

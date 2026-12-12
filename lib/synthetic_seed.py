@@ -13,9 +13,11 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
+import embeddings_cache as ec
 import synthetic_events as se
 import synthetic_offers as so
 
@@ -48,10 +50,63 @@ REQUIRED_COLUMNS = {
 
 
 class SeedError(Exception):
-    """Bezpieczny kod błędu; bez surowego stderr narzędzi."""
+    """Bezpieczny kod błędu; bez surowego stderr narzędzi. `details` to liczby do wyniku (np. liczniki cache)."""
+
+    def __init__(self, code, details=None):
+        super().__init__(code)
+        self.details = details or {}
 
 
-def tool(args, *, payload=None, timeout=60, env=None):
+def capped_run(args, payload, timeout, env, max_bytes, ok_codes=(0,)):
+    """Uruchamia proces i czyta stdout z twardym limitem rozmiaru; przekroczenie albo czas zabija proces."""
+    try:
+        process = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                   env=env)
+    except OSError:
+        raise SeedError('ENGINE_OR_TOOL_UNAVAILABLE') from None
+    timed_out = threading.Event()
+
+    def expire():
+        timed_out.set()
+        process.kill()
+
+    def feed():
+        try:
+            process.stdin.write((payload or '').encode('utf-8'))
+            process.stdin.close()
+        except OSError:
+            pass
+
+    timer = threading.Timer(timeout, expire)
+    timer.start()
+    threading.Thread(target=feed, daemon=True).start()
+    chunks, size = [], 0
+    try:
+        while True:
+            chunk = process.stdout.read(1024 * 1024)
+            if not chunk:
+                break
+            size += len(chunk)
+            if size > max_bytes:
+                process.kill()
+                raise SeedError('WORKER_RESPONSE_TOO_LARGE')
+            chunks.append(chunk)
+        process.wait()
+    finally:
+        timer.cancel()
+        process.stdout.close()
+        process.wait()
+    if timed_out.is_set():
+        raise SeedError('ENGINE_OR_TOOL_UNAVAILABLE')
+    if process.returncode not in ok_codes:
+        raise SeedError('ENGINE_OR_TOOL_NONZERO')
+    return b''.join(chunks).decode('utf-8', errors='replace').strip()
+
+
+def tool(args, *, payload=None, timeout=60, env=None, max_bytes=None, ok_codes=(0,)):
+    # ok_codes (tylko z max_bytes): kody wyjścia, przy których stdout niesie wynik (np. 1 = błąd raportowany w JSON).
+    if max_bytes is not None:
+        return capped_run(args, payload, timeout, env, max_bytes, ok_codes)
     try:
         result = subprocess.run(args, input=payload, text=True, stdout=subprocess.PIPE, env=env,
                                 stderr=subprocess.DEVNULL, timeout=timeout, check=False)
@@ -136,16 +191,24 @@ def worker_source():
 
 
 def index(engine, ai, request, seconds):
+    """Worker w kontenerze event-ai; zwraca odpowiedź po dopisaniu nowych wpisów do cache wektorów (pole `cache`)."""
     raw = tool([engine, 'exec', '-i', ai, 'python', '-c', worker_source()],
-               payload=json.dumps(dict(request, maxSeconds=seconds), ensure_ascii=False), timeout=seconds + 30)
+               payload=json.dumps(dict(request, maxSeconds=seconds), ensure_ascii=False), timeout=seconds + 30,
+               max_bytes=ec.MAX_RESPONSE_BYTES)
     try:
         response = json.loads(raw)
     except ValueError:
         raise SeedError('WORKER_RESULT_UNAVAILABLE') from None
+    try:
+        # Wpisy z wywołań dostawcy trafiają do cache także przy późniejszym błędzie (koszt już poniesiony).
+        cache = ec.absorb(response)
+    except ec.CacheError as error:
+        raise SeedError(error.code) from None
     if not isinstance(response, dict) or response.get('status') != 'INDEXED':
         reason = response.get('reason') if isinstance(response, dict) else None
-        raise SeedError(reason if isinstance(reason, str) and re.fullmatch(r'[A-Z_]+', reason) else 'INDEX_FAILED')
-    return response
+        raise SeedError(reason if isinstance(reason, str) and re.fullmatch(r'[A-Z_]+', reason) else 'INDEX_FAILED',
+                        {'embeddingCache': cache} if cache else None)
+    return dict(response, cache=cache)
 
 
 def retired_ids(engine, pg, dataset, plan):
@@ -196,11 +259,33 @@ def seed(args, now=None):
     indexed = index(args.engine, ai, request, args.worker_timeout)
     if indexed['events'] != expected:
         raise SeedError('INDEX_VERIFICATION_FAILED')
+    cache = indexed['cache']
+    if cache is not None:
+        # Klucze użyte przez ten seed (tylko hasze) dla `bin/embeddings-cache prune`.
+        enrichment_enabled = bool((indexed.get('enrichment') or {}).get('enabled'))
+        ec.record_used('documents', ec.used_keys(indexed), enrichment_enabled=enrichment_enabled)
     write_catalog(Path(args.catalog_out), cat)
-    return {'status': 'SEEDED', 'events': expected, 'offers': len(plan['offers']), 'retired': len(retired),
-            'runDay': plan['runDay'], 'validUntil': cat['validUntil'], 'qdrantPoints': indexed['points'],
-            'stalePointsRemoved': indexed['stalePointsRemoved'], 'catalog': str(args.catalog_out),
-            'enrichment': indexed.get('enrichment')}, cat
+    result = {'status': 'SEEDED', 'events': expected, 'offers': len(plan['offers']), 'retired': len(retired),
+              'runDay': plan['runDay'], 'validUntil': cat['validUntil'], 'qdrantPoints': indexed['points'],
+              'stalePointsRemoved': indexed['stalePointsRemoved'], 'catalog': str(args.catalog_out),
+              'enrichment': indexed.get('enrichment'), 'embeddingCache': cache}
+    warnings = cache_warnings(cache)
+    if warnings:
+        result['warnings'] = warnings
+    return result, cat
+
+
+NOT_RECORDED_WARNING = 'EMBEDDING_CACHE_NOT_RECORDED'
+
+
+def cache_warnings(cache):
+    """Brak trafień i zero dopisanych wpisów oznacza, że worker nie zapisuje nowych wektorów (np. wzbogacenie włączone).
+
+    Kody bez tekstów: cache nie rośnie, więc następny seed w trybie cache-only skończy się missem.
+    """
+    if cache and cache.get('misses', 0) > 0 and cache.get('appended', 0) == 0:
+        return [NOT_RECORDED_WARNING]
+    return []
 
 
 def parse(argv):
@@ -237,7 +322,15 @@ def main(argv=None):
         try:
             result, _ = seed(args)
         except (SeedError, se.DatasetError) as error:
-            print(json.dumps({'status': 'BLOCKED', 'reason': str(error)}))
+            details = getattr(error, 'details', {})
+            if 'embeddingCache' in details:
+                print(ec.report_line(details['embeddingCache']), file=sys.stderr)
+            print(json.dumps(dict({'status': 'BLOCKED', 'reason': str(error)}, **details)))
             return 2
+    if 'embeddingCache' in result:
+        print(ec.report_line(result['embeddingCache']), file=sys.stderr)
+    for warning in result.get('warnings', []):
+        print(f'WARN: {warning}: nowe wektory nie trafiły do cache (wzbogacenie opisów włączone?); '
+              'ustaw INDEX_ENRICHMENT_ENABLED=false albo użyj scripted LLM (zob. docs/synthetic-events.md).', file=sys.stderr)
     print(json.dumps(result, ensure_ascii=False))
     return 0

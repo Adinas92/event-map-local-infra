@@ -213,6 +213,119 @@ z bazy, więc polubienia lub obserwacje kont testowych pozostają spójne.
 Wynik `SEEDED` (i `PLANNED` przy `--dry-run`) to JSON z liczbą wydarzeń i ofert, punktów, dniem uruchomienia i `validUntil`
 (start najwcześniejszego wydarzenia). Po tej chwili uruchom seed ponownie.
 
+## Cache wektorów embeddingów
+
+Seed i stos e2e mogą działać bez klucza Voyage i bez sieci. Wektory tekstów wydarzeń
+i fraz zapytań leżą w repozytorium, w `fixtures/embeddings-cache/`. Poza trybem e2e
+Voyage nadal jest wymagany: klucz `VOYAGE_API_KEY` jest sprawdzany jak dotąd.
+
+### Tryby
+
+| Zmienna | Wartość | Skutek |
+| --- | --- | --- |
+| `EVENT_MAP_EMBEDDINGS_CACHE_MODE` | `off` (domyślnie) | Runtime `event-ai` (wyszukiwanie, czat) używa samego Voyage i wymaga klucza. Z cache czyta tylko worker seeda: trafienie nie woła Voyage, brak wpisu woła Voyage i dopisuje wpis. |
+| `EVENT_MAP_EMBEDDINGS_CACHE_MODE` | `cache-only` | Wektory wyłącznie z cache. Brak wpisu to błąd `EMBEDDING_CACHE_MISS`; Voyage nie jest wołany, klucz nie jest wymagany. |
+
+Tryb `cache-only` działa tylko z `EVENT_MAP_AI_MODE=deterministic`. W innym trybie AI
+`make secrets-check` ostrzega i nadal wymaga klucza. Wartość z procesu ma pierwszeństwo
+przed `.env`, a każda inna niż `off` i `cache-only` kończy się błędem. `make test-e2e`
+ustawia `cache-only` dla stosu deterministycznego, o ile operator nie podał własnej
+wartości w procesie ani w `.env` (wartość z `.env`, np. `off`, jest zachowana).
+`make up` i `make test-e2e` w tym trybie zatrzymują się przed startem stosu, gdy cache
+jest uszkodzony albo nie ma wpisów dokumentów lub fraz (`bin/embeddings-cache check
+--require-entries`); komunikat podpowiada `make embeddings-cache-fill` z kluczem albo
+`EVENT_MAP_EMBEDDINGS_CACHE_MODE=off make test-e2e`.
+
+Cache zawiera wektory tekstów zestawu i fraz skryptów e2e z gotowej listy. Zestawy,
+których frazy zapytań powstają dynamicznie (na przykład `search-limit` i profil `local`),
+nie mają wpisów w cache i w `cache-only` kończą się błędem. Uruchamiaj je z
+`EVENT_MAP_EMBEDDINGS_CACHE_MODE=off` i kluczem Voyage.
+
+### Klucz i format
+
+Klucz wpisu to `sha256(model \0 wymiar \0 typ_wejścia \0 wersja_formatu \0 tekst)`
+(UTF-8, zapis szesnastkowy). Tekst jest taki, jaki trafia do Voyage, po usunięciu
+danych kontaktowych. Zmiana któregokolwiek składnika daje inny klucz, więc po zmianie
+modelu, wymiaru albo tekstu stary wpis po prostu nie jest używany: sama zmiana któregokolwiek
+z nich zmienia klucz, bez żadnej innej czynności. Wersję formatu (stała w kodzie) podbija
+dopiero zmiana sposobu składania tekstu embeddingu albo sanitizera, bo wtedy ten sam tekst
+wejściowy dałby inny tekst do Voyage.
+
+Układ plików:
+
+- `manifest.json` zawiera `formatVersion`, `model`, `dimension`, liczbę wpisów
+  (`document` i `query`) oraz sumę SHA-256 każdego pliku;
+- `v<wersja>/<document|query>/<pierwszy znak klucza>.jsonl` zawiera po jednym wpisie
+  w linii, posortowane rosnąco po kluczu.
+
+Wpis ma dokładnie pola `k` (klucz), `m` (model), `d` (wymiar), `t` (typ wejścia),
+`f` (wersja formatu) i `v` (wektor: float32 little-endian, base64, znormalizowany L2).
+W plikach nie ma tekstów wydarzeń ani fraz. Zapis sprawdza kształt wpisu i odrzuca
+każde dodatkowe pole.
+
+### Daty
+
+Teksty embeddingów nie zawierają daty ani godziny, dlatego klucze nie zależą od dnia
+uruchomienia seeda. Jedyny wyjątek to nazwa dnia tygodnia zgodna z polem `weekday`
+wydarzenia. Reguły pilnuje test na fixture zestawu. Data wydarzenia w Postgresie
+(`start_date`) i w Qdrant (`event_date`) pochodzi z jednego planu `now() + N dni`,
+więc oba magazyny zgadzają się w każdym dniu.
+
+### Kto zapisuje
+
+Jedynym piszącym jest host (`lib/embeddings_cache.py`). Kontener `event-ai` montuje
+katalog tylko do odczytu, a nowe wpisy zwraca w odpowiedzi workera. Host sprawdza je,
+dopisuje pod blokadą plików i zapisuje atomowo (plik tymczasowy, `fsync`, `os.replace`),
+a manifest podmienia na końcu. Odpowiedź workera ma twardy limit 64 MB.
+
+Brak wpisu w `cache-only` kończy seed błędem z liczbą trafień i braków, bez częściowego
+indeksu: punkty trafiają do Qdrant dopiero po policzeniu wszystkich wektorów. Licznik
+braków to dolne oszacowanie (po jednym nieudanym wsadzie na wydarzenie); dokładniej
+opisuje je pole `missedEvents`. Wynik i log seeda niosą liczniki `hits`, `misses`,
+`voyageCalls` i `appended`, bez tekstów, wektorów i klucza.
+
+Gdy seed ma `misses > 0` i `appended == 0`, wynik dostaje `warnings: ["EMBEDDING_CACHE_NOT_RECORDED"]`
+i ostrzeżenie w logu (bez tekstów): worker nie zapisuje wtedy nowych wektorów, więc cache nie
+rośnie, a kolejny seed w `cache-only` skończy się missem. Dzieje się tak, gdy włączone jest
+wzbogacanie opisów, bo teksty wzbogacone przez LLM nie są stabilne. Seed zasilający cache musi
+działać z `INDEX_ENRICHMENT_ENABLED=false` albo ze scripted LLM (stos deterministyczny).
+
+### Uzupełnianie i odświeżanie
+
+Wymaga klucza Voyage w `secrets/event-ai/VOYAGE_API_KEY` i działającego stosu.
+Seed z kluczem dopisuje wpisy do plików śledzonych w Git, więc checkout `event-map-local-infra`
+staje się brudny. Zacommituj zmiany w `fixtures/embeddings-cache/` albo odrzuć je przed
+fast-forward pullem (`git restore fixtures/embeddings-cache`; nowe pliki usuń przez `git clean`
+tylko w tym katalogu).
+
+```bash
+make seed-synthetic            # wydarzenia: nowe teksty trafiają do cache
+make embeddings-cache-fill     # frazy zapytań ze skryptów LLM i z manifestu e2e
+make embeddings-cache-check    # weryfikacja kształtu, sum i liczników
+make embeddings-cache-prune CONFIRM=yes   # usunięcie wpisów nieużywanych
+```
+
+`embeddings-cache-fill` zbiera frazy z kluczy `semanticQuery`, `vectorQuery` i `semanticPhrase`
+(w całym drzewie JSON) skryptów LLM z `config/llm-scripts` repozytorium e2e oraz z pliku
+`config/embedding-queries.json` tego repozytorium (katalog z `E2E_REPO`, domyślnie `../event-map-e2e`;
+katalog skryptów można zmienić przez `LLM_SCRIPTS_DIR`, a plik fraz wskazać przez `E2E_QUERIES_FILE`).
+Katalog skryptów bez żadnej frazy kończy polecenie błędem (`NO_SCRIPT_PHRASES`, bez wartości fraz), a nie pustym sukcesem. Wywołuje moduł `event-ai`
+`app.scripts.embeddings_cache_query_entries` z limitami darmowego planu Voyage
+(`VOYAGE_QUERY_TIMEOUT_SECONDS`, `VOYAGE_QUERY_MAX_RETRIES=0`). Wpisy policzone przed
+błędem lub przekroczeniem czasu są zachowane. `embeddings-cache-prune` wymaga wcześniej
+`make seed-synthetic` i `make embeddings-cache-fill`, bo kasuje wpisy spoza zapisanych kluczy;
+odmawia, gdy klucze pochodzą z seeda z włączonym wzbogacaniem opisów.
+
+Cache odświeża się po zmianie tekstów zestawu, modelu, wymiaru, wersji formatu albo
+fraz zapytań e2e. Po zmianie wersji formatu cały cache trzeba zbudować od nowa.
+
+### Rozmiar
+
+Stan po pierwszym uzupełnieniu (seed 549 wydarzeń z jednego ziarna): 1773 wpisy `document`, 22 wpisy `query`,
+28 plików shardów, razem około 9,6 MB (`make embeddings-cache-check` podaje liczby i sumę bajtów). Wpis ma około
+5,7 KB (wektor 1024 floatów w base64). Kolejne uzupełnienie dopisuje tylko brakujące teksty, a wzrost
+cache jest proporcjonalny do liczby nowych tekstów.
+
 ## Katalog dla e2e
 
 Katalog mapuje klucze wydarzeń na UUID, tytuły, bieżące daty, obszary i scenariusze.

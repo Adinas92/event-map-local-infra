@@ -1,0 +1,39 @@
+{
+  "formatVersion": 1,
+  "model": "voyage-4-lite",
+  "dimension": 1024,
+  "entries": {
+    "document": 1773,
+    "query": 22
+  },
+  "shards": {
+    "v1/document/0.jsonl": "89d7387ddb635a0ee7d56a8171309fac6aabb9bad28f1b0a950d0e2e248e3e71",
+    "v1/document/1.jsonl": "0a7ab6d59deecb000aa8faa5c4934927746c69e30318ac1665ce291c93aefc37",
+    "v1/document/2.jsonl": "2a269e11ffcfefaa80cf7de3fa311750adaa568376ead24f6bee61e1a5a2e019",
+    "v1/document/3.jsonl": "e34087cde56c7ac00baed1adebded444bdbcc85319b24a30f96908cd34e21406",
+    "v1/document/4.jsonl": "86d94bbd277b619b8de35526c3b1881bcc6ce402c86b12ede104dcf3581bd082",
+    "v1/document/5.jsonl": "18589ce5b5991e708f6c841b94797ff3829a622f9de89c6155c09a97eb47c8f0",
+    "v1/document/6.jsonl": "85d3010aa504b22ebd1628cc5ffa0ba6005af9b667e5286272ea19be5a1962e6",
+    "v1/document/7.jsonl": "9515546931be4fbdad6a23b6c769242c0f4ee6f3edcb0d7a15160c8cf56c7d50",
+    "v1/document/8.jsonl": "3e74b9862d7890d0447cb90ee2f1a21c08f2f0393c4563f612b7e87e0c45917a",
+    "v1/document/9.jsonl": "65afbc350040c16409b12e0244f754d003cb2bd85e940327619ec6a63d8c90df",
+    "v1/document/a.jsonl": "e9222f6ada9b0062c0f789cee30ec728b9439ff35c585d0d9c3ec4c36fd73cd9",
+    "v1/document/b.jsonl": "71f94183829e2f2d7fa1a8e020d13b1f5a688be4142c7feb2330288523385321",
+    "v1/document/c.jsonl": "ad412fc059413ef253e35f51c496f821f403bfb9327fba3a64f0b81609fe6477",
+    "v1/document/d.jsonl": "f12229bf5501003b855c2a2b624eef353172cc2a1e14982820e3bb0204cdfc45",
+    "v1/document/e.jsonl": "8a74c056f717c59a899f90e2db6836ee1c1f48904de93229ce2d4269e7a9c7a4",
+    "v1/document/f.jsonl": "72d39f1c0863f4f82e90bd803deb35594e8523df2127e8cffc99af2fd553e78c",
+    "v1/query/0.jsonl": "9415b58e891fff4110157c1ce844829589517fcc1d7c621df2cf08e7aa0a1226",
+    "v1/query/1.jsonl": "f92c4d58057fe6386410ce1f941a58ef36de2fd460924637f8899f4fb9825f21",
+    "v1/query/2.jsonl": "21a198d4c65d6206fc48e566d3ca65a3ca016f82287ec4cf106dd588a544ae5c",
+    "v1/query/3.jsonl": "c06688749a424fa1a09f78313c4f44e214cfe9cb15cdcc08803e399a46902ec6",
+    "v1/query/4.jsonl": "81262edb3eefab10c9058eca13c814ed8c9721cc8d1eb1b60b2dd56a37819473",
+    "v1/query/6.jsonl": "ad23888f96b7d8067491478e3793d01baf4d830983a0c10bd59528f0ca77bd1f",
+    "v1/query/7.jsonl": "1435ac9111918dd4e14761c6d0847c901b47ef540384bfdc6cd42cbb6e29e84d",
+    "v1/query/8.jsonl": "78b5ede09fac11e045f9bd38f74f45c462156292adce9e5f7c56b69ded7fa0b5",
+    "v1/query/9.jsonl": "55bede106e058926e04704c29587d2b15fafa8832dee9ddd473737d91d65786a",
+    "v1/query/a.jsonl": "55fe7e4f6346e37eeb9f6b591a159bff8218d9093000cc1cf65def9dc5950d64",
+    "v1/query/b.jsonl": "d70305c3bce949435a6f29e943ca8e16f24fc956f7f8052c174bfd45f17febca",
+    "v1/query/f.jsonl": "2aeff40ee40b19610bd2da798b96768350d2d089fbdf7179331cf71efb2e0ecd"
+  }
+}

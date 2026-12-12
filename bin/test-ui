@@ -17,7 +17,9 @@ import uuid
 from datetime import datetime, timezone
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
 import docker_config
+import embeddings_cache
 from stack_gate import GateConfigError, StartGate
 from stack_lock import UsageError, describe_holders, stack_lock, wait_seconds
 
@@ -27,6 +29,9 @@ SERVICES = ('postgres', 'qdrant', 'redis', 'mailhog', 'oauth-local', 'event-ai',
 HEALTH = {'postgres', 'redis', 'oauth-local', 'event-ai', 'next-to-you', 'next-to-you-ui'}
 IMAGE = 'mcr.microsoft.com/playwright:v1.60.0-noble'
 AI_MODES = ('deterministic', 'live', 'off')
+# Tryb embeddingów stacku deterministic startowanego przez runner: wektory wyłącznie z fixtures/embeddings-cache (bez klucza Voyage).
+EMBEDDINGS_CACHE_MODE_KEY = 'EVENT_MAP_EMBEDDINGS_CACHE_MODE'
+E2E_EMBEDDINGS_CACHE_MODE = 'cache-only'
 AI_MODE_LABEL = 'com.event-map.ai-mode'
 # Usługi, których tryb off (compose.no-ai.yaml) nie uruchamia; ich brak w projekcie mierzy adapter.
 AI_SERVICES = ('event-ai', 'qdrant')
@@ -125,6 +130,36 @@ def deterministic_stack_env(source):
         raise Blocked('AI_SCRIPT_MISSING')
     return {'EVENT_MAP_AI_MODE': 'deterministic', 'LLM_SCRIPTS_DIR': str(scripts),
             'LLM_SCRIPT_FILE': DETERMINISTIC_SCRIPT}
+
+
+def dotenv_setting(name, env_file):
+    """Wartość NAME z pliku .env tak jak `ai_mode_setting` w bin/ai-mode.sh: ostatnia linia, bez komentarza i cudzysłowów."""
+    try:
+        text = Path(env_file).read_text(encoding='utf-8')
+    except (OSError, ValueError):
+        return ''
+    found = ''
+    for line in text.splitlines():
+        match = re.match(rf'^\s*{re.escape(name)}\s*=(.*)$', line)
+        if match:
+            found = match.group(1)
+    return found.split('#', 1)[0].replace('"', '').replace("'", '').strip()
+
+
+def embeddings_cache_setting(environ, env_file=None):
+    """Efektywny tryb embeddingów operatora: niepusta zmienna procesu, potem linia w .env stacku (jak bin/ai-mode.sh)."""
+    value = (environ.get(EMBEDDINGS_CACHE_MODE_KEY) or '').strip()
+    if value:
+        return value
+    return dotenv_setting(EMBEDDINGS_CACHE_MODE_KEY,
+                          env_file or environ.get('EVENT_MAP_ENV_FILE') or ROOT / '.env')
+
+
+def e2e_embeddings_cache_env(environ, env_file=None):
+    """Zmienne trybu embeddingów dla stacku deterministic: cache-only, chyba że operator ustawił wartość w procesie albo w .env."""
+    if embeddings_cache_setting(environ, env_file):
+        return {}
+    return {EMBEDDINGS_CACHE_MODE_KEY: E2E_EMBEDDINGS_CACHE_MODE}
 
 
 def e2e_search_limit_env(environ):
@@ -312,6 +347,19 @@ def run(args):
             # Przy live nic nie wymuszamy: zostaje konfiguracja operatora.
             if args.ai_mode == 'deterministic':
                 os.environ.update(deterministic_stack_env(source))
+                os.environ.update(e2e_embeddings_cache_env(os.environ))
+                if embeddings_cache_setting(os.environ) == E2E_EMBEDDINGS_CACHE_MODE:
+                    # Szybki błąd zamiast 10 minut healthchecka event-ai z uszkodzonym albo pustym cache.
+                    try:
+                        embeddings_cache.require_filled(embeddings_cache.check(embeddings_cache.CACHE_DIR))
+                    except embeddings_cache.CacheError as error:
+                        if error.code == 'CACHE_EMPTY':
+                            print('BLOCKED: fixtures/embeddings-cache nie ma wpisów (dokumenty albo frazy zapytań), '
+                                  'a stos e2e działa w trybie cache-only. Uzupełnij cache kluczem Voyage '
+                                  '(make embeddings-cache-fill po seedzie) albo uruchom z '
+                                  'EVENT_MAP_EMBEDDINGS_CACHE_MODE=off make test-e2e.', file=sys.stderr)
+                            raise Blocked('EMBEDDINGS_CACHE_EMPTY') from None
+                        raise Blocked('EMBEDDINGS_CACHE_INVALID') from None
             os.environ.update(e2e_search_limit_env(os.environ))
             started = command(compose + ['up', '-d', '--build', *services], timeout=args.start_timeout, capture=False)
             event('stack-start', 'ok' if started.returncode == 0 else 'failed')
