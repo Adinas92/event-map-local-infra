@@ -321,10 +321,10 @@ fraz zapytań e2e. Po zmianie wersji formatu cały cache trzeba zbudować od now
 
 ### Rozmiar
 
-Rozmiar (liczba wpisów i bajtów) zostanie zapisany po pierwszym uzupełnieniu cache
-z kluczem. Do tego czasu `manifest.json` ma 0 wpisów. Wartości z `make embeddings-cache-check`:
-liczba wpisów `document` i `query` oraz suma bajtów plików. Wpis ma około 5,7 KB
-(wektor 1024 floatów w base64), więc cały zestaw liczy się w jednostkach MB.
+Stan po pierwszym uzupełnieniu (seed 549 wydarzeń z jednego ziarna): 1773 wpisy `document`, 22 wpisy `query`,
+28 plików shardów, razem około 9,6 MB (`make embeddings-cache-check` podaje liczby i sumę bajtów). Wpis ma około
+5,7 KB (wektor 1024 floatów w base64). Kolejne uzupełnienie dopisuje tylko brakujące teksty, a wzrost
+cache jest proporcjonalny do liczby nowych tekstów.
 
 ## Katalog dla e2e
 
