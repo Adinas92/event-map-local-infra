@@ -80,7 +80,10 @@ class SyntheticStore:
                 or not all(isinstance(n, (int, float)) and math.isfinite(n) for n in vector)):
             raise WorkerError('POINT_WRITE_INVALID')
         self.owned([point_id], payload['event_id'])
-        full = dict(payload, visibility=payload.get('visibility', 'ACTIVE'), synthetic_seed=self.marker)
+        # `EventService` zapisuje punkty ingestu legacy jako INACTIVE (ADR 0008, właściciel wydarzenia publikuje je
+        # kanałem projekcji). Seed jest właścicielem własnych syntetycznych punktów, a filtr widoczności w event-ai
+        # jest stały, więc wymuszamy ACTIVE niezależnie od wartości z `EventService`.
+        full = dict(payload, visibility='ACTIVE', synthetic_seed=self.marker)
         if self.staged:
             self.pending_points.append((point_id, list(vector), full))
         else:
