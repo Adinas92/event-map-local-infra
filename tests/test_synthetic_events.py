@@ -511,6 +511,18 @@ class WorkerIdempotencyTest(unittest.TestCase):
         self.run_index(client, event_id, '2026-12-01', 2)
         self.assertTrue(all(p['visibility'] == 'ACTIVE' for p in client.points.values()))
 
+    def test_points_stay_visible_when_the_event_service_marks_them_inactive(self):
+        client = FakeQdrant()
+        event_id = 'ffffffff-ffff-5fff-8fff-ffffffffff98'
+        store = self.worker.SyntheticStore(client, 'events', {'datasetId': 'synthetic-events-v1', 'datasetSha256': 'x'})
+        # EventService.index_event w event-ai zapisuje `visibility: INACTIVE` (ADR 0008).
+        store.upsert(event_id, [0.1, 0.2], {'event_id': event_id, 'date': '2026-12-01', 'visibility': 'INACTIVE'})
+        self.assertEqual({p['visibility'] for p in client.points.values()}, {'ACTIVE'})
+        staged = self.worker.SyntheticStore(client, 'events', {'datasetId': 'synthetic-events-v1', 'datasetSha256': 'x'}, staged=True)
+        staged.upsert(event_id, [0.1, 0.2], {'event_id': event_id, 'date': '2026-12-01', 'visibility': 'INACTIVE'})
+        staged.commit()
+        self.assertEqual({p['visibility'] for p in client.points.values()}, {'ACTIVE'})
+
     def test_index_mode_defaults_to_the_worker_and_projection_is_selectable(self):
         self.assertEqual(seed.parse([]).index, 'worker')
         self.assertEqual(seed.parse(['--index', 'projection']).index, 'projection')

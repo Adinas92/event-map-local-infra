@@ -231,7 +231,8 @@ tylko do pomiaru A/B; przy trybie `scripted` jest ono wyłączone zawsze. `AI_SE
 (filtr jest stały), więc indeks musi je mieć. Dwa warianty seeda (`--index` albo `SEED_INDEX`):
 
 - `worker` (domyślny): worker w kontenerze `event-ai` zapisuje punkty z `visibility=ACTIVE` i wzbogaceniem
-  (plan `enriched=True`). Szybki i niezawodny; nie przechodzi przez producenta NTY, więc punkty nie mają
+  (plan `enriched=True`). `EventService` w `event-ai` oznacza własne punkty jako `INACTIVE`, więc worker wymusza
+  `ACTIVE` dla punktów seeda (kontrakt `event-ai` bez zmian). Szybki i niezawodny; nie przechodzi przez producenta NTY, więc punkty nie mają
   `projection_revision` i `fields_digest`, a pierwszy przebieg rekonsyliacji uzna je za nieaktualne.
 - `projection`: seed zapisuje tylko bazę, a indeks wypełnia prawdziwa ścieżka EM-414: rekonsyliacja `next-to-you`
   wydaje `UPSERT` dla brakujących wydarzeń (embedding Voyage i wzbogacenie Haiku w `event-ai`). Ustaw w `.env`
