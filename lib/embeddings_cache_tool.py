@@ -1,7 +1,7 @@
 """Narzędzie hosta do cache wektorów embeddingów: `check`, `fill-queries` i `prune`.
 
 `fill-queries` uruchamia w kontenerze `event-ai` moduł `app.scripts.embeddings_cache_query_entries` z frazami
-wyszukiwania (`semanticQuery`) ze skryptów LLM trybu deterministic oraz z opcjonalnego manifestu fraz repo e2e,
+wyszukiwania (`semanticQuery`, `vectorQuery` i `semanticPhrase`) ze skryptów LLM repo e2e oraz z opcjonalnego manifestu fraz,
 a nowe wpisy zapisuje host. Kontener potrzebuje klucza Voyage tylko dla fraz, których nie ma jeszcze w cache.
 Wynik i komunikaty zawierają wyłącznie liczby i kody; frazy nie są wypisywane ani zapisywane.
 """
@@ -16,7 +16,9 @@ import embeddings_cache as ec
 import synthetic_seed as seed
 
 ROOT = ec.ROOT
-DEFAULT_SCRIPTS_DIR = ROOT / 'fixtures/llm-scripts'
+DEFAULT_E2E_REPO = '../event-map-e2e'
+# Klucze, pod którymi tura wyszukiwania event-ai przekazuje tekst do embeddingu zapytania.
+PHRASE_KEYS = ('semanticQuery', 'vectorQuery', 'semanticPhrase')
 QUERY_MODULE = 'app.scripts.embeddings_cache_query_entries'
 MAX_PHRASES = 2000
 MAX_PHRASE_CHARS = 20_000
@@ -46,11 +48,11 @@ def read_json(path):
 
 
 def semantic_queries(value):
-    """Wszystkie napisy pod kluczem `semanticQuery` w drzewie JSON skryptu (także zagnieżdżone)."""
+    """Wszystkie napisy pod kluczami `semanticQuery`, `vectorQuery` i `semanticPhrase` w drzewie JSON skryptu (także zagnieżdżone)."""
     found = []
     if isinstance(value, dict):
         for key, item in value.items():
-            if key == 'semanticQuery' and isinstance(item, str):
+            if key in PHRASE_KEYS and isinstance(item, str):
                 found.append(item)
             else:
                 found.extend(semantic_queries(item))
@@ -67,6 +69,9 @@ def script_phrases(directory):
     phrases = []
     for path in sorted(directory.glob('*.json')):
         phrases.extend(semantic_queries(read_json(path)))
+    if not any(p.strip() for p in phrases):
+        # Katalog bez fraz to prawie na pewno zły katalog skryptów; cisza dałaby cache bez wektorów zapytań.
+        raise ToolError('NO_SCRIPT_PHRASES')
     return phrases
 
 
@@ -121,12 +126,19 @@ def run_query_module(engine, project, phrases, seconds, query_timeout=QUERY_TIME
     return response
 
 
+def resolve_scripts_dir(args):
+    """Katalog skryptów LLM: `--scripts-dir`, potem `LLM_SCRIPTS_DIR`, potem `<repo e2e>/config/llm-scripts`."""
+    if args.scripts_dir:
+        return args.scripts_dir
+    return Path(args.e2e_repo or DEFAULT_E2E_REPO) / 'config/llm-scripts'
+
+
 def fill_queries(args):
     manifest = args.e2e_queries
     if not manifest and args.e2e_repo:
         candidate = Path(args.e2e_repo) / 'config/embedding-queries.json'
         manifest = candidate if candidate.is_file() else None
-    phrases = collect_phrases(args.scripts_dir, manifest)
+    phrases = collect_phrases(resolve_scripts_dir(args), manifest)
     response = run_query_module(args.engine, args.project, phrases, args.worker_timeout, args.query_timeout)
     entries = response.get('newEntries', [])
     if not isinstance(entries, list) or any(not isinstance(e, dict) or e.get('t') != 'query' for e in entries):
@@ -172,9 +184,12 @@ def prune_cache(args):
     return {'status': 'PRUNED' if args.confirm else 'PLANNED', 'removed': result['removed'], 'kept': result['kept']}
 
 
-def check_cache(_args):
+def check_cache(args):
     try:
-        return dict({'status': 'OK'}, **ec.check(ec.CACHE_DIR))
+        summary = ec.check(ec.CACHE_DIR)
+        if getattr(args, 'require_entries', False):
+            ec.require_filled(summary)
+        return dict({'status': 'OK'}, **summary)
     except ec.CacheError as error:
         raise ToolError(error.code, error.details) from None
 
@@ -182,12 +197,16 @@ def check_cache(_args):
 def parse(argv):
     parser = argparse.ArgumentParser(description='Cache wektorów embeddingów (fixtures/embeddings-cache).')
     commands = parser.add_subparsers(dest='command', required=True)
-    commands.add_parser('check', help='kształt wpisów, sumy shardów, liczby i brak plików spoza manifestu')
+    check = commands.add_parser('check', help='kształt wpisów, sumy shardów, liczby i brak plików spoza manifestu')
+    check.add_argument('--require-entries', action='store_true',
+                       help='odrzuca cache bez wpisów dokumentów albo fraz (wymóg trybu cache-only)')
     fill = commands.add_parser('fill-queries', help='wektory fraz wyszukiwania ze skryptów LLM i manifestu e2e')
     fill.add_argument('--engine', choices=['docker', 'podman'], default=os.environ.get('CONTAINER_ENGINE', 'docker'))
     fill.add_argument('--project', default=os.environ.get('COMPOSE_PROJECT_NAME', 'event-map-local'))
-    fill.add_argument('--scripts-dir', default=os.environ.get('LLM_SCRIPTS_DIR') or str(DEFAULT_SCRIPTS_DIR))
-    fill.add_argument('--e2e-repo', default=None, help='checkout event-map-e2e: używa config/embedding-queries.json')
+    fill.add_argument('--scripts-dir', default=os.environ.get('LLM_SCRIPTS_DIR') or None,
+                      help='katalog skryptów LLM (domyślnie LLM_SCRIPTS_DIR, potem <e2e-repo>/config/llm-scripts)')
+    fill.add_argument('--e2e-repo', default=os.environ.get('E2E_REPO') or DEFAULT_E2E_REPO,
+                      help='checkout event-map-e2e: config/llm-scripts i config/embedding-queries.json')
     fill.add_argument('--e2e-queries', default=os.environ.get('E2E_QUERIES_FILE') or None,
                       help='jawna ścieżka manifestu fraz {"phrases": [...]} (domyślnie E2E_QUERIES_FILE)')
     fill.add_argument('--query-timeout', type=int, default=QUERY_TIMEOUT_SECONDS,

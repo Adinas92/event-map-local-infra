@@ -51,6 +51,18 @@ class KeyTest(unittest.TestCase):
         self.assertEqual(len({base, *variants}), 7)
         self.assertEqual(base, ec.cache_key('voyage-4-lite', 1024, 'document', 'tekst', 1))
 
+    def test_golden_keys_are_fixed_literals(self):
+        """Wartości stałe, żeby ten sam wektor wejściowy dał ten sam hasz w testach event-ai."""
+        golden = [(('voyage-4-lite', 1024, 'document', 1, 'Test'),
+                   'a39c508101da6855d4a27ecaa0962b87d513f78746440c0c54ff6ed003d88a4a'),
+                  (('voyage-4-lite', 1024, 'query', 1, 'jazz'),
+                   'b07e50e9952a246ebd3d90f74dd37855cd3af011f0e44ea3c9630a2f38a3fe3f'),
+                  (('voyage-4-lite', 1024, 'query', 1, 'zażółć gęślą'),
+                   '61a9e0c074ddeb3f501cf23ff08fad5061a73b11601e81438ebde8137effa5ef')]
+        for (model, dimension, input_type, version, text), expected in golden:
+            with self.subTest(input_type=input_type, text=text):
+                self.assertEqual(ec.cache_key(model, dimension, input_type, text, version), expected)
+
     def test_key_follows_the_contract_formula(self):
         import hashlib
         raw = 'voyage-4-lite\x001024\x00query\x001\x00zażółć'
@@ -249,6 +261,30 @@ class CheckTest(CacheTestCase):
         self.assertEqual(self.code(), 'CACHE_MANIFEST_INVALID')
         (self.directory / ec.MANIFEST_NAME).write_text('{"formatVersion": 1}')
         self.assertEqual(self.code(), 'CACHE_MANIFEST_INVALID')
+
+    def test_require_filled_rejects_empty_documents_or_queries(self):
+        self.assertEqual(self.expect_empty(), ['document', 'query'])
+        self.merge([entry('a')])
+        self.assertEqual(self.expect_empty(), ['query'])
+        self.merge([entry('fraza', 'query')])
+        self.assertEqual(ec.require_filled(ec.check(self.directory))['entries'], {'document': 1, 'query': 1})
+
+    def expect_empty(self):
+        with self.assertRaises(ec.CacheError) as caught:
+            ec.require_filled(ec.check(self.directory))
+        self.assertEqual(caught.exception.code, 'CACHE_EMPTY')
+        return caught.exception.details['empty']
+
+    def test_cli_check_require_entries_flag(self):
+        import embeddings_cache_tool as tool
+        from unittest import mock
+        with mock.patch.object(ec, 'CACHE_DIR', self.directory):
+            args = tool.parse(['check'])
+            self.assertEqual(tool.check_cache(args)['status'], 'OK')
+            args = tool.parse(['check', '--require-entries'])
+            with self.assertRaises(tool.ToolError) as caught:
+                tool.check_cache(args)
+            self.assertEqual(str(caught.exception), 'CACHE_EMPTY')
 
     def test_committed_fixture_directory_is_valid(self):
         summary = ec.check(ec.CACHE_DIR)

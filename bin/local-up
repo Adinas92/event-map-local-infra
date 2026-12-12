@@ -79,8 +79,9 @@ fi
 cache_mode="$(ai_mode_embeddings_cache)" || { echo 'Stack nie został uruchomiony.' >&2; exit 2; }
 if (( ! locked_phase && ! config_only )) && [[ "${ai_mode}" == deterministic && "${cache_mode}" == cache-only ]]; then
   # event-ai w trybie cache-only wymaga spójnego cache (manifest, sumy, kształt wpisów); błąd pada tu, nie po 10 minutach healthchecka.
-  cache_result="$(python3 bin/embeddings-cache check 2>&1)" || {
-    echo "BLOCKED: EVENT_MAP_EMBEDDINGS_CACHE_MODE=cache-only wymaga poprawnego fixtures/embeddings-cache: ${cache_result}" >&2
+  cache_result="$(python3 bin/embeddings-cache check --require-entries 2>&1)" || {
+    echo "BLOCKED: EVENT_MAP_EMBEDDINGS_CACHE_MODE=cache-only wymaga poprawnego i niepustego fixtures/embeddings-cache: ${cache_result}" >&2
+    echo 'Uzupełnij cache kluczem Voyage (make embeddings-cache-fill po seedzie) albo uruchom z EVENT_MAP_EMBEDDINGS_CACHE_MODE=off.' >&2
     echo 'Stack nie został uruchomiony.' >&2
     exit 2
   }

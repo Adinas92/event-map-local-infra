@@ -132,9 +132,34 @@ def deterministic_stack_env(source):
             'LLM_SCRIPT_FILE': DETERMINISTIC_SCRIPT}
 
 
-def e2e_embeddings_cache_env(environ):
-    """Zmienne trybu embeddingów dla stacku deterministic: cache-only, chyba że operator jawnie ustawił inną wartość."""
-    return {} if environ.get(EMBEDDINGS_CACHE_MODE_KEY) else {EMBEDDINGS_CACHE_MODE_KEY: E2E_EMBEDDINGS_CACHE_MODE}
+def dotenv_setting(name, env_file):
+    """Wartość NAME z pliku .env tak jak `ai_mode_setting` w bin/ai-mode.sh: ostatnia linia, bez komentarza i cudzysłowów."""
+    try:
+        text = Path(env_file).read_text(encoding='utf-8')
+    except (OSError, ValueError):
+        return ''
+    found = ''
+    for line in text.splitlines():
+        match = re.match(rf'^\s*{re.escape(name)}\s*=(.*)$', line)
+        if match:
+            found = match.group(1)
+    return found.split('#', 1)[0].replace('"', '').replace("'", '').strip()
+
+
+def embeddings_cache_setting(environ, env_file=None):
+    """Efektywny tryb embeddingów operatora: niepusta zmienna procesu, potem linia w .env stacku (jak bin/ai-mode.sh)."""
+    value = (environ.get(EMBEDDINGS_CACHE_MODE_KEY) or '').strip()
+    if value:
+        return value
+    return dotenv_setting(EMBEDDINGS_CACHE_MODE_KEY,
+                          env_file or environ.get('EVENT_MAP_ENV_FILE') or ROOT / '.env')
+
+
+def e2e_embeddings_cache_env(environ, env_file=None):
+    """Zmienne trybu embeddingów dla stacku deterministic: cache-only, chyba że operator ustawił wartość w procesie albo w .env."""
+    if embeddings_cache_setting(environ, env_file):
+        return {}
+    return {EMBEDDINGS_CACHE_MODE_KEY: E2E_EMBEDDINGS_CACHE_MODE}
 
 
 def e2e_search_limit_env(environ):
@@ -323,11 +348,17 @@ def run(args):
             if args.ai_mode == 'deterministic':
                 os.environ.update(deterministic_stack_env(source))
                 os.environ.update(e2e_embeddings_cache_env(os.environ))
-                if os.environ.get(EMBEDDINGS_CACHE_MODE_KEY) == E2E_EMBEDDINGS_CACHE_MODE:
-                    # Szybki błąd zamiast 10 minut healthchecka event-ai z uszkodzonym cache.
+                if embeddings_cache_setting(os.environ) == E2E_EMBEDDINGS_CACHE_MODE:
+                    # Szybki błąd zamiast 10 minut healthchecka event-ai z uszkodzonym albo pustym cache.
                     try:
-                        embeddings_cache.check(embeddings_cache.CACHE_DIR)
-                    except embeddings_cache.CacheError:
+                        embeddings_cache.require_filled(embeddings_cache.check(embeddings_cache.CACHE_DIR))
+                    except embeddings_cache.CacheError as error:
+                        if error.code == 'CACHE_EMPTY':
+                            print('BLOCKED: fixtures/embeddings-cache nie ma wpisów (dokumenty albo frazy zapytań), '
+                                  'a stos e2e działa w trybie cache-only. Uzupełnij cache kluczem Voyage '
+                                  '(make embeddings-cache-fill po seedzie) albo uruchom z '
+                                  'EVENT_MAP_EMBEDDINGS_CACHE_MODE=off make test-e2e.', file=sys.stderr)
+                            raise Blocked('EMBEDDINGS_CACHE_EMPTY') from None
                         raise Blocked('EMBEDDINGS_CACHE_INVALID') from None
             os.environ.update(e2e_search_limit_env(os.environ))
             started = command(compose + ['up', '-d', '--build', *services], timeout=args.start_timeout, capture=False)

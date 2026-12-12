@@ -263,6 +263,34 @@ class LogAndShapeTest(SeedCase):
         self.assertFalse(used['enrichmentEnabled'])
 
 
+class NotRecordedWarningTest(SeedCase):
+    """Seed z missami i bez dopisanych wpisów (wzbogacenie włączone) ostrzega kodem, bez tekstów."""
+
+    def test_cache_warnings_rule(self):
+        self.assertEqual(seed.cache_warnings({'hits': 0, 'misses': 4, 'voyageCalls': 2, 'appended': 0}),
+                         ['EMBEDDING_CACHE_NOT_RECORDED'])
+        for cache in ({'hits': 4, 'misses': 0, 'voyageCalls': 0, 'appended': 0},
+                      {'hits': 0, 'misses': 4, 'voyageCalls': 2, 'appended': 4}, None):
+            self.assertEqual(seed.cache_warnings(cache), [])
+
+    def test_result_carries_the_warning_and_main_logs_it(self):
+        self.stack(voyage=sup.RecordingVoyage())
+        real = seed.index
+
+        def not_recorded(*args, **kwargs):
+            response = real(*args, **kwargs)
+            return dict(response, cache={'hits': 0, 'misses': 7, 'voyageCalls': 3, 'appended': 0})
+        with mock.patch.object(seed, 'index', not_recorded):
+            result, _ = self.seed()
+        self.assertEqual(result['warnings'], ['EMBEDDING_CACHE_NOT_RECORDED'])
+        self.assertNotIn('Zmieniony', json.dumps(result))
+
+    def test_normal_seed_has_no_warnings(self):
+        self.stack(voyage=sup.RecordingVoyage())
+        result, _ = self.seed()
+        self.assertNotIn('warnings', result)
+
+
 class LegacyWorkerTest(SeedCase):
     def test_event_ai_without_cache_module_seeds_without_cache_report(self):
         stack = self.stack()
@@ -290,7 +318,9 @@ class FillQueriesTest(unittest.TestCase):
         self.scripts.mkdir()
         (self.scripts / 'a.json').write_text(json.dumps({'entries': [
             {'json': {'input': {'semanticQuery': 'koncert jazzowy', 'filters': {}}}},
-            {'json': {'input': {'semanticQuery': 'targ jedzenia'}}}, {'json': {'other': 'x'}}]}))
+            {'json': {'input': {'semanticQuery': 'targ jedzenia'}}}, {'json': {'other': 'x'}},
+            {'json': {'input': {'vectorQuery': 'concert music event'}}},
+            {'json': {'plan': {'semanticPhrase': 'koncert jazzowy na żywo', 'other': 7}}}]}))
         (self.scripts / 'b.json').write_text(json.dumps({'entries': [{'json': {'input': {'semanticQuery': 'koncert jazzowy'}}}]}))
         (self.scripts / 'notes.txt').write_text('{"semanticQuery": "ignorowane"}')
         self.manifest = self.root / 'embedding-queries.json'
@@ -316,8 +346,29 @@ class FillQueriesTest(unittest.TestCase):
             return tool.fill_queries(self.args), calls
 
     def test_phrases_come_from_scripts_and_e2e_manifest_without_duplicates(self):
+        """Tura wyszukiwania embeduje semanticQuery, vectorQuery i semanticPhrase; wszystkie trafiają do cache."""
         phrases = tool.collect_phrases(self.scripts, self.manifest)
-        self.assertEqual(phrases, ['koncert jazzowy', 'targ jedzenia', 'jazz'])
+        self.assertEqual(phrases, ['koncert jazzowy', 'targ jedzenia', 'concert music event',
+                                   'koncert jazzowy na żywo', 'jazz'])
+
+    def test_scripts_directory_defaults_to_the_e2e_repo_and_can_be_overridden(self):
+        args = Namespace(scripts_dir=None, e2e_repo=str(self.root / 'e2e'))
+        self.assertEqual(tool.resolve_scripts_dir(args), self.root / 'e2e' / 'config/llm-scripts')
+        self.assertEqual(tool.resolve_scripts_dir(Namespace(scripts_dir='/x', e2e_repo='/y')), '/x')
+        parsed = tool.parse(['fill-queries', '--e2e-repo', str(self.root / 'e2e')])
+        self.assertEqual(tool.resolve_scripts_dir(parsed), self.root / 'e2e' / 'config/llm-scripts')
+        with mock.patch.dict('os.environ', {'LLM_SCRIPTS_DIR': str(self.scripts)}):
+            parsed = tool.parse(['fill-queries', '--e2e-repo', str(self.root / 'e2e')])
+        self.assertEqual(tool.resolve_scripts_dir(parsed), str(self.scripts))
+
+    def test_scripts_without_any_phrase_are_an_error_even_with_a_manifest(self):
+        (self.scripts / 'a.json').write_text(json.dumps({'entries': [{'json': {'other': 'x'}}]}))
+        (self.scripts / 'b.json').unlink()
+        for manifest in (None, self.manifest):
+            with self.assertRaises(tool.ToolError) as caught:
+                tool.collect_phrases(self.scripts, manifest)
+            self.assertEqual(str(caught.exception), 'NO_SCRIPT_PHRASES')
+            self.assertNotIn('koncert', json.dumps(caught.exception.details))
 
     def test_e2e_repo_manifest_is_the_default_source(self):
         repo = self.root / 'e2e'
@@ -326,11 +377,13 @@ class FillQueriesTest(unittest.TestCase):
         self.args.e2e_queries, self.args.e2e_repo = None, str(repo)
         _, calls = self.run_fill(self.reply())
         sent = json.loads(calls[0][1]['payload'])
-        self.assertEqual(sent['phrases'], ['koncert jazzowy', 'targ jedzenia', 'nowa fraza'])
+        self.assertEqual(sent['phrases'], ['koncert jazzowy', 'targ jedzenia', 'concert music event',
+                                           'koncert jazzowy na żywo', 'nowa fraza'])
 
     def test_fill_appends_query_entries_and_runs_module_with_free_tier_limits(self):
         result, calls = self.run_fill(self.reply())
         self.assertEqual(result['embeddingCache'], {'hits': 0, 'misses': 3, 'voyageCalls': 3, 'appended': 3})
+        self.assertEqual(result['phrases'], 5)
         self.assertEqual(self.cache_entries(), {'document': 0, 'query': 3})
         args = calls[0][0]
         self.assertEqual(args[:3], ['docker', 'exec', '-i'])
@@ -365,9 +418,10 @@ class FillQueriesTest(unittest.TestCase):
         (self.scripts / 'b.json').unlink()
         with self.assertRaises(tool.ToolError) as caught:
             tool.collect_phrases(self.scripts, None)
-        self.assertEqual(str(caught.exception), 'NO_PHRASES')
-        with self.assertRaises(tool.ToolError):
+        self.assertEqual(str(caught.exception), 'NO_SCRIPT_PHRASES')
+        with self.assertRaises(tool.ToolError) as caught:
             tool.collect_phrases(self.root / 'missing', None)
+        self.assertEqual(str(caught.exception), 'SCRIPTS_DIRECTORY_MISSING')
 
     def test_prune_needs_both_seed_and_query_keys_and_a_confirmation(self):
         with self.assertRaises(tool.ToolError) as caught:

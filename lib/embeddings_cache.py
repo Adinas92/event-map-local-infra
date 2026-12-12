@@ -224,6 +224,13 @@ def check(directory):
             'dimension': manifest['dimension'], 'entries': counts, 'shards': len(manifest['shards']), 'bytes': size}
 
 
+def require_filled(summary):
+    """Cache pusty (brak wpisów dokumentów albo fraz) nie nadaje się do trybu cache-only: każdy seed i zapytanie kończą się missem."""
+    empty = sorted(t for t in INPUT_TYPES if not summary['entries'].get(t))
+    require(not empty, 'CACHE_EMPTY', empty=empty, entries=summary['entries'])
+    return summary
+
+
 def load_keys(directory):
     """Zbiór kluczy każdego typu (po pełnej kontroli); do testów i raportów."""
     check(directory)

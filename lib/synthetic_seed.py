@@ -265,10 +265,27 @@ def seed(args, now=None):
         enrichment_enabled = bool((indexed.get('enrichment') or {}).get('enabled'))
         ec.record_used('documents', ec.used_keys(indexed), enrichment_enabled=enrichment_enabled)
     write_catalog(Path(args.catalog_out), cat)
-    return {'status': 'SEEDED', 'events': expected, 'offers': len(plan['offers']), 'retired': len(retired),
-            'runDay': plan['runDay'], 'validUntil': cat['validUntil'], 'qdrantPoints': indexed['points'],
-            'stalePointsRemoved': indexed['stalePointsRemoved'], 'catalog': str(args.catalog_out),
-            'enrichment': indexed.get('enrichment'), 'embeddingCache': cache}, cat
+    result = {'status': 'SEEDED', 'events': expected, 'offers': len(plan['offers']), 'retired': len(retired),
+              'runDay': plan['runDay'], 'validUntil': cat['validUntil'], 'qdrantPoints': indexed['points'],
+              'stalePointsRemoved': indexed['stalePointsRemoved'], 'catalog': str(args.catalog_out),
+              'enrichment': indexed.get('enrichment'), 'embeddingCache': cache}
+    warnings = cache_warnings(cache)
+    if warnings:
+        result['warnings'] = warnings
+    return result, cat
+
+
+NOT_RECORDED_WARNING = 'EMBEDDING_CACHE_NOT_RECORDED'
+
+
+def cache_warnings(cache):
+    """Brak trafień i zero dopisanych wpisów oznacza, że worker nie zapisuje nowych wektorów (np. wzbogacenie włączone).
+
+    Kody bez tekstów: cache nie rośnie, więc następny seed w trybie cache-only skończy się missem.
+    """
+    if cache and cache.get('misses', 0) > 0 and cache.get('appended', 0) == 0:
+        return [NOT_RECORDED_WARNING]
+    return []
 
 
 def parse(argv):
@@ -312,5 +329,8 @@ def main(argv=None):
             return 2
     if 'embeddingCache' in result:
         print(ec.report_line(result['embeddingCache']), file=sys.stderr)
+    for warning in result.get('warnings', []):
+        print(f'WARN: {warning}: nowe wektory nie trafiły do cache (wzbogacenie opisów włączone?); '
+              'ustaw INDEX_ENRICHMENT_ENABLED=false albo użyj scripted LLM (zob. docs/synthetic-events.md).', file=sys.stderr)
     print(json.dumps(result, ensure_ascii=False))
     return 0

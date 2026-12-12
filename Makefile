@@ -108,7 +108,7 @@ seed-synthetic:
 	@./bin/seed-synthetic-events --engine "$(CONTAINER_ENGINE)" --project "$(SEED_PROJECT)"
 
 # Cache wektorów embeddingów (fixtures/embeddings-cache). fill: wektory fraz wyszukiwania ze skryptów LLM_SCRIPTS_DIR
-# (domyślnie fixtures/llm-scripts) i z E2E_QUERIES_FILE albo E2E_REPO/config/embedding-queries.json (gdy istnieje); wymaga działającego stacku z kluczem
+# (domyślnie E2E_REPO/config/llm-scripts; klucze semanticQuery, vectorQuery, semanticPhrase) i z E2E_QUERIES_FILE albo E2E_REPO/config/embedding-queries.json (gdy istnieje); wymaga działającego stacku z kluczem
 # Voyage dla fraz spoza cache. prune: podgląd, usuwanie z CONFIRM=yes (po seedzie i fill, które zapisują użyte klucze).
 embeddings-cache-fill:
 	@./bin/embeddings-cache fill-queries --engine "$(CONTAINER_ENGINE)" --project "$(SEED_PROJECT)" --e2e-repo "$(E2E_REPO)" $(if $(E2E_QUERIES_FILE),--e2e-queries "$(E2E_QUERIES_FILE)")
