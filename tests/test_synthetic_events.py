@@ -473,7 +473,9 @@ class WorkerIdempotencyTest(unittest.TestCase):
             _build_bilingual_title = staticmethod(lambda event: event.name)
             _build_bilingual_description = staticmethod(lambda event: '')
             def index_event(self, event_id, event):
-                self.store.upsert(event_id, [0.5], {'event_id': event_id, 'date': event.event_date.isoformat()})
+                # Jak prawdziwy EventService (ADR 0008): punkt dostaje INACTIVE, a worker seeda ma go wymusić na ACTIVE.
+                self.store.upsert(event_id, [0.5], {'event_id': event_id, 'date': event.event_date.isoformat(),
+                                                    'visibility': 'INACTIVE'})
 
         embeddings = types.SimpleNamespace(get_dimension=lambda: 1)
         settings = types.SimpleNamespace(qdrant_collection_events='events', embeddings_provider='voyage', qdrant_vector_size=1,
@@ -504,6 +506,7 @@ class WorkerIdempotencyTest(unittest.TestCase):
         self.assertEqual(again['stalePointsRemoved'], 0)
         self.assertEqual(len(client.points), len(dataset['events']))
         self.assertTrue(all(p['synthetic_seed']['datasetId'] == 'synthetic-events-v1' for p in client.points.values()))
+        self.assertEqual({p['visibility'] for p in client.points.values()}, {'ACTIVE'})
 
     def test_points_are_written_visible_for_the_always_on_visibility_filter(self):
         client = FakeQdrant()
