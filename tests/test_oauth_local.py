@@ -118,6 +118,21 @@ class RegistryTest(SecretsRootMixin, unittest.TestCase):
         self.assertIn("event-ai/NTY_MCP_OAUTH_CLIENT_SECRET", result.stdout)
         self.assertNotIn("synthetic-rotated-secret", result.stdout)
 
+    def test_check_names_missing_event_image_client_without_values(self):
+        # R17: generowanie zdjęcia wydarzenia ma własnego klienta next-to-you; brak pliku daje nazwę pozycji.
+        self.run_registry("sync")
+        (self.root / "next-to-you/NTY_EVENT_IMAGE_GENERATION_OAUTH_CLIENT_SECRET").unlink()
+        result = self.run_registry("check")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("MISSING next-to-you/NTY_EVENT_IMAGE_GENERATION_OAUTH_CLIENT_SECRET", result.stdout)
+        self.run_registry("sync")
+        self.assertEqual(self.run_registry("check").returncode, 0)
+        self.write("next-to-you/NTY_EVENT_IMAGE_GENERATION_OAUTH_CLIENT_SECRET", "synthetic-rotated-image-secret")
+        result = self.run_registry("check")
+        self.assertIn("MISMATCH", result.stdout)
+        self.assertIn("next-to-you/NTY_EVENT_IMAGE_GENERATION_OAUTH_CLIENT_SECRET", result.stdout)
+        self.assertNotIn("synthetic-rotated-image-secret", result.stdout)
+
     def test_check_names_missing_ingest_client_without_values(self):
         # R9: ingest event-ai -> next-to-you ma własnego klienta; brak pliku daje nazwę pozycji.
         self.run_registry("sync")
@@ -144,6 +159,7 @@ class RegistryTest(SecretsRootMixin, unittest.TestCase):
         result = subprocess.run([secrets_tool, "check", "full-ai"], env=env, capture_output=True, text=True)
         # po init brakuje tylko klucza dostawcy LLM.
         self.assertNotIn("NTY_MCP_OAUTH", result.stdout)
+        self.assertNotIn("NTY_EVENT_IMAGE_GENERATION", result.stdout)
         self.assertNotIn("MISMATCH", result.stdout)
         self.assertIn("MISSING ai-provider", result.stdout)
 
@@ -220,6 +236,42 @@ class IssuerTest(SecretsRootMixin, unittest.TestCase):
         self.assertEqual(claims["scope"], "events:ingest")
         _, default_scopes = issuer.authorize(self.clients, self.ingest_params(scope=""))
         self.assertEqual(default_scopes, ("events:ingest",))
+
+    def image_params(self, **overrides):
+        entry = next(c for c in json.loads((self.config / "clients.json").read_text())["clients"]
+                     if c["client_id_name"] == "next-to-you/NTY_EVENT_IMAGE_GENERATION_OAUTH_CLIENT_ID")
+        base = {"grant_type": "client_credentials", "client_id": entry["client_id"],
+                "client_secret": (self.root / "next-to-you/NTY_EVENT_IMAGE_GENERATION_OAUTH_CLIENT_SECRET").read_text(),
+                "audience": "https://event-map-ai/api", "scope": "event-image.generate"}
+        return {**base, **overrides}
+
+    def test_event_image_client_gets_only_generation_scope_for_event_ai_audience(self):
+        client, scopes = issuer.authorize(self.clients, self.image_params())
+        token = issuer.issue_token(self.key, ISSUER, client, scopes, now=1_000)
+        claims = verify(token, self.key.jwk(), ISSUER, "https://event-map-ai/api")
+        self.assertIsNotNone(claims)
+        self.assertEqual(claims["scope"], "event-image.generate")
+        _, default_scopes = issuer.authorize(self.clients, self.image_params(scope=""))
+        self.assertEqual(default_scopes, ("event-image.generate",))
+
+    def test_event_image_client_is_limited_to_its_audience_scope_and_secret(self):
+        cases = [
+            (self.image_params(audience="https://next-to-you/api"), 403, "access_denied"),
+            (self.image_params(scope="ai:event-search"), 400, "invalid_scope"),
+            (self.image_params(scope="event-data.search-project"), 400, "invalid_scope"),
+            (self.image_params(scope="event-image.generate ai:event-search"), 400, "invalid_scope"),
+            (self.image_params(client_secret="wrong"), 401, "invalid_client"),  # pragma: allowlist secret -- synthetic test credential
+        ]
+        for params, status, error in cases:
+            with self.subTest(error=error, scope=params["scope"], audience=params["audience"]):
+                with self.assertRaises(issuer.TokenError) as raised:
+                    issuer.authorize(self.clients, params)
+                self.assertEqual((raised.exception.status, raised.exception.error), (status, error))
+
+    def test_search_client_cannot_request_generation_scope(self):
+        with self.assertRaises(issuer.TokenError) as raised:
+            issuer.authorize(self.clients, self.params(scope="event-image.generate"))
+        self.assertEqual((raised.exception.status, raised.exception.error), (400, "invalid_scope"))
 
     def test_ingest_client_is_limited_to_its_audience_scope_and_secret(self):
         cases = [
@@ -347,6 +399,9 @@ class ComposeContractTest(unittest.TestCase):
         self.assertIn("EVENT_AI_AUTH_SEARCH_PROJECTION_SCOPE: event-data.search-project", compose)
         self.assertIn("NTY_SEARCH_PROJECTION_STATE_OAUTH_SCOPE: event-data.search-projection-read", compose)
         self.assertIn("EVENT_AI_AUTH_SEARCH_PROJECTION_READ_SCOPE: event-data.search-projection-read", compose)
+        self.assertIn("NTY_EVENT_IMAGE_GENERATION_OAUTH_SCOPE: event-image.generate", compose)
+        self.assertIn("EVENT_AI_AUTH_EVENT_IMAGE_SCOPE: event-image.generate", compose)
+        self.assertIn("NTY_EVENT_IMAGE_GENERATION_OAUTH_AUDIENCE: https://event-map-ai/api", compose)
         for removed in ("VISIBILITY_FILTER_ENABLED", "PROJECTION_ENABLED", "PROJECTION_UPSERT_ENABLED",
                         "PROJECTION_RECONCILIATION_ENABLED", "CANDIDATE_SOURCE_ENABLED"):
             self.assertNotIn(removed, compose)

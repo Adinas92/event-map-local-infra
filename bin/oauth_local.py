@@ -31,6 +31,15 @@ CLIENTS = (
         "scopes": ["ai:event-search", "event-data.search-project", "event-data.search-projection-read"],
     },
     {
+        # R17 (generowanie zdjęcia wydarzenia): osobny klient next-to-you -> event-ai z jedynym scope trasy generowania,
+        # żeby token obrazu nie niósł scope wyszukiwania ani projekcji (i odwrotnie).
+        "service": "next-to-you",
+        "client_id_name": "NTY_EVENT_IMAGE_GENERATION_OAUTH_CLIENT_ID",
+        "secret_name": "NTY_EVENT_IMAGE_GENERATION_OAUTH_CLIENT_SECRET",  # pragma: allowlist secret -- name of a secret file, not a value
+        "audience": "https://event-map-ai/api",
+        "scopes": ["event-image.generate"],
+    },
+    {
         "service": "event-ai",
         "client_id_name": "NTY_MCP_OAUTH_CLIENT_ID",
         "secret_name": "NTY_MCP_OAUTH_CLIENT_SECRET",  # pragma: allowlist secret -- name of a secret file, not a value

@@ -13,6 +13,10 @@ services:
       LLM_PROVIDER: scripted
       AI_EVENT_SEARCH_LLM_PROVIDER: scripted
       EVENT_AI_ENVIRONMENT: local
+      # Generowanie zdjęcia wydarzenia (EM-64): dostawca scripted zwraca stały obraz fixture, bez klucza i bez ruchu do dostawcy;
+      # event-ai dopuszcza go tylko przy EVENT_AI_ENVIRONMENT=local.
+      IMAGE_PROVIDER: scripted
+      IMAGE_SCRIPTED_FIXTURE_PATH: /run/image-fixtures/botanical-garden.jpg
       EMBEDDINGS_CACHE_MODE: ${EVENT_MAP_EMBEDDINGS_CACHE_MODE:-off}
       # Plik skryptu leży w LLM_SCRIPTS_DIR na hoście; dostarcza go event-map-e2e.
       LLM_SCRIPT_PATH: /run/llm-scripts/${LLM_SCRIPT_FILE:?Ustaw LLM_SCRIPT_FILE (nazwa pliku w LLM_SCRIPTS_DIR)}
@@ -23,3 +27,14 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      # Stały obraz dla IMAGE_PROVIDER=scripted (CC0, Wikimedia Commons; rejestr pochodzenia: fixtures/images/ATTRIBUTION.md).
+      - type: bind
+        source: ./fixtures/images/botanical-garden.jpg
+        target: /run/image-fixtures/botanical-garden.jpg
+        read_only: true
+        bind:
+          create_host_path: false
+  next-to-you:
+    environment:
+      # Flaga generowania zdjęcia wydarzenia jest włączona tylko tu (provider scripted); domyślny stack ma ją wyłączoną.
+      NTY_EVENT_IMAGE_GENERATION_ENABLED: "true"

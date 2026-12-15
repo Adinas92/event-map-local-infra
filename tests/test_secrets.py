@@ -48,3 +48,52 @@ class OciSecretImportTest(unittest.TestCase):
         result = self.import_file("next-to-you", "oci_config")
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(list(target.iterdir()), [])
+
+
+class EventImageClientSecretsTest(unittest.TestCase):
+    NAMES = ("NTY_EVENT_IMAGE_GENERATION_OAUTH_CLIENT_ID", "NTY_EVENT_IMAGE_GENERATION_OAUTH_CLIENT_SECRET")
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.secrets = Path(directory.name) / "secrets"
+        self.env = {**os.environ, "EVENT_MAP_SECRETS_DIR": str(self.secrets),
+                    "EVENT_MAP_ENV_FILE": str(Path(directory.name) / "none.env")}
+
+    def run_secrets(self, *arguments):
+        return subprocess.run([str(REPO / "bin/secrets"), *arguments], env=self.env, capture_output=True, text=True)
+
+    def test_manifest_requires_event_image_client_for_full_ai_only(self):
+        rows = [line.split("\t") for line in (REPO / "config/secrets-manifest.tsv").read_text().splitlines()]
+        for name in self.NAMES:
+            with self.subTest(name=name):
+                self.assertEqual([row[:3] for row in rows if row[1] == name], [["next-to-you", name, "full-ai"]])
+
+    def test_check_names_missing_client_and_init_generates_it_without_printing_values(self):
+        before = self.run_secrets("check", "full-ai")
+        for name in self.NAMES:
+            self.assertIn(f"MISSING next-to-you/{name}", before.stdout)
+        init = self.run_secrets("init")
+        self.assertEqual(init.returncode, 0, init.stderr)
+        for name in self.NAMES:
+            value = (self.secrets / "next-to-you" / name).read_text()
+            self.assertTrue(value)
+            self.assertNotIn(value, init.stdout + init.stderr)
+        after = self.run_secrets("check", "full-ai")
+        self.assertNotIn("NTY_EVENT_IMAGE_GENERATION", after.stdout)
+
+    def test_remove_points_to_init_for_event_image_client(self):
+        self.assertEqual(self.run_secrets("init").returncode, 0)
+        result = self.run_secrets("remove", "next-to-you", self.NAMES[1])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("make secrets-init", result.stdout)
+        self.assertFalse((self.secrets / "next-to-you" / self.NAMES[1]).exists())
+
+    def test_repo_files_hold_no_client_credential_values(self):
+        for name in self.NAMES:
+            with self.subTest(name=name):
+                for path in ("compose.yaml", "compose.deterministic-ai.yaml"):
+                    for line in (REPO / path).read_text().splitlines():
+                        if name in line and not line.lstrip().startswith("#"):
+                            self.fail(f"{path} ustawia {name} wartością: {line.strip()}")
+                self.assertFalse(list((REPO / "config/next-to-you/local-defaults").glob(name)))
