@@ -290,6 +290,8 @@ services:
     restart: unless-stopped
     environment:
       CARTO_BASEMAPS_API_KEY: ${CARTO_BASEMAPS_API_KEY:-}
+      # Pokazuje projekty dokumentów prawnych (baner „Projekt — nie obowiązuje”); w innych środowiskach domyślnie wyłączone.
+      LEGAL_DRAFTS_VISIBLE: ${LEGAL_DRAFTS_VISIBLE:-true}
     ports:
       - "${NEXT_TO_YOU_UI_PORT:-4200}:80"
     volumes:
