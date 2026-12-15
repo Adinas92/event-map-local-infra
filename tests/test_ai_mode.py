@@ -12,6 +12,8 @@ REPO = Path(__file__).resolve().parents[1]
 FULL_AI_OAUTH = (
     ("next-to-you", "NTY_EVENTMAP_AI_OAUTH_CLIENT_ID"),
     ("next-to-you", "NTY_EVENTMAP_AI_OAUTH_CLIENT_SECRET"),
+    ("next-to-you", "NTY_EVENT_IMAGE_GENERATION_OAUTH_CLIENT_ID"),
+    ("next-to-you", "NTY_EVENT_IMAGE_GENERATION_OAUTH_CLIENT_SECRET"),
     ("event-ai", "NTY_MCP_OAUTH_CLIENT_ID"),
     ("event-ai", "NTY_MCP_OAUTH_CLIENT_SECRET"),
     ("event-ai", "NTY_INGESTION_OAUTH_CLIENT_ID"),
@@ -328,6 +330,55 @@ class ComposeRenderTest(IsolatedEnv):
         custom.mkdir()
         block = self.event_ai_block(self.render({"EVENT_MAP_AI_MODE": "deterministic", "LLM_SCRIPTS_DIR": str(custom)}))
         self.assertIn(f"source: {custom}", block)
+
+    @staticmethod
+    def next_to_you_block(rendered):
+        start = rendered.index("\n  next-to-you:\n")
+        return rendered[start:rendered.index("\n  next-to-you-ui:\n", start)]
+
+    def test_image_generation_is_off_and_provider_untouched_by_default(self):
+        rendered = self.render()
+        nty = self.next_to_you_block(rendered)
+        self.assertIn('NTY_EVENT_IMAGE_GENERATION_ENABLED: "false"', nty)
+        self.assertIn("NTY_EVENT_IMAGE_GENERATION_BASE_URL: http://event-ai:8000", nty)
+        self.assertIn("NTY_EVENT_IMAGE_GENERATION_OAUTH_TOKEN_URL: http://oauth-local:9400/oauth/token", nty)
+        self.assertIn("NTY_EVENT_IMAGE_GENERATION_OAUTH_AUDIENCE: https://event-map-ai/api", nty)
+        self.assertIn("NTY_EVENT_IMAGE_GENERATION_OAUTH_SCOPE: event-image.generate", nty)
+        block = self.event_ai_block(rendered)
+        self.assertIn("EVENT_AI_AUTH_EVENT_IMAGE_SCOPE: event-image.generate", block)
+        self.assertNotIn("IMAGE_PROVIDER", block)
+        # Poświadczenia klienta idą wyłącznie plikami z katalogu sekretów, nigdy zmienną Compose.
+        self.assertNotIn("NTY_EVENT_IMAGE_GENERATION_OAUTH_CLIENT", rendered)
+
+    def test_image_generation_flag_ignores_process_environment_without_switch(self):
+        nty = self.next_to_you_block(self.render({"NTY_EVENT_IMAGE_GENERATION_ENABLED": "true", "IMAGE_PROVIDER": "openai"}))
+        self.assertIn('NTY_EVENT_IMAGE_GENERATION_ENABLED: "false"', nty)
+
+    def test_deterministic_mode_enables_image_generation_with_scripted_provider(self):
+        rendered = self.render({"EVENT_MAP_AI_MODE": "deterministic"})
+        self.assertIn('NTY_EVENT_IMAGE_GENERATION_ENABLED: "true"', self.next_to_you_block(rendered))
+        block = self.event_ai_block(rendered)
+        self.assertIn("IMAGE_PROVIDER: scripted", block)
+        self.assertIn("EVENT_AI_ENVIRONMENT: local", block)
+        self.assertIn("EVENT_AI_AUTH_EVENT_IMAGE_SCOPE: event-image.generate", block)
+        self.assertNotIn("IMAGE_API_KEY", rendered)
+
+    def test_deterministic_mode_mounts_scripted_image_fixture_read_only(self):
+        block = self.event_ai_block(self.render({"EVENT_MAP_AI_MODE": "deterministic"}))
+        self.assertIn("IMAGE_SCRIPTED_FIXTURE_PATH: /run/image-fixtures/botanical-garden.jpg", block)
+        mount = self.mount_block(block, "/run/image-fixtures/botanical-garden.jpg")
+        self.assertIn("read_only: true", mount)
+        self.assertIn(f"source: {REPO / 'fixtures/images/botanical-garden.jpg'}", mount)
+        self.assertTrue((REPO / "fixtures/images/botanical-garden.jpg").is_file())
+
+    def test_default_render_has_no_image_fixture_mount(self):
+        block = self.event_ai_block(self.render())
+        self.assertNotIn("image-fixtures", block)
+        self.assertNotIn("IMAGE_SCRIPTED_FIXTURE_PATH", block)
+
+    def test_off_mode_keeps_image_generation_disabled(self):
+        nty = self.next_to_you_block(self.render({"EVENT_MAP_AI_MODE": "off"}))
+        self.assertIn('NTY_EVENT_IMAGE_GENERATION_ENABLED: "false"', nty)
 
     def test_off_mode_renders_stack_without_event_ai_and_qdrant(self):
         services = self.run_tool([str(REPO / "bin/compose"), "config", "--services"], {"EVENT_MAP_AI_MODE": "off"})

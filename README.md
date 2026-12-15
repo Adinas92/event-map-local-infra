@@ -138,7 +138,9 @@ aktualizacji repo uruchom raz `make secrets-init`: bez pliku klienta ingestu `ma
 się w każdym trybie AI na `MISSING event-ai/NTY_INGESTION_OAUTH_CLIENT_*`. Dla R15
 (`SearchProjectionCommand`, ADR 0008) pobiera token klienta `next-to-you` ze scope
 `event-data.search-project` i sprawdza, że endpoint `event-ai` przyjmuje go (komenda
-z celowo błędnym digestem kończy się `422`), a token R2 bez tego scope dostaje `403`. Wypisuje tylko
+z celowo błędnym digestem kończy się `422`), a token R2 bez tego scope dostaje `403`. Dla R17 (generowanie zdjęcia wydarzenia, scope `event-image.generate`, osobny klient `next-to-you`)
+sprawdza tylko autoryzację trasy `event-ai` (brak tokenu `401`, token R2 bez scope `403`, token LOCAL z pustym ciałem `400`);
+nie woła dostawcy obrazów. Wypisuje tylko
 PASS/FAIL i kody HTTP. Po `make secrets-set` lub `make secrets-remove` klienta
 OAuth uruchom `make secrets-init` i zrestartuj `next-to-you` albo `event-ai`. Brak klucza lub
 rejestru pokazuje healthcheck `oauth-local` (nazwy pozycji, bez wartości), a
@@ -161,7 +163,11 @@ Zamiast zmiennej możesz wpisać `EVENT_MAP_AI_MODE=deterministic` do `.env`
 stacku (niepusta zmienna procesu ma pierwszeństwo przed `.env`; aby wrócić do Claude, usuń tę linię z `.env`). Plik skryptu leży w `LLM_SCRIPTS_DIR` (domyślnie `fixtures/llm-scripts/`),
 a jego nazwę podaje `LLM_SCRIPT_FILE`. Tryb nie łączy się z `compose.oci.yaml`;
 wrapper odrzuca taką kombinację. Wynik w tym trybie nie dowodzi jakości modelu ani
-integracji z Claude. Szczegóły: [docs/secrets.md](docs/secrets.md).
+integracji z Claude.
+Ta sama nakładka ustawia `IMAGE_PROVIDER=scripted` w `event-ai` (stały obraz fixture, bez klucza i bez dostawcy;
+tylko przy `EVENT_AI_ENVIRONMENT=local`; plik `fixtures/images/botanical-garden.jpg` jest montowany tylko do odczytu pod
+`/run/image-fixtures/` i wskazany przez `IMAGE_SCRIPTED_FIXTURE_PATH`) i włącza `NTY_EVENT_IMAGE_GENERATION_ENABLED=true` w `next-to-you`;
+bez przełącznika flaga jest `false`. Szczegóły: [docs/secrets.md](docs/secrets.md).
 
 ### Tryb bez AI (LOCAL)
 

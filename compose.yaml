@@ -136,6 +136,8 @@ services:
       EVENT_AI_AUTH_REQUIRED_SCOPE: ai:event-search
       EVENT_AI_AUTH_SEARCH_PROJECTION_SCOPE: event-data.search-project
       EVENT_AI_AUTH_SEARCH_PROJECTION_READ_SCOPE: event-data.search-projection-read
+      # R17 (generowanie zdjęcia wydarzenia): jedyny scope trasy /api/internal/event-images/generations.
+      EVENT_AI_AUTH_EVENT_IMAGE_SCOPE: event-image.generate
       NTY_MCP_OAUTH_TOKEN_URL: http://oauth-local:9400/oauth/token
       NTY_MCP_OAUTH_AUDIENCE: https://next-to-you/api
       NTY_MCP_OAUTH_SCOPE: events:search
@@ -210,6 +212,14 @@ services:
       NTY_SEARCH_PROJECTION_RESPONSE_TIMEOUT_MILLIS: ${NTY_SEARCH_PROJECTION_RESPONSE_TIMEOUT_MILLIS:-60000}
       NTY_SEARCH_PROJECTION_BATCH_SIZE: ${NTY_SEARCH_PROJECTION_BATCH_SIZE:-10}
       NTY_SEARCH_PROJECTION_RECONCILIATION_MAX_COMMANDS_PER_RUN: ${NTY_SEARCH_PROJECTION_RECONCILIATION_MAX_COMMANDS_PER_RUN:-1000}
+      # R17 (generowanie zdjęcia wydarzenia, EM-64): osobny klient (pliki NTY_EVENT_IMAGE_GENERATION_OAUTH_CLIENT_ID/SECRET w
+      # katalogu sekretów next-to-you) i token z jawnym scope trasy generowania. Flaga jest tu zawsze wyłączona: włącza ją
+      # wyłącznie nakładka compose.deterministic-ai.yaml (dostawca scripted); z prawdziwym dostawcą wymaga DPA i zgody prawnika.
+      NTY_EVENT_IMAGE_GENERATION_ENABLED: "false"
+      NTY_EVENT_IMAGE_GENERATION_BASE_URL: http://event-ai:8000
+      NTY_EVENT_IMAGE_GENERATION_OAUTH_TOKEN_URL: http://oauth-local:9400/oauth/token
+      NTY_EVENT_IMAGE_GENERATION_OAUTH_AUDIENCE: https://event-map-ai/api
+      NTY_EVENT_IMAGE_GENERATION_OAUTH_SCOPE: event-image.generate
       NTY_S2S_ISSUER: http://oauth-local:9400/
       NTY_S2S_JWK_SET_URI: http://oauth-local:9400/.well-known/jwks.json
       NTY_S2S_AUDIENCE: https://next-to-you/api

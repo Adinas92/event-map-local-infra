@@ -1,4 +1,4 @@
-"""Smoke S2S OAuth na stacku LOCAL (ADR 0025): R2 next-to-you -> event-ai, R10 event-ai -> MCP i R9 ingest event-ai -> next-to-you.
+"""Smoke S2S OAuth na stacku LOCAL (ADR 0025): R2 i R17 next-to-you -> event-ai, R10 event-ai -> MCP i R9 ingest event-ai -> next-to-you.
 
 Uruchamiany przez `make smoke-oauth` jako jednorazowy kontener w sieci Compose.
 Czyta poświadczenia klientów z plików zamontowanych tylko do odczytu i wypisuje
@@ -30,6 +30,9 @@ CLIENTS = {
            "https://event-map-ai/api", "ai:event-search", "form"),
     "R15": ("next-to-you", "NTY_EVENTMAP_AI_OAUTH_CLIENT_ID", "NTY_EVENTMAP_AI_OAUTH_CLIENT_SECRET",
             "https://event-map-ai/api", "event-data.search-project", "form"),
+    # R17: generowanie zdjęcia wydarzenia next-to-you -> event-ai (osobny klient, jedyny scope trasy).
+    "R17": ("next-to-you", "NTY_EVENT_IMAGE_GENERATION_OAUTH_CLIENT_ID", "NTY_EVENT_IMAGE_GENERATION_OAUTH_CLIENT_SECRET",
+            "https://event-map-ai/api", "event-image.generate", "form"),
     "R10": ("event-ai", "NTY_MCP_OAUTH_CLIENT_ID", "NTY_MCP_OAUTH_CLIENT_SECRET",
             "https://next-to-you/api", "events:search", "json"),
     # R9: ingest event-ai -> next-to-you; adapter ingestu wysyła żądanie tokenu jako JSON.
@@ -181,6 +184,20 @@ def main() -> int:
         expect(results, "R15 event-ai z tokenem R2 (brak scope)",
                request("PUT", r15_url, r15_body, {**r15_headers, "Authorization": f"Bearer {r2_token}"}), 403)
     expect(results, "R15 event-ai bez tokenu", request("PUT", r15_url, r15_body, r15_headers), 401)
+
+    # R17: żądanie z pustym ciałem nie dociera do dostawcy obrazów. Przejście auth daje 400 IMAGE_REQUEST_INVALID; token R2 bez scope generowania daje 403, a brak tokenu 401.
+    r17_url = f"{EVENT_AI_URL}/api/internal/event-images/generations"
+    r17_headers = {"Content-Type": "application/json", "Idempotency-Key": str(uuid.uuid4())}
+    token = fetch_token("R17")
+    results.append(token is not None)
+    if token:
+        status = request("POST", r17_url, b"{}", {**r17_headers, "Authorization": f"Bearer {token}"})
+        expect(results, "R17 event-ai z tokenem LOCAL (auth OK, puste ciało odrzucone)", status, 400)
+    r2_token = fetch_token("R2")
+    if r2_token:
+        expect(results, "R17 event-ai z tokenem R2 (brak scope)",
+               request("POST", r17_url, b"{}", {**r17_headers, "Authorization": f"Bearer {r2_token}"}), 403)
+    expect(results, "R17 event-ai bez tokenu", request("POST", r17_url, b"{}", r17_headers), 401)
 
     passed = all(results)
     print("SMOKE OAUTH LOCAL: " + ("PASS" if passed else "FAIL"))
