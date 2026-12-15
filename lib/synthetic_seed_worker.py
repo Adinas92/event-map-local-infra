@@ -84,6 +84,10 @@ class SyntheticStore:
         # kanałem projekcji). Seed jest właścicielem własnych syntetycznych punktów, a filtr widoczności w event-ai
         # jest stały, więc wymuszamy ACTIVE niezależnie od wartości z `EventService`.
         full = dict(payload, visibility='ACTIVE', synthetic_seed=self.marker)
+        # Filtr zaznaczonego obszaru mapy w event-ai czyta geo-pole `location` ({lat, lon}), które zapisuje kanał projekcji;
+        # ingest legacy zapisuje tylko `latitude` i `longitude`, więc seed uzupełnia `location` z tych współrzędnych.
+        if 'location' not in full and full.get('latitude') is not None and full.get('longitude') is not None:
+            full['location'] = {'lat': full['latitude'], 'lon': full['longitude']}
         if self.staged:
             self.pending_points.append((point_id, list(vector), full))
         else:

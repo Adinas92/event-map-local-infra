@@ -526,6 +526,16 @@ class WorkerIdempotencyTest(unittest.TestCase):
         staged.commit()
         self.assertEqual({p['visibility'] for p in client.points.values()}, {'ACTIVE'})
 
+    def test_points_carry_the_geo_location_field_used_by_the_map_area_filter(self):
+        client = FakeQdrant()
+        event_id = 'ffffffff-ffff-5fff-8fff-ffffffffff97'
+        store = self.worker.SyntheticStore(client, 'events', {'datasetId': 'synthetic-events-v1', 'datasetSha256': 'x'})
+        store.upsert(event_id, [0.1, 0.2], {'event_id': event_id, 'latitude': 52.25, 'longitude': 21.04})
+        store.upsert('ffffffff-ffff-5fff-8fff-ffffffffff96', [0.1, 0.2], {'event_id': 'ffffffff-ffff-5fff-8fff-ffffffffff96'})
+        points = list(client.points.values())
+        self.assertEqual(points[0]['location'], {'lat': 52.25, 'lon': 21.04})
+        self.assertNotIn('location', points[1])
+
     def test_index_mode_defaults_to_the_worker_and_projection_is_selectable(self):
         self.assertEqual(seed.parse([]).index, 'worker')
         self.assertEqual(seed.parse(['--index', 'projection']).index, 'projection')
