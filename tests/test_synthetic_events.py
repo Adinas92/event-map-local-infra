@@ -109,7 +109,7 @@ class GeneratedBlockTest(unittest.TestCase):
     """Miesięczny blok `gen-*`: rdzeń bez zmian, determinizm, pokrycie dni i granice scenariuszy."""
 
     # SHA-256 kanonicznego JSON rdzenia (fixtures/synthetic-events.json); zmiana rdzenia wymaga nowej wartości.
-    CORE_SHA256 = '75165eab56affe8d82dc74e48521d8ad99969c2eae80f4596f1b20eacb2be1ff'  # pragma: allowlist secret
+    CORE_SHA256 = '039de70d8a1a02067c71e6a952b8ccb240d7399d0f2c115296e51d2cef45d3fb'  # pragma: allowlist secret
 
     def setUp(self):
         self.dataset = se.load_dataset()
@@ -379,7 +379,7 @@ class SqlPlanTest(unittest.TestCase):
         self.assertEqual(sql.count('DELETE FROM event_occurrences WHERE event_id ='), len(self.plan['events']))
         multi = {e['key']: len(e['occurrences']) for e in self.plan['events'] if len(e['occurrences']) > 1}
         self.assertEqual(multi, {'kino-plenerowe-cykl-warszawa': 4, 'spektakl-seria-warszawa': 3,
-                                 'festiwal-jedzenia-dwa-weekendy-warszawa': 4, 'spacer-kazimierz-terminy-krakow': 3})
+                                 'festiwal-jedzenia-cztery-dni-warszawa': 4, 'spacer-kazimierz-terminy-krakow': 3})
         self.assertEqual(expected, len(self.plan['events']) + sum(n - 1 for n in multi.values()))
         self.assertIn("'occurrences', (SELECT count(*) FROM event_occurrences", sql)
 
@@ -400,6 +400,22 @@ class SqlPlanTest(unittest.TestCase):
         cinema = next(e for e in self.plan['events'] if e['key'] == 'kino-plenerowe-cykl-warszawa')
         self.assertEqual([se.local_iso(s) for s, _ in cinema['occurrences']],
                          ['2026-12-02T21:00', '2026-12-09T21:00', '2026-12-16T21:00', '2026-12-23T21:00'])
+
+    def test_food_festival_uses_day_offsets_only_and_its_dates_match_the_description(self):
+        item = next(e for e in self.dataset['events'] if e['key'] == 'festiwal-jedzenia-cztery-dni-warszawa')
+        schedules = [item['schedule'], *item['additionalSchedules']]
+        # One kind of schedule only: mixing a weekday with day offsets made the dates depend on the day of the run.
+        self.assertTrue(all(set(s) == {'dayOffset', 'time', 'durationMinutes'} for s in schedules), schedules)
+        self.assertEqual([s['dayOffset'] for s in schedules], [6, 7, 13, 14])
+        # The text says: two days in a row, and two more a week later.
+        self.assertIn('dwa dni festiwalowe pod rząd', item['description']['pl'])
+        self.assertIn('two festival days in a row', item['description']['en'])
+        for run in (utc(2026, 11, 30, 8), utc(2026, 12, 5, 8), utc(2026, 12, 6, 8)):
+            plan = se.build_plan(self.dataset, run)
+            festival = next(e for e in plan['events'] if e['key'] == item['key'])
+            today = se.run_day(run, festival['occurrences'][0][0].tzinfo)
+            days = [(start.date() - today).days for start, _ in festival['occurrences']]
+            self.assertEqual(days, [6, 7, 13, 14], run)
 
     def test_additional_schedules_are_validated_and_start_must_be_future(self):
         broken = copy.deepcopy(self.dataset)
@@ -430,7 +446,7 @@ class SqlPlanTest(unittest.TestCase):
         self.assertEqual(len(cat['events']['spektakl-seria-warszawa']['occurrences']), 3)
         self.assertEqual(len(cat['events']['bieg-parkowy']['occurrences']), 1)
         self.assertEqual(cat['scenarios']['multi-occurrence']['eventKeys'], sorted(
-            ['kino-plenerowe-cykl-warszawa', 'spektakl-seria-warszawa', 'festiwal-jedzenia-dwa-weekendy-warszawa',
+            ['kino-plenerowe-cykl-warszawa', 'spektakl-seria-warszawa', 'festiwal-jedzenia-cztery-dni-warszawa',
              'spacer-kazimierz-terminy-krakow']))
 
     def test_sql_differs_only_by_dates_between_runs(self):

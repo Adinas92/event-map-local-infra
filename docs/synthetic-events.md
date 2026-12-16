@@ -28,7 +28,7 @@ jest idempotentny. Kolumny `events.start_date` i `events.end_date` to obwiednia:
 wierszy terminów z planem, a katalog dla e2e ma w każdym wydarzeniu listę `occurrences` (`start`, `end`).
 
 Cztery wydarzenia scenariusza `multi-occurrence` mają kilka terminów: cykl kina plenerowego (4 terminy, co tydzień), spektakl
-na trzy wieczory z rzędu, festiwal na dwa weekendy (4 dni) i spacer w trzy poranki w Krakowie. Używają istniejących zdjęć
+na trzy wieczory z rzędu, festiwal z czterema dniami w dwóch tygodniach (dni 6, 7, 13 i 14 od dnia uruchomienia, wszystkie przez `dayOffset`) i spacer w trzy poranki w Krakowie. Używają istniejących zdjęć
 z Wikimedia Commons. Indeks wypełniany workerem (`--index worker`) widzi tylko początek obwiedni: terminy do Qdrant przekazuje
 projekcja NTY (`--index projection`).
 
