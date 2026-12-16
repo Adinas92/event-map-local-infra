@@ -179,7 +179,7 @@ Katalog `oauth-local/` należy do kontenera `oauth-local` (ADR 0025) i jest
 montowany tylko do odczytu. `signing_key.pem` to klucz RSA podpisu tokenów
 LOCAL, tworzony raz przez `make secrets-init` (OpenSSL). `clients.json` jest
 pochodną plików klientów serwisów (`next-to-you/NTY_EVENTMAP_AI_OAUTH_*`,
-`next-to-you/NTY_EVENT_IMAGE_GENERATION_OAUTH_*`, `event-ai/NTY_MCP_OAUTH_*`, `event-ai/NTY_INGESTION_OAUTH_*`): zawiera `client_id`, skrót SHA-256 sekretu,
+`next-to-you/NTY_EVENT_IMAGE_GENERATION_OAUTH_*`, `next-to-you/NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_*`, `event-ai/NTY_MCP_OAUTH_*`, `event-ai/NTY_INGESTION_OAUTH_*`): zawiera `client_id`, skrót SHA-256 sekretu,
 audience i scope, bez sekretu w jawnej postaci. Klientów można ustawić tak
 samo jak w DEV albo zostawić wartości wygenerowane przez `make secrets-init`.
 
@@ -206,6 +206,19 @@ wyszukiwania nie otwiera generowania i odwrotnie. Zmienne `NTY_EVENT_IMAGE_GENER
 `compose.deterministic-ai.yaml` (razem z `IMAGE_PROVIDER=scripted` w `event-ai`). Po aktualizacji repo
 uruchom raz `make secrets-init`: bez plików tego klienta `make secrets-check PROFILE=full-ai` zgłasza
 `MISSING next-to-you/NTY_EVENT_IMAGE_GENERATION_OAUTH_CLIENT_*`.
+
+Klient `next-to-you/NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_*` obsługuje streszczanie historii czatu (R19:
+`next-to-you` → `event-ai`, `POST /api/internal/ai-chat/summaries`, audience `https://event-map-ai/api`,
+jedyny scope `ai-chat.summarize`; `event-ai` wymaga go przez `EVENT_AI_AUTH_AI_CHAT_SUMMARY_SCOPE`). Jest osobny od
+klientów wyszukiwania i generowania obrazu, więc żaden z tych tokenów nie otwiera streszczeń i odwrotnie. Zmienne
+`NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_TOKEN_URL`, `..._AUDIENCE`, `..._SCOPE` oraz `..._BASE_URL` ustawia `compose.yaml`.
+Flaga `NTY_AI_CHAT_HISTORY_SUMMARY_ENABLED` jest domyślnie `false`; na LOCAL włączasz ją zmienną procesu albo wpisem w `.env`
+(razem z progami `NTY_AI_CHAT_HISTORY_SUMMARY_THRESHOLD_MESSAGES` i `..._BATCH_MESSAGES`, domyślnie 100 i 50 jak w aplikacji;
+do smoke ustaw mniejsze, np. 6 i 4), bez edycji `compose.yaml`. Streszczanie wymaga też działającego dostawcy LLM w `event-ai`
+(tryb deterministyczny nie ma skryptu dla streszczeń). Po aktualizacji repo uruchom raz `make secrets-init`: bez plików tego klienta
+`make secrets-check PROFILE=full-ai` zgłasza `MISSING next-to-you/NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_CLIENT_*`. Na DEV i PROD
+te same dwie pozycje (identyfikator i sekret) wpisuje operator do OCI secrets i przekazuje przez katalog sekretów `next-to-you`,
+jak pozostałe klienty OAuth; nie ma ich w repozytorium.
 
 - Po zmianie pliku klienta uruchom `make secrets-init` i zrestartuj serwis,
   który go używa (`next-to-you` albo `event-ai` czytają poświadczenia przy

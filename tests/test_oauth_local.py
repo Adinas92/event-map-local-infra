@@ -133,6 +133,21 @@ class RegistryTest(SecretsRootMixin, unittest.TestCase):
         self.assertIn("next-to-you/NTY_EVENT_IMAGE_GENERATION_OAUTH_CLIENT_SECRET", result.stdout)
         self.assertNotIn("synthetic-rotated-image-secret", result.stdout)
 
+    def test_check_names_missing_chat_summary_client_without_values(self):
+        # R19: streszczanie historii czatu ma własnego klienta next-to-you; brak pliku daje nazwę pozycji.
+        self.run_registry("sync")
+        (self.root / "next-to-you/NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_CLIENT_SECRET").unlink()
+        result = self.run_registry("check")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("MISSING next-to-you/NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_CLIENT_SECRET", result.stdout)
+        self.run_registry("sync")
+        self.assertEqual(self.run_registry("check").returncode, 0)
+        self.write("next-to-you/NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_CLIENT_SECRET", "synthetic-rotated-summary-secret")
+        result = self.run_registry("check")
+        self.assertIn("MISMATCH", result.stdout)
+        self.assertIn("next-to-you/NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_CLIENT_SECRET", result.stdout)
+        self.assertNotIn("synthetic-rotated-summary-secret", result.stdout)
+
     def test_check_names_missing_ingest_client_without_values(self):
         # R9: ingest event-ai -> next-to-you ma własnego klienta; brak pliku daje nazwę pozycji.
         self.run_registry("sync")
@@ -160,6 +175,7 @@ class RegistryTest(SecretsRootMixin, unittest.TestCase):
         # po init brakuje tylko klucza dostawcy LLM.
         self.assertNotIn("NTY_MCP_OAUTH", result.stdout)
         self.assertNotIn("NTY_EVENT_IMAGE_GENERATION", result.stdout)
+        self.assertNotIn("NTY_AI_CHAT_HISTORY_SUMMARY", result.stdout)
         self.assertNotIn("MISMATCH", result.stdout)
         self.assertIn("MISSING ai-provider", result.stdout)
 
@@ -272,6 +288,45 @@ class IssuerTest(SecretsRootMixin, unittest.TestCase):
         with self.assertRaises(issuer.TokenError) as raised:
             issuer.authorize(self.clients, self.params(scope="event-image.generate"))
         self.assertEqual((raised.exception.status, raised.exception.error), (400, "invalid_scope"))
+
+    def summary_params(self, **overrides):
+        entry = next(c for c in json.loads((self.config / "clients.json").read_text())["clients"]
+                     if c["client_id_name"] == "next-to-you/NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_CLIENT_ID")
+        base = {"grant_type": "client_credentials", "client_id": entry["client_id"],
+                "client_secret": (self.root / "next-to-you/NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_CLIENT_SECRET").read_text(),
+                "audience": "https://event-map-ai/api", "scope": "ai-chat.summarize"}
+        return {**base, **overrides}
+
+    def test_chat_summary_client_gets_only_summarize_scope_for_event_ai_audience(self):
+        client, scopes = issuer.authorize(self.clients, self.summary_params())
+        token = issuer.issue_token(self.key, ISSUER, client, scopes, now=1_000)
+        claims = verify(token, self.key.jwk(), ISSUER, "https://event-map-ai/api")
+        self.assertIsNotNone(claims)
+        self.assertEqual(claims["scope"], "ai-chat.summarize")
+        _, default_scopes = issuer.authorize(self.clients, self.summary_params(scope=""))
+        self.assertEqual(default_scopes, ("ai-chat.summarize",))
+
+    def test_chat_summary_client_is_limited_to_its_audience_scope_and_secret(self):
+        cases = [
+            (self.summary_params(audience="https://next-to-you/api"), 403, "access_denied"),
+            (self.summary_params(scope="ai:event-search"), 400, "invalid_scope"),
+            (self.summary_params(scope="event-data.search-project"), 400, "invalid_scope"),
+            (self.summary_params(scope="event-image.generate"), 400, "invalid_scope"),
+            (self.summary_params(scope="ai-chat.summarize ai:event-search"), 400, "invalid_scope"),
+            (self.summary_params(client_secret="wrong"), 401, "invalid_client"),  # pragma: allowlist secret -- synthetic test credential
+        ]
+        for params, status, error in cases:
+            with self.subTest(error=error, scope=params["scope"], audience=params["audience"]):
+                with self.assertRaises(issuer.TokenError) as raised:
+                    issuer.authorize(self.clients, params)
+                self.assertEqual((raised.exception.status, raised.exception.error), (status, error))
+
+    def test_other_clients_cannot_request_summarize_scope(self):
+        for params in (self.params(scope="ai-chat.summarize"), self.image_params(scope="ai-chat.summarize")):
+            with self.subTest(client_id=params["client_id"]):
+                with self.assertRaises(issuer.TokenError) as raised:
+                    issuer.authorize(self.clients, params)
+                self.assertEqual((raised.exception.status, raised.exception.error), (400, "invalid_scope"))
 
     def test_ingest_client_is_limited_to_its_audience_scope_and_secret(self):
         cases = [
@@ -402,6 +457,9 @@ class ComposeContractTest(unittest.TestCase):
         self.assertIn("NTY_EVENT_IMAGE_GENERATION_OAUTH_SCOPE: event-image.generate", compose)
         self.assertIn("EVENT_AI_AUTH_EVENT_IMAGE_SCOPE: event-image.generate", compose)
         self.assertIn("NTY_EVENT_IMAGE_GENERATION_OAUTH_AUDIENCE: https://event-map-ai/api", compose)
+        self.assertIn("NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_SCOPE: ai-chat.summarize", compose)
+        self.assertIn("EVENT_AI_AUTH_AI_CHAT_SUMMARY_SCOPE: ai-chat.summarize", compose)
+        self.assertIn("NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_AUDIENCE: https://event-map-ai/api", compose)
         for removed in ("VISIBILITY_FILTER_ENABLED", "PROJECTION_ENABLED", "PROJECTION_UPSERT_ENABLED",
                         "PROJECTION_RECONCILIATION_ENABLED", "CANDIDATE_SOURCE_ENABLED"):
             self.assertNotIn(removed, compose)

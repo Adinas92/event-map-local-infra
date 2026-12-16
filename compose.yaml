@@ -138,6 +138,8 @@ services:
       EVENT_AI_AUTH_SEARCH_PROJECTION_READ_SCOPE: event-data.search-projection-read
       # R17 (generowanie zdjęcia wydarzenia): jedyny scope trasy /api/internal/event-images/generations.
       EVENT_AI_AUTH_EVENT_IMAGE_SCOPE: event-image.generate
+      # R19 (streszczanie historii czatu): jedyny scope trasy /api/internal/ai-chat/summaries.
+      EVENT_AI_AUTH_AI_CHAT_SUMMARY_SCOPE: ai-chat.summarize
       NTY_MCP_OAUTH_TOKEN_URL: http://oauth-local:9400/oauth/token
       NTY_MCP_OAUTH_AUDIENCE: https://next-to-you/api
       NTY_MCP_OAUTH_SCOPE: events:search
@@ -220,6 +222,16 @@ services:
       NTY_EVENT_IMAGE_GENERATION_OAUTH_TOKEN_URL: http://oauth-local:9400/oauth/token
       NTY_EVENT_IMAGE_GENERATION_OAUTH_AUDIENCE: https://event-map-ai/api
       NTY_EVENT_IMAGE_GENERATION_OAUTH_SCOPE: event-image.generate
+      # R19 (streszczanie historii czatu, EM-465): osobny klient (pliki NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_CLIENT_ID/SECRET w
+      # katalogu sekretów next-to-you) i token z jawnym scope trasy streszczeń. Flaga jest domyślnie wyłączona; na LOCAL
+      # włącza ją zmienna procesu albo .env (progi: wartości aplikacji; do smoke daj mniejsze, np. 6 i 4).
+      NTY_AI_CHAT_HISTORY_SUMMARY_ENABLED: ${NTY_AI_CHAT_HISTORY_SUMMARY_ENABLED:-false}
+      NTY_AI_CHAT_HISTORY_SUMMARY_THRESHOLD_MESSAGES: ${NTY_AI_CHAT_HISTORY_SUMMARY_THRESHOLD_MESSAGES:-100}
+      NTY_AI_CHAT_HISTORY_SUMMARY_BATCH_MESSAGES: ${NTY_AI_CHAT_HISTORY_SUMMARY_BATCH_MESSAGES:-50}
+      NTY_AI_CHAT_HISTORY_SUMMARY_BASE_URL: http://event-ai:8000
+      NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_TOKEN_URL: http://oauth-local:9400/oauth/token
+      NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_AUDIENCE: https://event-map-ai/api
+      NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_SCOPE: ai-chat.summarize
       NTY_S2S_ISSUER: http://oauth-local:9400/
       NTY_S2S_JWK_SET_URI: http://oauth-local:9400/.well-known/jwks.json
       NTY_S2S_AUDIENCE: https://next-to-you/api
