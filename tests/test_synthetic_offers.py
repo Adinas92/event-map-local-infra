@@ -174,7 +174,7 @@ class OfferCoverageTest(OffersTestCase):
         areas = self.dataset['areas']
         self.assertEqual(sum(se.in_area(e, areas['pragaCluster']) for e in self.dataset['events']), 3)
         self.assertEqual(sum(se.in_area(e, areas['centerDense']) for e in self.dataset['events']), 8)
-        self.assertEqual(len(self.dataset['events']), 549)
+        self.assertEqual(len(self.dataset['events']), 553)
 
     def test_rejects_missing_warsaw_category(self):
         self.assertRejected('COVERAGE_OFFERS_WARSAW', lambda d: d.update(
@@ -329,7 +329,7 @@ class OfferSqlTest(OffersTestCase):
     def test_offers_do_not_reach_search_index(self):
         request = se.index_request(self.dataset, self.plan)
         raw = json.dumps(request, ensure_ascii=False)
-        self.assertEqual(len(request['events']), 549)
+        self.assertEqual(len(request['events']), 553)
         self.assertNotIn('offers', request)
         self.assertFalse([o['uuid'] for o in self.plan['offers'] if o['uuid'] in raw])
         self.assertFalse([o['source']['brand'] for o in self.plan['offers'] if o['source']['brand'] in raw])
@@ -372,7 +372,7 @@ class OfferCatalogAndSeedTest(OffersTestCase):
     def test_dry_run_reports_offers_without_touching_stack(self):
         args = Namespace(project='event-map-test', dataset=str(se.DATASET_PATH), dry_run=True)
         result, catalog = seed.seed(args, now=utc(2026, 12, 3, 8))
-        self.assertEqual((result['status'], result['events'], result['offers']), ('PLANNED', 549, 13))
+        self.assertEqual((result['status'], result['events'], result['offers']), ('PLANNED', 553, 13))
         self.assertEqual(len(catalog['offers']), 13)
 
     def test_schema_guard_detects_missing_offer_table_and_column(self):

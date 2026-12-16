@@ -1,7 +1,7 @@
 # Syntetyczny zestaw wydarzeń
 
-`bin/seed-synthetic-events` ładuje albo odświeża wersjonowany zestaw 549
-syntetycznych wydarzeń w lokalnym stacku: 49 opisanych ręcznie wydarzeń scenariuszy
+`bin/seed-synthetic-events` ładuje albo odświeża wersjonowany zestaw 553
+syntetycznych wydarzeń w lokalnym stacku: 53 opisanych ręcznie wydarzeń scenariuszy
 i 500 wygenerowanych wydarzeń miesięcznego bloku, oraz 13 fikcyjnych ofert reklamowych.
 Zestaw służy do ręcznych testów oraz do
 przypadków e2e wyszukiwania zwykłego (lista, mapa, filtry) i AI Search. Działa
@@ -17,6 +17,20 @@ adres, współrzędne, plener albo wnętrze. Daty są względne:
 - `weekday` — najbliższy dzień tygodnia ISO (1 = poniedziałek, 6 = sobota) ściśle po
   dniu uruchomienia,
 - `time` — lokalna godzina startu, `durationMinutes` — czas trwania.
+
+### Terminy wydarzenia
+
+Wydarzenie ma od jednego do stu terminów (tabela `event_occurrences` backendu, ADR 0031). `schedule` jest pierwszym terminem,
+a opcjonalne `additionalSchedules` (te same pola co `schedule`: `dayOffset` albo `weekday`, `time`, `durationMinutes`)
+dopisuje kolejne. Seed zapisuje wiersz w `event_occurrences` dla każdego wydarzenia i kasuje go razem z kategoriami, więc ponowny seed
+jest idempotentny. Kolumny `events.start_date` i `events.end_date` to obwiednia: najwcześniejszy start i najpóźniejszy koniec terminów
+(przy jednym terminie wartości tego terminu). Dwa terminy o tym samym starcie liczą się jako jeden. Weryfikacja po zapisie porównuje liczbę
+wierszy terminów z planem, a katalog dla e2e ma w każdym wydarzeniu listę `occurrences` (`start`, `end`).
+
+Cztery wydarzenia scenariusza `multi-occurrence` mają kilka terminów: cykl kina plenerowego (4 terminy, co tydzień), spektakl
+na trzy wieczory z rzędu, festiwal z czterema dniami w dwóch tygodniach (dni 6, 7, 13 i 14 od dnia uruchomienia, wszystkie przez `dayOffset`) i spacer w trzy poranki w Krakowie. Używają istniejących zdjęć
+z Wikimedia Commons. Indeks wypełniany workerem (`--index worker`) widzi tylko początek obwiedni: terminy do Qdrant przekazuje
+projekcja NTY (`--index projection`).
 
 ### Miesięczny blok wydarzeń
 
@@ -141,6 +155,7 @@ Każde wydarzenie ma listę `scenarios`. Plik definiuje też obszary mapy i pust
 | `filter-access` | FREE, PAID i UNKNOWN (brak ceny) | filtr płatności |
 | `filter-date` | w ciągu tygodnia, miesiąca i dalej (45 i 60 dni) | filtr daty |
 | `edge-multiday`, `edge-midnight` | wydarzenia wielodniowe i przez północ | prezentacja dat |
+| `multi-occurrence` | cztery wydarzenia z kilkoma terminami (3 w Warszawie, 1 w Krakowie) | karta z listą terminów, filtry dat i godzin na terminach |
 | `edge-category-outside-filters` | kategorie bez filtra UI (np. CABARET, CARS) | widoczne bez filtra kategorii |
 | `list-map-consistency` | wszystkie wydarzenia w Warszawie (41 rdzenia i 350 bloku) | dłuższa lista zgodna z pinami |
 | `areas.pragaCluster` | dokładnie 3 wydarzenia | zawężenie obszaru mapy |

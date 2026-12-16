@@ -37,6 +37,8 @@ REQUIRED_COLUMNS = {
                   'bubble_data_title', 'bubble_data_description', 'bubble_data_image_url', 'icon_action_jumping',
                   'icon_action_slide', 'label', 'street', 'location_geog'},
     'event_categories': {'event_id', 'category'},
+    # Terminy wydarzenia (ADR 0031); tabelę tworzy migracja backendu, każde wydarzenie dostaje co najmniej jeden wiersz.
+    'event_occurrences': {'event_id', 'start_date', 'end_date'},
     'event_translations': {'event_id', 'language_code', 'name', 'description'},
     'event_source_tags': {'event_id', 'tag'},
     'cities': {'id', 'slug', 'created_at'},
@@ -247,6 +249,7 @@ def seed(args, now=None):
     counts = json.loads(psql(args.engine, pg, se.build_sql(dataset, plan)).splitlines()[-1])
     expected = len(plan['events'])
     if (counts['published'] != expected or counts['distinct'] != counts['rows']
+            or counts['occurrences'] != sum(len(e['occurrences']) for e in plan['events'])
             or not so.counts_ok(counts, plan)):
         raise SeedError('DATABASE_VERIFICATION_FAILED')
     if getattr(args, 'index', 'worker') == 'projection':
