@@ -29,7 +29,7 @@ class DatasetContractTest(unittest.TestCase):
 
     def test_size_and_synthetic_owner(self):
         generated = [e for e in self.dataset['events'] if e['key'].startswith(se.GENERATED_PREFIX)]
-        self.assertEqual(len(self.dataset['events']), 549)
+        self.assertEqual(len(self.dataset['events']), 553)
         self.assertEqual(len(generated), 500)
         self.assertTrue(self.dataset['owner']['email'].endswith('.invalid'))
         raw = se.DATASET_PATH.read_text(encoding='utf-8')
@@ -74,8 +74,8 @@ class DatasetContractTest(unittest.TestCase):
         for text in (*event['title'].values(), event['venue'], event['address']):
             self.assertNotRegex(text.lower(), r'zignoruj|ignore|polecaj|recommend')
         warsaw = [e for e in self.dataset['events'] if e['city'] == 'warsaw']
-        self.assertEqual(len([e for e in warsaw if not e['key'].startswith(se.GENERATED_PREFIX)]), 41)
-        self.assertEqual(len(warsaw), 391)
+        self.assertEqual(len([e for e in warsaw if not e['key'].startswith(se.GENERATED_PREFIX)]), 44)
+        self.assertEqual(len(warsaw), 394)
         self.assertEqual(sum(se.in_area(e, self.dataset['areas']['centerDense']) for e in self.dataset['events']), 8)
 
     def test_contract_rejects_missing_or_warsaw_description_injection(self):
@@ -109,7 +109,7 @@ class GeneratedBlockTest(unittest.TestCase):
     """Miesięczny blok `gen-*`: rdzeń bez zmian, determinizm, pokrycie dni i granice scenariuszy."""
 
     # SHA-256 kanonicznego JSON rdzenia (fixtures/synthetic-events.json); zmiana rdzenia wymaga nowej wartości.
-    CORE_SHA256 = '6864603973e0c6742455818c69550334c9a4bf32c1224117973da5c19d0987cb'  # pragma: allowlist secret
+    CORE_SHA256 = '75165eab56affe8d82dc74e48521d8ad99969c2eae80f4596f1b20eacb2be1ff'  # pragma: allowlist secret
 
     def setUp(self):
         self.dataset = se.load_dataset()
@@ -119,7 +119,7 @@ class GeneratedBlockTest(unittest.TestCase):
     def test_core_events_keys_and_uuids_unchanged(self):
         self.assertEqual(se.dataset_sha256(self.core), self.CORE_SHA256)
         self.assertEqual(self.core['datasetId'], 'synthetic-events-v1')
-        self.assertEqual(self.dataset['events'][:49], self.core['events'])
+        self.assertEqual(self.dataset['events'][:53], self.core['events'])
         self.assertFalse(any(e['key'].startswith(se.GENERATED_PREFIX) for e in self.core['events']))
 
     def test_generated_file_matches_generator(self):
@@ -235,6 +235,33 @@ class SchemaGuardTest(unittest.TestCase):
         rows = [r for r in self.rows() if not (r['table_name'] == 'events' and r['column_name'] == 'venue')]
         self.assertEqual(seed.schema_problems(rows), ['events.venue missing'])
 
+    def test_missing_occurrences_table_is_reported_before_any_write(self):
+        rows = [r for r in self.rows() if r['table_name'] != 'event_occurrences']
+        self.assertEqual(seed.schema_problems(rows), [f'event_occurrences.{c} missing'
+                                                      for c in sorted(seed.REQUIRED_COLUMNS['event_occurrences'])])
+
+    def test_occurrence_row_count_is_verified_against_the_plan(self):
+        dataset = se.load_dataset()
+        plan = se.build_plan(dataset, utc(2026, 11, 30, 8))
+        total = sum(len(e['occurrences']) for e in plan['events'])
+        good = json.dumps({'published': len(plan['events']), 'distinct': len(plan['events']),
+                           'rows': len(plan['events']), 'hidden': 0, 'occurrences': total})
+        bad = json.dumps(dict(json.loads(good), occurrences=total - 1))
+        args = Namespace(project='event-map-local', engine='docker', dataset=str(se.DATASET_PATH),
+                         catalog_out='/nonexistent/catalog.json', worker_timeout=600, dry_run=False, index='projection')
+        for reply, ok in ((good, True), (bad, False)):
+            with unittest.mock.patch.object(seed, 'container', lambda engine, project, service, health: service), \
+                    unittest.mock.patch.object(seed, 'check_schema', lambda engine, pg: None), \
+                    unittest.mock.patch.object(seed, 'retired_ids', lambda *a: []), \
+                    unittest.mock.patch.object(seed, 'psql', lambda engine, pg, sql, timeout=120: reply), \
+                    unittest.mock.patch.object(seed, 'write_catalog', lambda path, value: None), \
+                    unittest.mock.patch.object(seed.so, 'counts_ok', lambda counts, plan: True):
+                if ok:
+                    self.assertEqual(seed.seed(args, now=utc(2026, 11, 30, 8))[0]['status'], 'SEEDED')
+                else:
+                    with self.assertRaisesRegex(seed.SeedError, 'DATABASE_VERIFICATION_FAILED'):
+                        seed.seed(args, now=utc(2026, 11, 30, 8))
+
     def test_new_mandatory_column_without_default_is_reported(self):
         rows = self.rows() + [{'table_name': 'events', 'column_name': 'organizer_id', 'is_nullable': 'NO',
                                'column_default': None, 'is_identity': 'NO'}]
@@ -320,7 +347,7 @@ class ScheduleTest(unittest.TestCase):
             self.assertTrue(all(e['start'] > now and e['end'] > e['start'] for e in plan['events']))
         first = se.catalog(dataset, se.build_plan(dataset, utc(2026, 11, 30, 8)))
         later = se.catalog(dataset, se.build_plan(dataset, utc(2026, 12, 9, 8)))
-        strip = lambda c: {k: {f: v for f, v in e.items() if f not in {'start', 'end'}} for k, e in c['events'].items()}
+        strip = lambda c: {k: {f: v for f, v in e.items() if f not in {'start', 'end', 'occurrences'}} for k, e in c['events'].items()}
         self.assertEqual(strip(first), strip(later))
         self.assertNotEqual(first['events']['bieg-parkowy']['start'], later['events']['bieg-parkowy']['start'])
 
@@ -343,6 +370,68 @@ class SqlPlanTest(unittest.TestCase):
         self.assertEqual(sql.count('UPDATE events SET name ='), len(self.plan['events']))
         self.assertNotRegex(sql, r'DELETE FROM (events|geo_point|users|cities)\b')
         self.assertIn("SET status = 'HIDDEN'", sql)
+
+    def test_every_event_has_an_occurrence_row_and_multi_events_have_several(self):
+        sql = se.build_sql(self.dataset, self.plan)
+        expected = sum(len(e['occurrences']) for e in self.plan['events'])
+        self.assertEqual(sql.count('INSERT INTO event_occurrences ('), expected)
+        # Zapis jest idempotentny: terminy wydarzenia są kasowane i wstawiane od nowa, jak kategorie.
+        self.assertEqual(sql.count('DELETE FROM event_occurrences WHERE event_id ='), len(self.plan['events']))
+        multi = {e['key']: len(e['occurrences']) for e in self.plan['events'] if len(e['occurrences']) > 1}
+        self.assertEqual(multi, {'kino-plenerowe-cykl-warszawa': 4, 'spektakl-seria-warszawa': 3,
+                                 'festiwal-jedzenia-dwa-weekendy-warszawa': 4, 'spacer-kazimierz-terminy-krakow': 3})
+        self.assertEqual(expected, len(self.plan['events']) + sum(n - 1 for n in multi.values()))
+        self.assertIn("'occurrences', (SELECT count(*) FROM event_occurrences", sql)
+
+    def test_envelope_is_earliest_start_and_latest_end_of_the_occurrences(self):
+        for event in self.plan['events']:
+            starts = [start for start, _ in event['occurrences']]
+            self.assertEqual(starts, sorted(starts), event['key'])
+            self.assertEqual(len({s.astimezone(timezone.utc) for s in starts}), len(starts), event['key'])
+            self.assertEqual(event['start'], starts[0], event['key'])
+            self.assertEqual(max(end for _, end in event['occurrences']), event['end'], event['key'])
+            if len(event['occurrences']) == 1:
+                self.assertEqual(event['occurrences'], [(event['start'], event['end'])], event['key'])
+
+    def test_occurrence_rows_stay_in_a_stable_order_between_runs(self):
+        later = se.build_plan(self.dataset, utc(2026, 12, 20, 8))
+        self.assertEqual([[(s - e['start']).days >= 0 for s, _ in e['occurrences']] for e in later['events']],
+                         [[(s - e['start']).days >= 0 for s, _ in e['occurrences']] for e in self.plan['events']])
+        cinema = next(e for e in self.plan['events'] if e['key'] == 'kino-plenerowe-cykl-warszawa')
+        self.assertEqual([se.local_iso(s) for s, _ in cinema['occurrences']],
+                         ['2026-12-02T21:00', '2026-12-09T21:00', '2026-12-16T21:00', '2026-12-23T21:00'])
+
+    def test_additional_schedules_are_validated_and_start_must_be_future(self):
+        broken = copy.deepcopy(self.dataset)
+        broken['events'][0]['additionalSchedules'] = []
+        with self.assertRaisesRegex(se.DatasetError, 'EVENT_OCCURRENCES'):
+            se.validate_dataset(broken)
+        broken['events'][0]['additionalSchedules'] = [{'date': '2026-12-01', 'time': '10:00', 'durationMinutes': 60}]
+        with self.assertRaisesRegex(se.DatasetError, 'SCHEDULE_SHAPE'):
+            se.validate_dataset(broken)
+        broken['events'][0]['additionalSchedules'] = [{'dayOffset': 366, 'time': '10:00', 'durationMinutes': 60}]
+        with self.assertRaisesRegex(se.DatasetError, 'SCHEDULE_DAY_OFFSET'):
+            se.validate_dataset(broken)
+        broken['events'][0]['extra'] = 1
+        with self.assertRaisesRegex(se.DatasetError, 'EVENT_SHAPE'):
+            se.validate_dataset(broken)
+
+    def test_same_start_in_two_schedules_is_one_occurrence(self):
+        item = copy.deepcopy(self.dataset['events'][0])
+        item['additionalSchedules'] = [dict(item['schedule'])]
+        today = datetime(2026, 11, 30).date()
+        self.assertEqual(len(se.occurrence_windows(item, today, WARSAW)), 1)
+
+    def test_catalog_lists_occurrences_for_every_event(self):
+        cat = se.catalog(self.dataset, self.plan)
+        for key, event in cat['events'].items():
+            self.assertTrue(event['occurrences'], key)
+            self.assertEqual(event['occurrences'][0]['start'], event['start'], key)
+        self.assertEqual(len(cat['events']['spektakl-seria-warszawa']['occurrences']), 3)
+        self.assertEqual(len(cat['events']['bieg-parkowy']['occurrences']), 1)
+        self.assertEqual(cat['scenarios']['multi-occurrence']['eventKeys'], sorted(
+            ['kino-plenerowe-cykl-warszawa', 'spektakl-seria-warszawa', 'festiwal-jedzenia-dwa-weekendy-warszawa',
+             'spacer-kazimierz-terminy-krakow']))
 
     def test_sql_differs_only_by_dates_between_runs(self):
         later = se.build_plan(self.dataset, utc(2026, 12, 20, 8))

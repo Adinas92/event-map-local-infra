@@ -37,6 +37,10 @@ UI_CATEGORY_FILTERS = {
 ACCESS = {'FREE', 'PAID', 'UNKNOWN'}
 EVENT_KEYS = {'key', 'image', 'title', 'description', 'categories', 'access', 'price', 'city', 'venue', 'address',
               'latitude', 'longitude', 'outdoor', 'schedule', 'scenarios'}
+# Dodatkowe terminy wydarzenia (ADR 0031): `schedule` jest pierwszym terminem, `additionalSchedules` dopisuje kolejne.
+# Obwiednia (`events.start_date`, `events.end_date`) to najwcześniejszy start i najpóźniejszy koniec terminów.
+OPTIONAL_EVENT_KEYS = {'additionalSchedules'}
+MAX_OCCURRENCES_PER_EVENT = 100
 MAX_IMAGE_BYTES = 600 * 1024
 MAX_EVENT_MINUTES = 7 * 24 * 60
 GENERATED_PREFIX = 'gen-'
@@ -120,7 +124,8 @@ def _validate_schedule(schedule):
 
 
 def _validate_event(event, dataset):
-    require(isinstance(event, dict) and set(event) == EVENT_KEYS, 'EVENT_SHAPE')
+    require(isinstance(event, dict) and set(event) - OPTIONAL_EVENT_KEYS == EVENT_KEYS
+            and set(event) <= EVENT_KEYS | OPTIONAL_EVENT_KEYS, 'EVENT_SHAPE')
     require(isinstance(event['key'], str) and re.fullmatch(r'[a-z0-9]+(-[a-z0-9]+)*', event['key']), 'EVENT_KEY')
     for field in ('title', 'description'):
         value = event[field]
@@ -146,6 +151,11 @@ def _validate_event(event, dataset):
     require(isinstance(event['outdoor'], bool), 'EVENT_OUTDOOR')
     require(isinstance(event['image'], str) and re.fullmatch(r'[a-z0-9]+(-[a-z0-9]+)*', event['image']), 'EVENT_IMAGE')
     _validate_schedule(event['schedule'])
+    if 'additionalSchedules' in event:
+        additional = event['additionalSchedules']
+        require(isinstance(additional, list) and 1 <= len(additional) < MAX_OCCURRENCES_PER_EVENT, 'EVENT_OCCURRENCES')
+        for schedule in additional:
+            _validate_schedule(schedule)
     require(isinstance(event['scenarios'], list) and set(event['scenarios']) <= set(dataset['scenarios']),
             'EVENT_SCENARIOS')
 
@@ -296,16 +306,28 @@ def schedule_window(schedule, today, tz):
     return start, end
 
 
+def occurrence_windows(item, today, tz):
+    """Terminy wydarzenia jako (start, end), rosnąco po starcie, jeden na start; zawsze co najmniej jeden."""
+    windows = {}
+    for schedule in [item['schedule'], *item.get('additionalSchedules', [])]:
+        start, end = schedule_window(schedule, today, tz)
+        windows.setdefault(start.astimezone(timezone.utc), (start, end))
+    return [windows[key] for key in sorted(windows)]
+
+
 def build_plan(dataset, now):
     tz = ZoneInfo(dataset['timezone'])
     today = run_day(now, tz)
     events = []
     for item in dataset['events']:
-        start, end = schedule_window(item['schedule'], today, tz)
-        require(start > now, 'EVENT_NOT_IN_FUTURE')
+        occurrences = occurrence_windows(item, today, tz)
+        require(all(start > now for start, _ in occurrences), 'EVENT_NOT_IN_FUTURE')
+        # Obwiednia jak w agregacie backendu: najwcześniejszy start i najpóźniejszy koniec.
+        start = occurrences[0][0]
+        end = max((end for _, end in occurrences), key=lambda value: value.astimezone(timezone.utc))
         events.append({'key': item['key'], 'uuid': event_uuid(dataset, item['key']),
                        'geoPointUuid': event_uuid(dataset, item['key'], 'geo-point'),
-                       'start': start, 'end': end, 'source': item})
+                       'start': start, 'end': end, 'occurrences': occurrences, 'source': item})
     return {'datasetId': dataset['datasetId'], 'datasetSha256': dataset_sha256(dataset), 'source': dataset['source'],
             'timezone': dataset['timezone'], 'runDay': today.isoformat(), 'seededAt': now.astimezone(timezone.utc),
             'validUntil': min(e['start'] for e in events).astimezone(timezone.utc), 'events': events,
@@ -375,7 +397,9 @@ def build_sql(dataset, plan):
     lines.append(
         "SELECT json_build_object('published', count(*) FILTER (WHERE status = 'PUBLISHED' "
         f"AND uuid IN ({event_ids})), 'distinct', count(DISTINCT uuid), 'rows', count(*), "
-        "'hidden', count(*) FILTER (WHERE status = 'HIDDEN')"
+        "'hidden', count(*) FILTER (WHERE status = 'HIDDEN'), "
+        "'occurrences', (SELECT count(*) FROM event_occurrences o WHERE o.event_id IN (SELECT id FROM events "
+        f"WHERE uuid IN ({event_ids})))"
         f"{_offers().verification_sql(dataset, plan)})::text "
         f"FROM events WHERE user_uuid = {owner_uuid} AND source = {q(source)};")
     # Wydarzenia innych wersji zestawu ukryte powyżej nie liczą się do 'rows'.
@@ -431,12 +455,17 @@ def _event_sql(event, owner_uuid, source):
              update('events', event_values, uid), insert('events', event_values, uid, 'event_id_seq'),
              f"DELETE FROM event_categories WHERE event_id = {event_id};",
              f"DELETE FROM event_translations WHERE event_id = {event_id};",
-             f"DELETE FROM event_source_tags WHERE event_id = {event_id};"]
+             f"DELETE FROM event_source_tags WHERE event_id = {event_id};",
+             f"DELETE FROM event_occurrences WHERE event_id = {event_id};"]
     for category in item['categories']:
         lines.append(f"INSERT INTO event_categories (event_id, category) SELECT {event_id}, {q(category)};")
     for lang, title, desc in (('pl', title_pl, desc_pl), ('en', title_en, desc_en)):
         lines.append(f"INSERT INTO event_translations (event_id, language_code, name, description) "
                      f"SELECT {event_id}, {q(lang)}, {q(title)}, {q(desc)};")
+    # Każde wydarzenie ma co najmniej jeden termin; przy jednym jest on równy obwiedni (`start_date`, `end_date`).
+    for occurrence_start, occurrence_end in event['occurrences']:
+        lines.append(f"INSERT INTO event_occurrences (event_id, start_date, end_date) "
+                     f"SELECT {event_id}, {q(local_iso(occurrence_start))}, {q(local_iso(occurrence_end))};")
     tags = ['synthetic', 'outdoor' if item['outdoor'] else 'indoor']
     for tag in tags:
         lines.append(f"INSERT INTO event_source_tags (event_id, tag) SELECT {event_id}, {q(tag)};")
@@ -471,6 +500,7 @@ def catalog(dataset, plan):
             'latitude': f"{item['latitude']:.4f}", 'longitude': f"{item['longitude']:.4f}",
             'outdoor': item['outdoor'], 'image': item['image'], 'imageUrl': image_url(item),
             'start': local_iso(e['start']), 'end': local_iso(e['end']),
+            'occurrences': [{'start': local_iso(start), 'end': local_iso(end)} for start, end in e['occurrences']],
             'scenarios': item['scenarios'],
         }
     area_members = {name: sorted(k for k, v in zip(events, plan['events']) if in_area(v['source'], area))

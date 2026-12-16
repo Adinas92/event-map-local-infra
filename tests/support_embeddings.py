@@ -304,7 +304,8 @@ class Harness:
             return ''
         self.sql.append(sql)
         count = sql.count('INSERT INTO events (')
-        return json.dumps({'published': count, 'distinct': count, 'rows': count, 'hidden': 0})
+        occurrences = sql.count('INSERT INTO event_occurrences (')
+        return json.dumps({'published': count, 'distinct': count, 'rows': count, 'hidden': 0, 'occurrences': occurrences})
 
     def tool(self, args, *, payload=None, timeout=60, env=None, max_bytes=None, ok_codes=(0,)):
         """`docker exec ... python -c <worker>`: uruchamia worker z lib/ na atrapach i zwraca jego stdout."""
