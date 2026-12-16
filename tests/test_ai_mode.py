@@ -14,6 +14,8 @@ FULL_AI_OAUTH = (
     ("next-to-you", "NTY_EVENTMAP_AI_OAUTH_CLIENT_SECRET"),
     ("next-to-you", "NTY_EVENT_IMAGE_GENERATION_OAUTH_CLIENT_ID"),
     ("next-to-you", "NTY_EVENT_IMAGE_GENERATION_OAUTH_CLIENT_SECRET"),
+    ("next-to-you", "NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_CLIENT_ID"),
+    ("next-to-you", "NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_CLIENT_SECRET"),
     ("event-ai", "NTY_MCP_OAUTH_CLIENT_ID"),
     ("event-ai", "NTY_MCP_OAUTH_CLIENT_SECRET"),
     ("event-ai", "NTY_INGESTION_OAUTH_CLIENT_ID"),
@@ -36,7 +38,7 @@ class IsolatedEnv(unittest.TestCase):
         self.env = {
             key: value for key, value in os.environ.items()
             if not key.startswith(("EVENT_MAP_AI_MODE", "EVENT_MAP_EMBEDDINGS_CACHE_MODE", "EVENT_AI_MODEL_CACHE_VOLUME",
-                                   "LLM_", "COMPOSE_FILE"))
+                                   "LLM_", "COMPOSE_FILE", "NTY_AI_CHAT_HISTORY_SUMMARY"))
         }
         self.env.update(
             EVENT_MAP_SECRETS_DIR=str(self.secrets),
@@ -375,6 +377,35 @@ class ComposeRenderTest(IsolatedEnv):
         block = self.event_ai_block(self.render())
         self.assertNotIn("image-fixtures", block)
         self.assertNotIn("IMAGE_SCRIPTED_FIXTURE_PATH", block)
+
+    def test_chat_summary_client_is_configured_and_flag_is_off_by_default(self):
+        rendered = self.render()
+        nty = self.next_to_you_block(rendered)
+        self.assertIn('NTY_AI_CHAT_HISTORY_SUMMARY_ENABLED: "false"', nty)
+        self.assertIn("NTY_AI_CHAT_HISTORY_SUMMARY_BASE_URL: http://event-ai:8000", nty)
+        self.assertIn("NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_TOKEN_URL: http://oauth-local:9400/oauth/token", nty)
+        self.assertIn("NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_AUDIENCE: https://event-map-ai/api", nty)
+        self.assertIn("NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_SCOPE: ai-chat.summarize", nty)
+        self.assertIn('NTY_AI_CHAT_HISTORY_SUMMARY_THRESHOLD_MESSAGES: "100"', nty)
+        self.assertIn('NTY_AI_CHAT_HISTORY_SUMMARY_BATCH_MESSAGES: "50"', nty)
+        self.assertIn("EVENT_AI_AUTH_AI_CHAT_SUMMARY_SCOPE: ai-chat.summarize", self.event_ai_block(rendered))
+        # Poświadczenia klienta idą wyłącznie plikami z katalogu sekretów, nigdy zmienną Compose.
+        self.assertNotIn("NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_CLIENT", rendered)
+
+    def test_chat_summary_flag_and_thresholds_follow_process_environment(self):
+        nty = self.next_to_you_block(self.render({
+            "NTY_AI_CHAT_HISTORY_SUMMARY_ENABLED": "true",
+            "NTY_AI_CHAT_HISTORY_SUMMARY_THRESHOLD_MESSAGES": "6",
+            "NTY_AI_CHAT_HISTORY_SUMMARY_BATCH_MESSAGES": "4",
+        }))
+        self.assertIn('NTY_AI_CHAT_HISTORY_SUMMARY_ENABLED: "true"', nty)
+        self.assertIn('NTY_AI_CHAT_HISTORY_SUMMARY_THRESHOLD_MESSAGES: "6"', nty)
+        self.assertIn('NTY_AI_CHAT_HISTORY_SUMMARY_BATCH_MESSAGES: "4"', nty)
+
+    def test_chat_summary_flag_stays_off_in_deterministic_mode(self):
+        # Tryb deterministyczny nie ma skryptu dla streszczeń, więc go nie włącza (inaczej niż generowanie obrazu).
+        nty = self.next_to_you_block(self.render({"EVENT_MAP_AI_MODE": "deterministic"}))
+        self.assertIn('NTY_AI_CHAT_HISTORY_SUMMARY_ENABLED: "false"', nty)
 
     def test_off_mode_keeps_image_generation_disabled(self):
         nty = self.next_to_you_block(self.render({"EVENT_MAP_AI_MODE": "off"}))

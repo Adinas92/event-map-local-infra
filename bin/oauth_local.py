@@ -40,6 +40,15 @@ CLIENTS = (
         "scopes": ["event-image.generate"],
     },
     {
+        # R19 (streszczanie historii czatu): osobny klient next-to-you -> event-ai z jedynym scope trasy streszczeń,
+        # żeby token streszczenia nie niósł scope wyszukiwania, projekcji ani generowania obrazu (i odwrotnie).
+        "service": "next-to-you",
+        "client_id_name": "NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_CLIENT_ID",
+        "secret_name": "NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_CLIENT_SECRET",  # pragma: allowlist secret -- name of a secret file, not a value
+        "audience": "https://event-map-ai/api",
+        "scopes": ["ai-chat.summarize"],
+    },
+    {
         "service": "event-ai",
         "client_id_name": "NTY_MCP_OAUTH_CLIENT_ID",
         "secret_name": "NTY_MCP_OAUTH_CLIENT_SECRET",  # pragma: allowlist secret -- name of a secret file, not a value
