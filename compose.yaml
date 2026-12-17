@@ -223,9 +223,8 @@ services:
       NTY_EVENT_IMAGE_GENERATION_OAUTH_AUDIENCE: https://event-map-ai/api
       NTY_EVENT_IMAGE_GENERATION_OAUTH_SCOPE: event-image.generate
       # R19 (streszczanie historii czatu, EM-465): osobny klient (pliki NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_CLIENT_ID/SECRET w
-      # katalogu sekretów next-to-you) i token z jawnym scope trasy streszczeń. Flaga jest domyślnie wyłączona; na LOCAL
-      # włącza ją zmienna procesu albo .env (progi: wartości aplikacji; do smoke daj mniejsze, np. 6 i 4).
-      NTY_AI_CHAT_HISTORY_SUMMARY_ENABLED: ${NTY_AI_CHAT_HISTORY_SUMMARY_ENABLED:-false}
+      # katalogu sekretów next-to-you) i token z jawnym scope trasy streszczeń. Streszczanie jest zawsze włączone w aplikacji;
+      # progi ustawia zmienna procesu albo .env (wartości aplikacji; do smoke daj mniejsze, np. 6 i 4).
       NTY_AI_CHAT_HISTORY_SUMMARY_THRESHOLD_MESSAGES: ${NTY_AI_CHAT_HISTORY_SUMMARY_THRESHOLD_MESSAGES:-100}
       NTY_AI_CHAT_HISTORY_SUMMARY_BATCH_MESSAGES: ${NTY_AI_CHAT_HISTORY_SUMMARY_BATCH_MESSAGES:-50}
       NTY_AI_CHAT_HISTORY_SUMMARY_BASE_URL: http://event-ai:8000
