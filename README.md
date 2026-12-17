@@ -150,8 +150,8 @@ muszą być w bundle LOCAL.
 
 Streszczanie historii czatu (R19, scope `ai-chat.summarize`) ma własnego klienta `next-to-you`
 (`NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_CLIENT_ID` i `_SECRET`), więc po aktualizacji repo uruchom raz `make secrets-init`.
-Flaga `NTY_AI_CHAT_HISTORY_SUMMARY_ENABLED` jest domyślnie `false`; na LOCAL włącz ją zmienną procesu albo wpisem w `.env`
-(progi `NTY_AI_CHAT_HISTORY_SUMMARY_THRESHOLD_MESSAGES` i `..._BATCH_MESSAGES`, do smoke np. 6 i 4). Szczegóły: [docs/secrets.md](docs/secrets.md).
+Streszczanie jest zawsze włączone w aplikacji; progi ustaw zmienną procesu albo wpisem w `.env`
+(`NTY_AI_CHAT_HISTORY_SUMMARY_THRESHOLD_MESSAGES` i `..._BATCH_MESSAGES`, do smoke np. 6 i 4). Szczegóły: [docs/secrets.md](docs/secrets.md).
 
 ### Profil deterministyczny AI (LOCAL)
 

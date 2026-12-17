@@ -212,9 +212,9 @@ Klient `next-to-you/NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_*` obsługuje streszczanie
 jedyny scope `ai-chat.summarize`; `event-ai` wymaga go przez `EVENT_AI_AUTH_AI_CHAT_SUMMARY_SCOPE`). Jest osobny od
 klientów wyszukiwania i generowania obrazu, więc żaden z tych tokenów nie otwiera streszczeń i odwrotnie. Zmienne
 `NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_TOKEN_URL`, `..._AUDIENCE`, `..._SCOPE` oraz `..._BASE_URL` ustawia `compose.yaml`.
-Flaga `NTY_AI_CHAT_HISTORY_SUMMARY_ENABLED` jest domyślnie `false`; na LOCAL włączasz ją zmienną procesu albo wpisem w `.env`
-(razem z progami `NTY_AI_CHAT_HISTORY_SUMMARY_THRESHOLD_MESSAGES` i `..._BATCH_MESSAGES`, domyślnie 100 i 50 jak w aplikacji;
-do smoke ustaw mniejsze, np. 6 i 4), bez edycji `compose.yaml`. Streszczanie wymaga też działającego dostawcy LLM w `event-ai`
+Streszczanie jest zawsze włączone w aplikacji (bez flagi). Progi `NTY_AI_CHAT_HISTORY_SUMMARY_THRESHOLD_MESSAGES` i `..._BATCH_MESSAGES`
+(domyślnie 100 i 50 jak w aplikacji; do smoke ustaw mniejsze, np. 6 i 4) zmieniasz na LOCAL zmienną procesu albo wpisem w `.env`,
+bez edycji `compose.yaml`. Streszczanie wymaga też działającego dostawcy LLM w `event-ai`
 (tryb deterministyczny nie ma skryptu dla streszczeń). Po aktualizacji repo uruchom raz `make secrets-init`: bez plików tego klienta
 `make secrets-check PROFILE=full-ai` zgłasza `MISSING next-to-you/NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_CLIENT_*`. Na DEV i PROD
 te same dwie pozycje (identyfikator i sekret) wpisuje operator do OCI secrets i przekazuje przez katalog sekretów `next-to-you`,
