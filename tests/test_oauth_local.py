@@ -297,7 +297,7 @@ class IssuerTest(SecretsRootMixin, unittest.TestCase):
                 "audience": "https://event-map-ai/api", "scope": "ai-chat.summarize"}
         return {**base, **overrides}
 
-    def test_chat_summary_client_gets_only_summarize_scope_for_event_ai_audience(self):
+    def test_chat_summary_client_gets_its_two_event_ai_scopes_by_default(self):
         client, scopes = issuer.authorize(self.clients, self.summary_params())
         token = issuer.issue_token(self.key, ISSUER, client, scopes, now=1_000)
         claims = verify(token, self.key.jwk(), ISSUER, "https://event-map-ai/api")
