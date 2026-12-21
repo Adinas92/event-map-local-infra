@@ -140,6 +140,8 @@ services:
       EVENT_AI_AUTH_EVENT_IMAGE_SCOPE: event-image.generate
       # R19 (streszczanie historii czatu): jedyny scope trasy /api/internal/ai-chat/summaries.
       EVENT_AI_AUTH_AI_CHAT_SUMMARY_SCOPE: ai-chat.summarize
+      # R20 (codzienny przegląd Evi, EM-555): jedyny scope trasy /api/internal/evi/daily-digests.
+      EVENT_AI_AUTH_EVI_DAILY_DIGEST_SCOPE: evi.daily-digest
       NTY_MCP_OAUTH_TOKEN_URL: http://oauth-local:9400/oauth/token
       NTY_MCP_OAUTH_AUDIENCE: https://next-to-you/api
       NTY_MCP_OAUTH_SCOPE: events:search
@@ -231,6 +233,17 @@ services:
       NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_TOKEN_URL: http://oauth-local:9400/oauth/token
       NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_AUDIENCE: https://event-map-ai/api
       NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_SCOPE: ai-chat.summarize
+      # R20 (codzienny przegląd Evi, EM-555): klient reużywa id i sekretu R19 (ten sam klient OAuth, scope evi.daily-digest).
+      # Wyłączony domyślnie; okno i cron do nadpisania z env hosta na czas smoke.
+      NTY_EVI_DAILY_ENABLED: ${NTY_EVI_DAILY_ENABLED:-true}
+      NTY_EVI_DAILY_BASE_URL: http://event-ai:8000
+      NTY_EVI_DAILY_OAUTH_TOKEN_URL: http://oauth-local:9400/oauth/token
+      NTY_EVI_DAILY_OAUTH_AUDIENCE: https://event-map-ai/api
+      NTY_EVI_DAILY_OAUTH_SCOPE: evi.daily-digest
+      NTY_EVI_DAILY_SWEEP_CRON: ${NTY_EVI_DAILY_SWEEP_CRON:-0 */10 * * * *}
+      NTY_EVI_DAILY_WINDOW_START: ${NTY_EVI_DAILY_WINDOW_START:-06:00}
+      NTY_EVI_DAILY_WINDOW_END: ${NTY_EVI_DAILY_WINDOW_END:-08:00}
+      NTY_EVI_DAILY_WINDOW_GRACE_MINUTES: ${NTY_EVI_DAILY_WINDOW_GRACE_MINUTES:-10}
       NTY_S2S_ISSUER: http://oauth-local:9400/
       NTY_S2S_JWK_SET_URI: http://oauth-local:9400/.well-known/jwks.json
       NTY_S2S_AUDIENCE: https://next-to-you/api

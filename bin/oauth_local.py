@@ -42,11 +42,12 @@ CLIENTS = (
     {
         # R19 (streszczanie historii czatu): osobny klient next-to-you -> event-ai z jedynym scope trasy streszczeń,
         # żeby token streszczenia nie niósł scope wyszukiwania, projekcji ani generowania obrazu (i odwrotnie).
+        # R20 (codzienny przegląd Evi, EM-555) używa tego samego klienta i drugiego scope, evi.daily-digest.
         "service": "next-to-you",
         "client_id_name": "NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_CLIENT_ID",
         "secret_name": "NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_CLIENT_SECRET",  # pragma: allowlist secret -- name of a secret file, not a value
         "audience": "https://event-map-ai/api",
-        "scopes": ["ai-chat.summarize"],
+        "scopes": ["ai-chat.summarize", "evi.daily-digest"],
     },
     {
         "service": "event-ai",

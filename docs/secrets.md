@@ -209,8 +209,10 @@ uruchom raz `make secrets-init`: bez plików tego klienta `make secrets-check PR
 
 Klient `next-to-you/NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_*` obsługuje streszczanie historii czatu (R19:
 `next-to-you` → `event-ai`, `POST /api/internal/ai-chat/summaries`, audience `https://event-map-ai/api`,
-jedyny scope `ai-chat.summarize`; `event-ai` wymaga go przez `EVENT_AI_AUTH_AI_CHAT_SUMMARY_SCOPE`). Jest osobny od
-klientów wyszukiwania i generowania obrazu, więc żaden z tych tokenów nie otwiera streszczeń i odwrotnie. Zmienne
+scope `ai-chat.summarize`; `event-ai` wymaga go przez `EVENT_AI_AUTH_AI_CHAT_SUMMARY_SCOPE`). Ten sam klient ma też scope
+`evi.daily-digest` dla dziennego przeglądu Evi (R20, `POST /api/internal/evi/daily-digests`; `event-ai` wymaga go przez
+`EVENT_AI_AUTH_EVI_DAILY_DIGEST_SCOPE`); compose podaje każdemu żądaniu tokenu jawny, wąski scope. Jest osobny od
+klientów wyszukiwania i generowania obrazu, więc żaden z tych tokenów nie otwiera streszczeń ani przeglądu i odwrotnie. Zmienne
 `NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_TOKEN_URL`, `..._AUDIENCE`, `..._SCOPE` oraz `..._BASE_URL` ustawia `compose.yaml`.
 Streszczanie jest zawsze włączone w aplikacji (bez flagi). Progi `NTY_AI_CHAT_HISTORY_SUMMARY_THRESHOLD_MESSAGES` i `..._BATCH_MESSAGES`
 (domyślnie 100 i 50 jak w aplikacji; do smoke ustaw mniejsze, np. 6 i 4) zmieniasz na LOCAL zmienną procesu albo wpisem w `.env`,

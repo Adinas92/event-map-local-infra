@@ -297,14 +297,21 @@ class IssuerTest(SecretsRootMixin, unittest.TestCase):
                 "audience": "https://event-map-ai/api", "scope": "ai-chat.summarize"}
         return {**base, **overrides}
 
-    def test_chat_summary_client_gets_only_summarize_scope_for_event_ai_audience(self):
+    def test_chat_summary_client_gets_its_two_event_ai_scopes_by_default(self):
         client, scopes = issuer.authorize(self.clients, self.summary_params())
         token = issuer.issue_token(self.key, ISSUER, client, scopes, now=1_000)
         claims = verify(token, self.key.jwk(), ISSUER, "https://event-map-ai/api")
         self.assertIsNotNone(claims)
         self.assertEqual(claims["scope"], "ai-chat.summarize")
         _, default_scopes = issuer.authorize(self.clients, self.summary_params(scope=""))
-        self.assertEqual(default_scopes, ("ai-chat.summarize",))
+        self.assertEqual(default_scopes, ("ai-chat.summarize", "evi.daily-digest"))
+
+    def test_chat_summary_client_gets_daily_digest_scope_for_r20(self):
+        client, scopes = issuer.authorize(self.clients, self.summary_params(scope="evi.daily-digest"))
+        token = issuer.issue_token(self.key, ISSUER, client, scopes, now=1_000)
+        claims = verify(token, self.key.jwk(), ISSUER, "https://event-map-ai/api")
+        self.assertIsNotNone(claims)
+        self.assertEqual(claims["scope"], "evi.daily-digest")
 
     def test_chat_summary_client_is_limited_to_its_audience_scope_and_secret(self):
         cases = [
@@ -459,6 +466,9 @@ class ComposeContractTest(unittest.TestCase):
         self.assertIn("NTY_EVENT_IMAGE_GENERATION_OAUTH_AUDIENCE: https://event-map-ai/api", compose)
         self.assertIn("NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_SCOPE: ai-chat.summarize", compose)
         self.assertIn("EVENT_AI_AUTH_AI_CHAT_SUMMARY_SCOPE: ai-chat.summarize", compose)
+        self.assertIn("EVENT_AI_AUTH_EVI_DAILY_DIGEST_SCOPE: evi.daily-digest", compose)
+        self.assertIn("NTY_EVI_DAILY_OAUTH_SCOPE: evi.daily-digest", compose)
+        self.assertIn("NTY_EVI_DAILY_ENABLED: ${NTY_EVI_DAILY_ENABLED:-true}", compose)
         self.assertIn("NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_AUDIENCE: https://event-map-ai/api", compose)
         for removed in ("VISIBILITY_FILTER_ENABLED", "PROJECTION_ENABLED", "PROJECTION_UPSERT_ENABLED",
                         "PROJECTION_RECONCILIATION_ENABLED", "CANDIDATE_SOURCE_ENABLED"):
