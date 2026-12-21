@@ -148,7 +148,7 @@ odrzucony sekret — log `oauth-local` z nazwą pliku klienta. Nakładka
 `compose.oci.yaml` usuwa te ustawienia; w trybie OCI parametry OAuth LOCAL
 muszą być w bundle LOCAL.
 
-Streszczanie historii czatu (R19, scope `ai-chat.summarize`) i dzienny przegląd Evi (R20, scope `evi.daily-digest`, flaga `NTY_EVI_DAILY_ENABLED`, domyślnie `false`) mają wspólnego klienta `next-to-you`
+Streszczanie historii czatu (R19, scope `ai-chat.summarize`) i dzienny przegląd Evi (R20, scope `evi.daily-digest`, flaga `NTY_EVI_DAILY_ENABLED`, lokalnie domyślnie `true`; na DEV i wyżej decyzja środowiskowa) mają wspólnego klienta `next-to-you`
 (`NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_CLIENT_ID` i `_SECRET`), więc po aktualizacji repo uruchom raz `make secrets-init`.
 Streszczanie jest zawsze włączone w aplikacji; progi ustaw zmienną procesu albo wpisem w `.env`
 (`NTY_AI_CHAT_HISTORY_SUMMARY_THRESHOLD_MESSAGES` i `..._BATCH_MESSAGES`, do smoke np. 6 i 4). Szczegóły: [docs/secrets.md](docs/secrets.md).

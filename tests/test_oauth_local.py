@@ -468,7 +468,7 @@ class ComposeContractTest(unittest.TestCase):
         self.assertIn("EVENT_AI_AUTH_AI_CHAT_SUMMARY_SCOPE: ai-chat.summarize", compose)
         self.assertIn("EVENT_AI_AUTH_EVI_DAILY_DIGEST_SCOPE: evi.daily-digest", compose)
         self.assertIn("NTY_EVI_DAILY_OAUTH_SCOPE: evi.daily-digest", compose)
-        self.assertIn("NTY_EVI_DAILY_ENABLED: ${NTY_EVI_DAILY_ENABLED:-false}", compose)
+        self.assertIn("NTY_EVI_DAILY_ENABLED: ${NTY_EVI_DAILY_ENABLED:-true}", compose)
         self.assertIn("NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_AUDIENCE: https://event-map-ai/api", compose)
         for removed in ("VISIBILITY_FILTER_ENABLED", "PROJECTION_ENABLED", "PROJECTION_UPSERT_ENABLED",
                         "PROJECTION_RECONCILIATION_ENABLED", "CANDIDATE_SOURCE_ENABLED"):

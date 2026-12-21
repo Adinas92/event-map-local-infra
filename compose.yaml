@@ -235,7 +235,7 @@ services:
       NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_SCOPE: ai-chat.summarize
       # R20 (codzienny przegląd Evi, EM-555): klient reużywa id i sekretu R19 (ten sam klient OAuth, scope evi.daily-digest).
       # Wyłączony domyślnie; okno i cron do nadpisania z env hosta na czas smoke.
-      NTY_EVI_DAILY_ENABLED: ${NTY_EVI_DAILY_ENABLED:-false}
+      NTY_EVI_DAILY_ENABLED: ${NTY_EVI_DAILY_ENABLED:-true}
       NTY_EVI_DAILY_BASE_URL: http://event-ai:8000
       NTY_EVI_DAILY_OAUTH_TOKEN_URL: http://oauth-local:9400/oauth/token
       NTY_EVI_DAILY_OAUTH_AUDIENCE: https://event-map-ai/api
