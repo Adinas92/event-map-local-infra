@@ -644,11 +644,10 @@ class WorkerIdempotencyTest(unittest.TestCase):
         self.assertEqual(store.delete(self.worker.candidate_ids(event_id), event_id), {event_id})
         self.assertEqual(client.points, {})
 
-    def execute_with_fakes(self, client, retired=None, price_rule=fake_price_rule, tamper=None):
+    def execute_with_fakes(self, client, retired=None, price_rule=fake_price_rule):
         """`execute` workera z fałszywym `EventService` (jak ingest legacy: punkt bez pól ceny) i fałszywym Qdrant.
 
-        `price_rule=None` odtwarza obraz event-ai bez modułu reguły ceny; `tamper` zmienia payload zapisany przez
-        fałszywy `EventService`. Zwraca `(result, again, dataset)`: wynik pierwszego i drugiego przebiegu.
+        `price_rule=None` odtwarza obraz event-ai bez modułu reguły ceny. Zwraca `(result, again, dataset)`: wynik pierwszego i drugiego przebiegu.
         """
         outer = self
 
@@ -662,7 +661,7 @@ class WorkerIdempotencyTest(unittest.TestCase):
             def index_event(self, event_id, event):
                 # Jak prawdziwy EventService (ADR 0008): punkt dostaje INACTIVE, a worker seeda ma go wymusić na ACTIVE.
                 payload = {'event_id': event_id, 'date': event.event_date.isoformat(), 'visibility': 'INACTIVE'}
-                self.store.upsert(event_id, [0.5], tamper(payload) if tamper else payload)
+                self.store.upsert(event_id, [0.5], payload)
 
         embeddings = types.SimpleNamespace(get_dimension=lambda: 1)
         settings = types.SimpleNamespace(qdrant_collection_events='events', embeddings_provider='voyage', qdrant_vector_size=1,
