@@ -19,6 +19,11 @@ GENERATED_SUFFIX = '-generated.json'
 IMAGES_DIR = ROOT / 'fixtures/images'
 # Ścieżka pod którą UI serwuje zdjęcia zestawu (montowanie w compose.yaml).
 IMAGE_URL_PREFIX = '/images/seed/'
+# Zdjęcia wygenerowane przez AI (wpisy „wygenerowane przez AI” w ATTRIBUTION.md i znacznik XMP
+# DigitalSourceType = trainedAlgorithmicMedia w pliku); seed oznacza ich pochodzenie jako AI_GENERATED.
+AI_GENERATED_IMAGES = frozenset({
+    'ceramics', 'exhibition', 'food-market', 'jazz-indoor', 'kayak', 'puppet-theatre', 'standup'})
+ORIGIN_AI_GENERATED, ORIGIN_UPLOAD = 'AI_GENERATED', 'UPLOAD'
 SEED_NAMESPACE = uuid.UUID('6f6b2d3e-6a43-5c1a-9d1e-120000000120')
 CATEGORIES = {
     'PAINT', 'CITY_TRIP', 'MUSIC', 'CHILDREN_EDUCATION', 'CABARET', 'CLUBBING', 'THEATER', 'CINEMA',
@@ -72,6 +77,11 @@ def _offers():
 
 def image_files(directory=IMAGES_DIR):
     return {p.stem: p for p in Path(directory).glob('*.jpg')}
+
+
+def image_origin(item):
+    """Pochodzenie zdjęcia wydarzenia (kolumny `event_image_origin` i `event_marker_image_origin`)."""
+    return ORIGIN_AI_GENERATED if item['image'] in AI_GENERATED_IMAGES else ORIGIN_UPLOAD
 
 
 def image_url(item):
@@ -415,7 +425,7 @@ def _event_sql(event, owner_uuid, source):
     desc_pl, desc_en = item['description']['pl'], item['description']['en']
     start, end = q(local_iso(event['start'])), q(local_iso(event['end']))
     price = item['price'] or {}
-    image = image_url(item)
+    image, origin = image_url(item), image_origin(item)
     geog = f"ST_SetSRID(ST_MakePoint({lng}, {lat}), 4326)::geography"
     city_id = f"(SELECT id FROM cities WHERE slug = {city})"
     event_id = f"(SELECT id FROM events WHERE uuid = {uid})"
@@ -429,6 +439,7 @@ def _event_sql(event, owner_uuid, source):
     }
     event_values = {
         'name': q(title_pl), 'event_image_url': q(image), 'event_image_filename': q(f"{item['image']}.jpg"),
+        'event_image_origin': q(origin),
         'description_pl': q(desc_pl), 'user_uuid': owner_uuid, 'geo_point_uuid': gid, 'start_date': start,
         'end_date': end, 'venue': q(item['venue']), 'source': q(source), 'status': "'PUBLISHED'",
         'origin_type': "'MANUAL'", 'source_type': "'MANUAL'", 'source_event_id': q(item['key']),
@@ -439,6 +450,7 @@ def _event_sql(event, owner_uuid, source):
         'pricing_min_price': q(price.get('min')), 'pricing_max_price': q(price.get('max')),
         'pricing_currency': q(price.get('currency')), 'event_marker_image_url': q(image),
         'event_marker_image_filename': q(f"{item['image']}.jpg"),
+        'event_marker_image_origin': q(origin),
     }
 
     def update(table, values, key):

@@ -1,6 +1,6 @@
 # Zdjęcia syntetycznego zestawu wydarzeń
 
-Zdjęcia pochodzą z Wikimedia Commons i służą wyłącznie testom oraz ręcznemu przeglądowi.
+Zdjęcia pochodzą z Wikimedia Commons, z wyjątkiem siedmiu plików wygenerowanych przez AI (niżej), i służą wyłącznie testom oraz ręcznemu przeglądowi.
 Dobór i zakres użycia opisuje reguła
 [zasobów z zewnętrznych źródeł](https://github.com/Adinas92/event-map-docs/blob/main/docs/standards/bezpieczenstwo-danych-i-sekretow.md#zasoby-z-zewnętrznych-źródeł)
 w standardzie danych Event Map. Zestaw jest dopuszczony tylko na LOCAL i DEV. Na TEST i PROD
@@ -12,7 +12,17 @@ rozpoznawalnych osób. Widoczne na nich marki produktów i napisy (np. nazwa pro
 (jedna tarcza) i `offer-sport-shop.jpg` (piłka bez etykiety) są wykadrowane do kwadratu i zapisane
 w 640 × 640 px. Na `offer-cafe.jpg` widać w tle dwie osoby z daleka i nieostro, bez możliwości identyfikacji.
 
-Każdy plik to kopia oryginału zmniejszona do 640 px szerokości i zapisana ponownie jako JPEG
+Siedem plików wygenerowano przez AI i podmieniono pod dotychczasowymi nazwami: `jazz-indoor.jpg`,
+`food-market.jpg`, `standup.jpg`, `puppet-theatre.jpg`, `kayak.jpg`, `exhibition.jpg` i `ceramics.jpg`.
+Ich wpis w tabeli ma w kolumnie autora napis „wygenerowane przez AI” z dostawcą, modelem i datą,
+a w kolumnach licencji i źródła „brak”, bo nie ma oryginału ani licencji zewnętrznej. Pliki zachowują
+znacznik XMP `DigitalSourceType = trainedAlgorithmicMedia`, a seed ustawia dla nich pochodzenie
+`AI_GENERATED`, więc UI pokazuje etykietę „Wygenerowane przez AI”. Obejrzano je według reguł 1–4
+zasobów z zewnętrznych źródeł (osoby, symbole, marki): na zdjęciach są wyłącznie postacie wygenerowane
+(nie realne osoby), widoczne z dalszego planu, od tyłu lub nieostro, bez flag, symboli i logo marek. Zestaw jest nadal
+dopuszczony tylko na LOCAL i DEV; użycie zdjęć AI na TEST i PROD wymaga oceny prawnika.
+
+Pozostałe pliki to kopia oryginału zmniejszona do 640 px szerokości i zapisana ponownie jako JPEG
 (zmiana wprowadzona przez autorów zestawu). Licencje: CC0, public domain, CC BY, CC BY-SA. Tabela podaje
 autora, tytuł, link do źródła i link do licencji. Dla domeny publicznej kolumna licencji podaje podstawę
 statusu (szablon Commons), a link prowadzi do jego opisu. Zdjęcia z CC BY-SA zachowują tę licencję.
@@ -40,9 +50,9 @@ zdjęcia w rogu, a `fitness-workout.jpg` napis „Fitness” na stopniu do ćwic
 | club-night.jpg | Bob Beaman Nightclub - DJ Booth.jpg | Arnold Jaeger Werner | CC BY 2.0 | https://creativecommons.org/licenses/by/2.0 | https://commons.wikimedia.org/wiki/File:Bob_Beaman_Nightclub_-_DJ_Booth.jpg |
 | dance.jpg | Corporate Balloon Drop over Dance Floor.jpg | YTE Events and Balloon Decor | CC BY-SA 4.0 | https://creativecommons.org/licenses/by-sa/4.0 | https://commons.wikimedia.org/wiki/File:Corporate_Balloon_Drop_over_Dance_Floor.jpg |
 | flea-market.jpg | Flea Market in Pensacola, Florida, 2020.jpg | Carol M. Highsmith | Public domain (PD-Highsmith) | https://commons.wikimedia.org/wiki/Template:PD-Highsmith | https://commons.wikimedia.org/wiki/File:Flea_Market_in_Pensacola,_Florida,_2020.jpg |
-| food-market.jpg | Reffen Street Food 02.jpg | Sintakso | CC0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en | https://commons.wikimedia.org/wiki/File:Reffen_Street_Food_02.jpg |
+| food-market.jpg | Wieczorny targ z food truckami, lampiony i girlandy światełek | wygenerowane przez AI: OpenAI, model gpt-image-2, 2026-12-21 | wynik generowania, bez licencji zewnętrznej; prawa według warunków dostawcy, do oceny prawnika przed TEST i PROD | brak (nie dotyczy) | brak (nie dotyczy) |
 | games-tech.jpg | Gaming PC-Setup - Astaroth- The Completed System.jpg | Brian Wong | CC BY-SA 2.0 | https://creativecommons.org/licenses/by-sa/2.0 | https://commons.wikimedia.org/wiki/File:Gaming_PC-Setup_-_Astaroth-_The_Completed_System.jpg |
-| jazz-indoor.jpg | Le Caveau de la Huchette.jpg | Richardprins | CC0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en | https://commons.wikimedia.org/wiki/File:Le_Caveau_de_la_Huchette.jpg |
+| jazz-indoor.jpg | Saksofonista i zespół jazzowy w zadymionym klubie, ciepłe światło | wygenerowane przez AI: OpenAI, model gpt-image-2, 2026-12-21 | wynik generowania, bez licencji zewnętrznej; prawa według warunków dostawcy, do oceny prawnika przed TEST i PROD | brak (nie dotyczy) | brak (nie dotyczy) |
 | jazz-outdoor.jpg | McFly @ Scarborough Open Air Theatre 2025, Post-Twin Atlantic Stage.jpg | Hullian111 | CC BY-SA 4.0 | https://creativecommons.org/licenses/by-sa/4.0 | https://commons.wikimedia.org/wiki/File:McFly_@_Scarborough_Open_Air_Theatre_2025,_Post-Twin_Atlantic_Stage.jpg |
 | kids-workshop.jpg | Board game pieces.jpg | Mshuang2 | CC0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en | https://commons.wikimedia.org/wiki/File:Board_game_pieces.jpg |
 | lecture.jpg | Curtis Lecture Halls interior view3 empty class.jpg | Theonlysilentbob | CC BY-SA 3.0 | http://creativecommons.org/licenses/by-sa/3.0/ | https://commons.wikimedia.org/wiki/File:Curtis_Lecture_Halls_interior_view3_empty_class.jpg |
@@ -51,28 +61,28 @@ zdjęcia w rogu, a `fitness-workout.jpg` napis „Fitness” na stopniu do ćwic
 | picnic.jpg | Picnic basket (Unsplash).jpg | Bonnie Kittle bonniekdesign | CC0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en | https://commons.wikimedia.org/wiki/File:Picnic_basket_(Unsplash).jpg |
 | rock-concert.jpg | D (258783535).jpeg | Weston Woodbury | CC BY 3.0 | https://creativecommons.org/licenses/by/3.0 | https://commons.wikimedia.org/wiki/File:D_(258783535).jpeg |
 | running.jpg | Billdalsparken parkrun Goteborg Sweden 6June2023.jpg | R. Henrik Nilsson | CC BY-SA 4.0 | https://creativecommons.org/licenses/by-sa/4.0 | https://commons.wikimedia.org/wiki/File:Billdalsparken_parkrun_Goteborg_Sweden_6June2023.jpg |
-| standup.jpg | Lc3 2018 (263681503).jpeg | Lf Asia | CC BY 3.0 | https://creativecommons.org/licenses/by/3.0 | https://commons.wikimedia.org/wiki/File:Lc3_2018_(263681503).jpeg |
+| standup.jpg | Pusta scena stand-upu: mikrofon i stołek przed ceglaną ścianą | wygenerowane przez AI: OpenAI, model gpt-image-2, 2026-12-21 | wynik generowania, bez licencji zewnętrznej; prawa według warunków dostawcy, do oceny prawnika przed TEST i PROD | brak (nie dotyczy) | brak (nie dotyczy) |
 | street-art.jpg | Street Art (Mural) 1, Plaza de España.jpg | Toatway | CC BY-SA 4.0 | https://creativecommons.org/licenses/by-sa/4.0 | https://commons.wikimedia.org/wiki/File:Street_Art_(Mural)_1,_Plaza_de_Espa%C3%B1a.jpg |
 | theatre.jpg | Lyric Theatre Sydney - Wicked 2023 - front stage 2.jpg | Chris.sherlock2 | CC BY-SA 4.0 | https://creativecommons.org/licenses/by-sa/4.0 | https://commons.wikimedia.org/wiki/File:Lyric_Theatre_Sydney_-_Wicked_2023_-_front_stage_2.jpg |
 | volleyball.jpg | Netherlands - Poland women's volleyball match 09.01.2020.jpg | Olos88 | CC0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en | https://commons.wikimedia.org/wiki/File:Netherlands_-_Poland_women%27s_volleyball_match_09.01.2020.jpg |
 | yoga.jpg | Group practicing yoga under the Arch (7f0514bb-aeba-d592-ee11-cc28f82d2896).jpg | NPS | Public domain (PD-USGov-NPS) | https://commons.wikimedia.org/wiki/Template:PD-USGov-NPS | https://commons.wikimedia.org/wiki/File:Group_practicing_yoga_under_the_Arch_(7f0514bb-aeba-d592-ee11-cc28f82d2896).jpg |
-| ceramics.jpg | Large sculptural vase in red and green glazes.jpg | Tangerineduel | CC BY-SA 4.0 | https://creativecommons.org/licenses/by-sa/4.0 | https://commons.wikimedia.org/wiki/File:Large_sculptural_vase_in_red_and_green_glazes.jpg |
+| ceramics.jpg | Ręce formujące naczynie na kole garncarskim, styl akwareli | wygenerowane przez AI: OpenAI, model gpt-image-2, 2026-12-21 | wynik generowania, bez licencji zewnętrznej; prawa według warunków dostawcy, do oceny prawnika przed TEST i PROD | brak (nie dotyczy) | brak (nie dotyczy) |
 | cooking-class.jpg | Freshly chopped vegetables on a wooden cutting board.jpg | Shixart1985 | CC BY 2.0 | https://creativecommons.org/licenses/by/2.0 | https://commons.wikimedia.org/wiki/File:Freshly_chopped_vegetables_on_a_wooden_cutting_board.jpg |
 | photo-walk.jpg | Photographer And City (25993755).jpeg | Engin Asil | CC BY-SA 3.0 | https://creativecommons.org/licenses/by-sa/3.0 | https://commons.wikimedia.org/wiki/File:Photographer_And_City_(25993755).jpeg |
 | book-club.jpg | Library stacks of books and bookshelf.jpg | Shixart1985 | CC BY 2.0 | https://creativecommons.org/licenses/by/2.0 | https://commons.wikimedia.org/wiki/File:Library_stacks_of_books_and_bookshelf.jpg |
-| exhibition.jpg | Room with sculptures in the Vatican museum pic1.JPG | AlfvanBeem | CC0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en | https://commons.wikimedia.org/wiki/File:Room_with_sculptures_in_the_Vatican_museum_pic1.JPG |
+| exhibition.jpg | Galeria sztuki nowoczesnej, zwiedzający przed obrazami | wygenerowane przez AI: OpenAI, model gpt-image-2, 2026-12-21 | wynik generowania, bez licencji zewnętrznej; prawa według warunków dostawcy, do oceny prawnika przed TEST i PROD | brak (nie dotyczy) | brak (nie dotyczy) |
 | opera.jpg | War Memorial Opera House auditorium upper levels.jpg | Andreas Praefcke | Public domain (PD-self) | https://commons.wikimedia.org/wiki/Template:PD-self | https://commons.wikimedia.org/wiki/File:War_Memorial_Opera_House_auditorium_upper_levels.jpg |
 | organ-concert.jpg | Pipe Organ Hall of Chengdu City Concert Hall.jpg | MspreilsCN | CC0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en | https://commons.wikimedia.org/wiki/File:Pipe_Organ_Hall_of_Chengdu_City_Concert_Hall.jpg |
 | cycling.jpg | Bicycle Path in Liepāja City Park.jpg | ---=XEON=--- | CC BY 3.0 | https://creativecommons.org/licenses/by/3.0 | https://commons.wikimedia.org/wiki/File:Bicycle_Path_in_Liep%C4%81ja_City_Park.jpg |
 | climbing.jpg | Climbing wall 20211103 145408.jpg | Ka23 13 | CC BY-SA 4.0 | https://creativecommons.org/licenses/by-sa/4.0 | https://commons.wikimedia.org/wiki/File:Climbing_wall_20211103_145408.jpg |
 | chess.jpg | Chess board with pieces.jpg | Aaaatu | CC BY-SA 4.0 | https://creativecommons.org/licenses/by-sa/4.0 | https://commons.wikimedia.org/wiki/File:Chess_board_with_pieces.jpg |
 | astronomy.jpg | AT4 under the night sky (eso-paranal-lv3).jpg | ESO | CC BY 4.0 | https://creativecommons.org/licenses/by/4.0 | https://commons.wikimedia.org/wiki/File:AT4_under_the_night_sky_(eso-paranal-lv3).jpg |
-| kayak.jpg | Kayaks on the Brokenhead River MB 5 June 2016.jpg | Felspar13 | CC BY-SA 4.0 | https://creativecommons.org/licenses/by-sa/4.0 | https://commons.wikimedia.org/wiki/File:Kayaks_on_the_Brokenhead_River_MB_5_June_2016.jpg |
+| kayak.jpg | Kajakarze na jeziorze w słoneczny dzień | wygenerowane przez AI: OpenAI, model gpt-image-2, 2026-12-21 | wynik generowania, bez licencji zewnętrznej; prawa według warunków dostawcy, do oceny prawnika przed TEST i PROD | brak (nie dotyczy) | brak (nie dotyczy) |
 | football.jpg | DZ6 2354 Empty bleachers and a covered grandstand overlook a quiet artificial-turf sports field at dusk.jpg | PattayaPatrol | CC BY-SA 4.0 | https://creativecommons.org/licenses/by-sa/4.0 | https://commons.wikimedia.org/wiki/File:DZ6_2354_Empty_bleachers_and_a_covered_grandstand_overlook_a_quiet_artificial-turf_sports_field_at_dusk.jpg |
 | tennis.jpg | An empty tennis court showcases an umpire chair positioned behind the net.jpg | Shixart1985 | CC BY 2.0 | https://creativecommons.org/licenses/by/2.0 | https://commons.wikimedia.org/wiki/File:An_empty_tennis_court_showcases_an_umpire_chair_positioned_behind_the_net.jpg |
 | coffee-meetup.jpg | Coffee in Montreal (Unsplash).jpg | Luke Chesser lukechesser | CC0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en | https://commons.wikimedia.org/wiki/File:Coffee_in_Montreal_(Unsplash).jpg |
 | open-air-cinema.jpg | Drive-in (3439524162).jpg | Christopher Michel | CC BY 2.0 | https://creativecommons.org/licenses/by/2.0 | https://commons.wikimedia.org/wiki/File:Drive-in_(3439524162).jpg |
-| puppet-theatre.jpg | Marionettes in line.jpg | Herzi Pinki | CC BY-SA 3.0 | https://creativecommons.org/licenses/by-sa/3.0 | https://commons.wikimedia.org/wiki/File:Marionettes_in_line.jpg |
+| puppet-theatre.jpg | Scena teatru lalek: dwie marionetki przed malowaną dekoracją | wygenerowane przez AI: OpenAI, model gpt-image-2, 2026-12-21 | wynik generowania, bez licencji zewnętrznej; prawa według warunków dostawcy, do oceny prawnika przed TEST i PROD | brak (nie dotyczy) | brak (nie dotyczy) |
 | botanical-garden.jpg | RO Bucharest Botanical Garden new greenhouse 02.jpg | Whitepixels | CC0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en | https://commons.wikimedia.org/wiki/File:RO_Bucharest_Botanical_Garden_new_greenhouse_02.jpg |
 | fitness-workout.jpg | Kettlebell and dumbbell in front of a woman in the gym.jpg | Shixart1985 | CC BY 2.0 | https://creativecommons.org/licenses/by/2.0 | https://commons.wikimedia.org/wiki/File:Kettlebell_and_dumbbell_in_front_of_a_woman_in_the_gym.jpg |
 | first-aid.jpg | Automated external defibrillator (AED) Automatyczny defibrylator zewnętrzny, Tomaszów Mazowiecki, Poland.jpg | WrS.tm.pl | CC0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en | https://commons.wikimedia.org/wiki/File:Automated_external_defibrillator_(AED)_Automatyczny_defibrylator_zewn%C4%99trzny,_Tomasz%C3%B3w_Mazowiecki,_Poland.jpg |
