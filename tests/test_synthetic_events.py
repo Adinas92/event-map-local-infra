@@ -558,6 +558,30 @@ class FakeQdrant:
         for ident in points_selector:
             self.points.pop(ident, None)
 
+    def count(self, collection_name, exact, count_filter):
+        """Liczy punkty spełniające warunki `FieldCondition` z `Filter.must` (klucz zagnieżdżony po kropce)."""
+        def value(payload, key):
+            for part in key.split('.'):
+                payload = payload.get(part) if isinstance(payload, dict) else None
+            return payload
+
+        def passes(payload, condition):
+            found = value(payload, condition.key)
+            if condition.match is not None:
+                return found == condition.match.value
+            return found is not None and found >= condition.range.gte
+        matching = [p for p in self.points.values() if all(passes(p, c) for c in count_filter.must)]
+        return types.SimpleNamespace(count=len(matching))
+
+
+def fake_price_rule(access, minimum=None, maximum=None, currency=None):
+    """Uproszczona reguła `price_interval_pln` z event-ai: FREE to 0..0, PAID z ceną to jej przedział, reszta brak."""
+    if access == 'FREE':
+        return 0.0, 0.0
+    if access == 'PAID' and minimum is not None and currency in (None, 'PLN'):
+        return float(minimum), float(max(minimum, maximum if maximum is not None else minimum))
+    return None
+
 
 class WorkerIdempotencyTest(unittest.TestCase):
     """Worker z fałszywym Qdrant i fałszywym EventService: drugie uruchomienie nie dubluje punktów."""
@@ -565,6 +589,10 @@ class WorkerIdempotencyTest(unittest.TestCase):
     def setUp(self):
         models = types.ModuleType('qdrant_client.models')
         models.PointStruct = lambda id, vector, payload: types.SimpleNamespace(id=id, vector=vector, payload=payload)
+        models.Filter = lambda must: types.SimpleNamespace(must=must)
+        models.FieldCondition = lambda key, match=None, range=None: types.SimpleNamespace(key=key, match=match, range=range)
+        models.MatchValue = lambda value: types.SimpleNamespace(value=value)
+        models.Range = lambda gte=None: types.SimpleNamespace(gte=gte)
         chunking = types.ModuleType('app.core.usecase.chunking_service')
         chunking.build_chunk_point_id = lambda event_id, index: f'{event_id[:-2]}{index:02d}'
         base = types.ModuleType('fixture_index_worker')
@@ -616,10 +644,12 @@ class WorkerIdempotencyTest(unittest.TestCase):
         self.assertEqual(store.delete(self.worker.candidate_ids(event_id), event_id), {event_id})
         self.assertEqual(client.points, {})
 
-    def test_execute_indexes_plan_and_removes_retired_points(self):
-        client = FakeQdrant()
-        retired = 'eeeeeeee-eeee-5eee-8eee-eeeeeeeeee99'
-        client.points[retired] = {'event_id': retired, 'synthetic_seed': {'datasetId': 'synthetic-events-v1'}}
+    def execute_with_fakes(self, client, retired=None, price_rule=fake_price_rule):
+        """`execute` workera z fałszywym `EventService` (jak ingest legacy: punkt bez pól ceny) i fałszywym Qdrant.
+
+        `price_rule=None` odtwarza obraz event-ai bez modułu reguły ceny. Zwraca `(result, again, dataset)`: wynik pierwszego i drugiego przebiegu.
+        """
+        outer = self
 
         class Service:
             def __init__(self, database, store, embeddings, enrichment=None):
@@ -630,8 +660,8 @@ class WorkerIdempotencyTest(unittest.TestCase):
             _build_bilingual_description = staticmethod(lambda event: '')
             def index_event(self, event_id, event):
                 # Jak prawdziwy EventService (ADR 0008): punkt dostaje INACTIVE, a worker seeda ma go wymusić na ACTIVE.
-                self.store.upsert(event_id, [0.5], {'event_id': event_id, 'date': event.event_date.isoformat(),
-                                                    'visibility': 'INACTIVE'})
+                payload = {'event_id': event_id, 'date': event.event_date.isoformat(), 'visibility': 'INACTIVE'}
+                self.store.upsert(event_id, [0.5], payload)
 
         embeddings = types.SimpleNamespace(get_dimension=lambda: 1)
         settings = types.SimpleNamespace(qdrant_collection_events='events', embeddings_provider='voyage', qdrant_vector_size=1,
@@ -647,22 +677,81 @@ class WorkerIdempotencyTest(unittest.TestCase):
                  'app.core.usecase.event_service': types.SimpleNamespace(EventService=Service),
                  'app.core.domain': types.SimpleNamespace(Event=lambda **kw: types.SimpleNamespace(**kw),
                                                          EventSource=types.SimpleNamespace(MANUAL='manual'))}
+        if price_rule is not None:
+            fakes['app.core.domain.price_interval'] = types.SimpleNamespace(price_interval_pln=price_rule)
         saved = {k: sys.modules.get(k) for k in fakes}
         sys.modules.update(fakes)
         try:
             dataset = se.load_dataset()
-            request = dict(se.index_request(dataset, se.build_plan(dataset, utc(2026, 11, 30, 8))), retiredIds=[retired])
+            request = dict(se.index_request(dataset, se.build_plan(dataset, utc(2026, 11, 30, 8))),
+                           retiredIds=[retired] if retired else [])
             result = self.worker.execute(request)
             again = self.worker.execute(request)
         finally:
             for key, value in saved.items():
                 sys.modules.pop(key, None) if value is None else sys.modules.__setitem__(key, value)
+        return result, again, dataset
+
+    def test_execute_indexes_plan_and_removes_retired_points(self):
+        client = FakeQdrant()
+        retired = 'eeeeeeee-eeee-5eee-8eee-eeeeeeeeee99'
+        client.points[retired] = {'event_id': retired, 'synthetic_seed': {'datasetId': 'synthetic-events-v1'}}
+        result, again, dataset = self.execute_with_fakes(client, retired)
         self.assertEqual(result['events'], len(dataset['events']))
         self.assertEqual(result['stalePointsRemoved'], 1)
         self.assertEqual(again['stalePointsRemoved'], 0)
         self.assertEqual(len(client.points), len(dataset['events']))
         self.assertTrue(all(p['synthetic_seed']['datasetId'] == 'synthetic-events-v1' for p in client.points.values()))
         self.assertEqual({p['visibility'] for p in client.points.values()}, {'ACTIVE'})
+
+    def test_points_carry_the_price_interval_used_by_the_qdrant_price_prefilter(self):
+        client = FakeQdrant()
+        result, again, dataset = self.execute_with_fakes(client)
+        by_id = {e['uuid']: e['source'] for e in se.build_plan(dataset, utc(2026, 11, 30, 8))['events']}
+        free = paid = unknown = 0
+        for point_id, payload in client.points.items():
+            item = by_id[payload['event_id']]
+            if item['access'] == 'FREE':
+                free += 1
+                self.assertEqual((payload['price_min'], payload['price_max']), (0.0, 0.0))
+            elif item['access'] == 'PAID':
+                paid += 1
+                self.assertEqual((payload['price_min'], payload['price_max']),
+                                 (float(item['price']['min']), float(item['price']['max'])))
+            else:
+                unknown += 1
+                self.assertNotIn('price_min', payload)
+                self.assertNotIn('price_max', payload)
+        self.assertTrue(free and paid and unknown, 'zestaw ma wydarzenia FREE, PAID i UNKNOWN')
+        self.assertEqual(result['priceFields'], {'supported': True, 'points': free + paid})
+        self.assertEqual(again['priceFields'], result['priceFields'])
+
+    def test_price_fields_are_skipped_for_an_event_ai_without_the_price_rule(self):
+        client = FakeQdrant()
+        result, _, _ = self.execute_with_fakes(client, price_rule=None)
+        self.assertEqual(result['priceFields'], {'supported': False, 'points': 0})
+        self.assertTrue(all('price_min' not in p and 'price_max' not in p for p in client.points.values()))
+        self.assertEqual(seed.price_warnings(result['priceFields']), [seed.PRICE_NOT_SUPPORTED_WARNING])
+        self.assertEqual(seed.price_warnings({'supported': True, 'points': 3}), [])
+
+    def test_missing_price_fields_in_qdrant_block_the_seed(self):
+        client = FakeQdrant()
+        upsert = client.upsert
+
+        def drop_price(collection_name, wait, points):
+            for point in points:
+                point.payload.pop('price_min', None)
+            upsert(collection_name, wait, points)
+        client.upsert = drop_price
+        with self.assertRaises(sys.modules['fixture_index_worker'].WorkerError) as caught:
+            self.execute_with_fakes(client)
+        self.assertEqual(str(caught.exception), 'PRICE_FIELDS_NOT_INDEXED')
+
+    def test_index_request_carries_access_and_price_of_every_event(self):
+        dataset = se.load_dataset()
+        events = se.index_request(dataset, se.build_plan(dataset, utc(2026, 11, 30, 8)))['events']
+        self.assertTrue(all('access' in e and 'price' in e for e in events))
+        self.assertTrue(any(e['access'] == 'PAID' and e['price']['min'] > 0 for e in events))
 
     def test_points_are_written_visible_for_the_always_on_visibility_filter(self):
         client = FakeQdrant()

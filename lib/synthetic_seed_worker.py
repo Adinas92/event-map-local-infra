@@ -24,6 +24,7 @@ DATASET_FAMILY_PREFIX = 'synthetic-events-v'
 CACHE_DIRECTORY = '/run/embeddings-cache'
 CACHE_MODULE = 'app.adapters.embeddings.cached_embeddings'
 CACHE_PROVIDER = 'embeddings-cache'
+PRICE_MODULE = 'app.core.domain.price_interval'
 _base = sys.modules['fixture_index_worker']
 WorkerError, NoDatabase = _base.WorkerError, _base.NoDatabase
 # Embeddingi bieżącego przebiegu: po błędzie `main` dołącza do wyniku liczniki i wpisy już opłacone u dostawcy.
@@ -36,6 +37,26 @@ class EmbeddingCacheMiss(WorkerError):
     def __init__(self, report):
         super().__init__('EMBEDDING_CACHE_MISS')
         self.report = report
+
+
+def price_interval_rule():
+    """Reguła `price_interval_pln` z event-ai (ta sama, której używa projekcja i prefiltr ceny, EM-468) albo None.
+
+    Starsze event-ai bez modułu nie ma prefiltra ceny, więc seed nie zapisuje wtedy pól ceny (jak dotąd).
+    """
+    try:
+        from app.core.domain.price_interval import price_interval_pln
+    except ModuleNotFoundError as error:
+        if not error.name or not (PRICE_MODULE == error.name or PRICE_MODULE.startswith(error.name + '.')):
+            raise
+        return None
+    return price_interval_pln
+
+
+def item_price_interval(rule, item):
+    """Przedział `(price_min, price_max)` w PLN wydarzenia zestawu albo None (UNKNOWN, brak ceny)."""
+    price = item.get('price') or {}
+    return rule(item.get('access'), price.get('min'), price.get('max'), price.get('currency'))
 
 
 def domain_event(item, timezone):
@@ -60,6 +81,9 @@ class SyntheticStore:
         # staged: zapisy i usunięcia czekają w pamięci do `commit` (po policzeniu wszystkich embeddingów).
         self.staged = staged
         self.pending_points, self.pending_deletes = [], []
+        # event_id -> (price_min, price_max): `EventService.index_event` (ingest legacy) nie zapisuje pól ceny, więc
+        # seed dopisuje je do każdego punktu wydarzenia, jak projekcja NTY (inaczej prefiltr ceny nie zwraca punktów seeda).
+        self.price_intervals = {}
 
     def owned(self, ids, event_id):
         if not ids:
@@ -88,6 +112,9 @@ class SyntheticStore:
         # ingest legacy zapisuje tylko `latitude` i `longitude`, więc seed uzupełnia `location` z tych współrzędnych.
         if 'location' not in full and full.get('latitude') is not None and full.get('longitude') is not None:
             full['location'] = {'lat': full['latitude'], 'lon': full['longitude']}
+        interval = self.price_intervals.get(payload['event_id'])
+        if interval is not None:
+            full['price_min'], full['price_max'] = interval
         if self.staged:
             self.pending_points.append((point_id, list(vector), full))
         else:
@@ -107,6 +134,20 @@ class SyntheticStore:
         for ids in self.pending_deletes:
             self.client.delete(collection_name=self.collection, points_selector=ids, wait=True)
         self.pending_points, self.pending_deletes = [], []
+
+    def priced_points_written(self):
+        """Liczba punktów zapisanych (zebranych albo już w Qdrant) z polami ceny, do kontroli po `commit`."""
+        return sum(len(points) for event_id, points in self.written_by_event.items()
+                   if self.price_intervals.get(event_id) is not None)
+
+    def count_priced_points(self):
+        """Punkty tego zestawu z polem `price_min` w Qdrant (to samo, co widzi prefiltr ceny w event-ai)."""
+        from qdrant_client.models import FieldCondition, Filter, MatchValue, Range
+        return self.client.count(
+            collection_name=self.collection, exact=True,
+            count_filter=Filter(must=[FieldCondition(key='synthetic_seed.datasetId',
+                                                     match=MatchValue(value=self.marker['datasetId'])),
+                                      FieldCondition(key='price_min', range=Range(gte=0))])).count
 
     def get_event_points_by_chunk_type(self, event_id, chunk_types):
         """Zapisane fragmenty wzbogacenia zdarzenia (z wektorami), by ponowny seed nie wołał modelu bez potrzeby."""
@@ -236,11 +277,14 @@ def execute(request):
     if embeddings.get_dimension() != settings.qdrant_vector_size:
         raise WorkerError('EMBEDDING_DIMENSION_MISMATCH')
     service = EventService(NoDatabase(), store, embeddings, enrichment=enrichment)
+    price_rule = price_interval_rule()
     stale = 0
     missed = []
 
     def index_one(item):
         event = domain_event(item, request['timezone'])
+        if price_rule is not None and (interval := item_price_interval(price_rule, item)) is not None:
+            store.price_intervals[item['id']] = interval
         # Dozwolone są dwa plany: ze wzbogaceniem albo, gdy wywołanie modelu zawiodło, z destylatem regułowym.
         plans = [planned_ids(service, item['id'], event, enriched=False)]
         if enrichment is not None:
@@ -272,9 +316,13 @@ def execute(request):
         raise EmbeddingCacheMiss(dict(report or {}, misses=max((report or {}).get('misses', 0), len(missed)),
                                       missedEvents=len(missed)))
     store.commit()
+    # Kontrola po zapisie: każdy punkt wydarzenia z ceną ma w Qdrant `price_min` (inaczej flaga prefiltra ceny daje 0 wyników).
+    priced = {'supported': price_rule is not None, 'points': store.priced_points_written()}
+    if price_rule is not None and store.count_priced_points() != priced['points']:
+        raise WorkerError('PRICE_FIELDS_NOT_INDEXED')
     result = {'complete': True, 'status': 'INDEXED', 'events': len(request['events']), 'points': len(store.written),
               'stalePointsRemoved': stale, 'projectionTarget': target, 'embeddingModel': embeddings_model_id(settings),
-              'enrichment': dict(tally, enabled=enrichment is not None)}
+              'enrichment': dict(tally, enabled=enrichment is not None), 'priceFields': priced}
     if report is not None:
         result.update(embeddingCache=report, newEntries=embeddings.drain_new_entries(),
                       usedKeys=cache_used_keys(embeddings))

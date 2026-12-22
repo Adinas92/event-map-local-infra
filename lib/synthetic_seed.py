@@ -272,8 +272,9 @@ def seed(args, now=None):
     result = {'status': 'SEEDED', 'events': expected, 'offers': len(plan['offers']), 'retired': len(retired),
               'runDay': plan['runDay'], 'validUntil': cat['validUntil'], 'qdrantPoints': indexed['points'],
               'stalePointsRemoved': indexed['stalePointsRemoved'], 'catalog': str(args.catalog_out),
-              'enrichment': indexed.get('enrichment'), 'embeddingCache': cache}
-    warnings = cache_warnings(cache)
+              'enrichment': indexed.get('enrichment'), 'embeddingCache': cache,
+              'priceFields': indexed.get('priceFields')}
+    warnings = cache_warnings(cache) + price_warnings(indexed.get('priceFields'))
     if warnings:
         result['warnings'] = warnings
     return result, cat
@@ -289,6 +290,16 @@ def cache_warnings(cache):
     """
     if cache and cache.get('misses', 0) > 0 and cache.get('appended', 0) == 0:
         return [NOT_RECORDED_WARNING]
+    return []
+
+
+PRICE_NOT_SUPPORTED_WARNING = 'PRICE_FIELDS_NOT_SUPPORTED_BY_EVENT_AI'
+
+
+def price_warnings(price_fields):
+    """Obraz `event-ai` bez reguły ceny (sprzed prefiltra ceny) nie dostaje pól `price_min` i `price_max`."""
+    if isinstance(price_fields, dict) and price_fields.get('supported') is False:
+        return [PRICE_NOT_SUPPORTED_WARNING]
     return []
 
 

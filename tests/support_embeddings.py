@@ -205,6 +205,30 @@ class FakeQdrant:
         for ident in points_selector:
             self.points.pop(ident, None)
 
+    def count(self, collection_name, exact, count_filter):
+        """Liczy punkty spełniające warunki `FieldCondition` z `Filter.must` (klucz zagnieżdżony po kropce)."""
+        def value(payload, key):
+            for part in key.split('.'):
+                payload = payload.get(part) if isinstance(payload, dict) else None
+            return payload
+
+        def passes(payload, condition):
+            found = value(payload, condition.key)
+            if condition.match is not None:
+                return found == condition.match.value
+            return found is not None and found >= condition.range.gte
+        matching = [payload for _, payload in self.points.values() if all(passes(payload, c) for c in count_filter.must)]
+        return types.SimpleNamespace(count=len(matching))
+
+
+def price_rule(access, minimum=None, maximum=None, currency=None):
+    """Uproszczona reguła `price_interval_pln` z event-ai (obraz z prefiltrem ceny): FREE 0..0, PAID jego przedział."""
+    if access == 'FREE':
+        return 0.0, 0.0
+    if access == 'PAID' and minimum is not None and currency in (None, 'PLN'):
+        return float(minimum), float(max(minimum, maximum if maximum is not None else minimum))
+    return None
+
 
 class FakeService:
     """EventService z dwoma punktami na wydarzenie (główny i destylat), jak krótkie wydarzenie w event-ai."""
@@ -238,6 +262,10 @@ class Harness:
         self.sql = []
         models = types.ModuleType('qdrant_client.models')
         models.PointStruct = lambda id, vector, payload: types.SimpleNamespace(id=id, vector=vector, payload=payload)
+        models.Filter = lambda must: types.SimpleNamespace(must=must)
+        models.FieldCondition = lambda key, match=None, range=None: types.SimpleNamespace(key=key, match=match, range=range)
+        models.MatchValue = lambda value: types.SimpleNamespace(value=value)
+        models.Range = lambda gte=None: types.SimpleNamespace(gte=gte)
         chunking = types.ModuleType('app.core.usecase.chunking_service')
         chunking.build_chunk_point_id = lambda event_id, index: f'{event_id}#{index}'
         base = types.ModuleType('fixture_index_worker')
@@ -263,6 +291,7 @@ class Harness:
             'app.core.usecase.event_service': types.SimpleNamespace(EventService=FakeService),
             'app.core.domain': types.SimpleNamespace(Event=lambda **kw: types.SimpleNamespace(**kw),
                                                      EventSource=types.SimpleNamespace(MANUAL='manual')),
+            'app.core.domain.price_interval': types.SimpleNamespace(price_interval_pln=price_rule),
         }
         saved = {k: sys.modules.get(k) for k in modules}
         sys.modules.update(modules)
