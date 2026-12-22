@@ -213,6 +213,14 @@ Kolejność działań:
    `EventService.index_event` i modelem embeddingów co produkt. Punkty dostają
    marker `synthetic_seed`; worker usuwa własne punkty spoza bieżącego planu chunków
    i nie dotyka cudzych. Błąd indeksu kończy komendę kodem 2.
+   `EventService.index_event` (ingest legacy) nie zapisuje pól ceny, więc worker dopisuje do każdego punktu wydarzenia
+   `price_min` i `price_max` (PLN) tą samą regułą `price_interval_pln` z `event-ai`, której używa projekcja NTY: FREE to
+   `0..0`, PAID to jego przedział cen, UNKNOWN nie dostaje pól. Dzięki temu zapytania z limitem ceny działają przy
+   `AI_SEARCH_QDRANT_PRICE_RANGE_PREFILTER_ENABLED=true` bez ręcznej rekonsyliacji. Po zapisie worker liczy w Qdrant
+   punkty zestawu z `price_min` i zgłasza `PRICE_FIELDS_NOT_INDEXED`, gdy liczba nie zgadza się z zapisaną; wynik
+   seeda ma pole `priceFields` (`supported`, `points`). Obraz `event-ai` bez reguły ceny (sprzed prefiltra) nie dostaje
+   pól, a wynik niesie ostrzeżenie `PRICE_FIELDS_NOT_SUPPORTED_BY_EVENT_AI`. Wariant `--index projection` zapisuje
+   pola ceny kanałem projekcji NTY, bez zmian.
 4. Kontrola: liczba opublikowanych rekordów równa liczbie wydarzeń, liczba ofert bieżącego
    zestawu równa planowi, bez duplikatów UUID.
 5. Zapis katalogu `.synthetic-seed/catalog.json` (`--catalog-out` zmienia ścieżkę).

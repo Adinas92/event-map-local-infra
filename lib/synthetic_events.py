@@ -485,7 +485,7 @@ def _event_sql(event, owner_uuid, source):
 
 
 def index_request(dataset, plan):
-    """Wejście workera event-ai: tylko pola potrzebne `EventService.index_event`."""
+    """Wejście workera event-ai: pola potrzebne `EventService.index_event` i pola ceny punktów (`access`, `price`)."""
     return {
         'datasetId': dataset['datasetId'], 'datasetSha256': plan['datasetSha256'], 'timezone': dataset['timezone'],
         'events': [{
@@ -495,6 +495,7 @@ def index_request(dataset, plan):
             'address': e['source']['address'], 'latitude': e['source']['latitude'],
             'longitude': e['source']['longitude'], 'city': dataset['cities'][e['source']['city']]['en'],
             'citySlug': e['source']['city'], 'start': local_iso(e['start']),
+            'access': e['source']['access'], 'price': e['source']['price'],
         } for e in plan['events']],
     }
 
