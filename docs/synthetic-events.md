@@ -129,7 +129,16 @@ reklamowych (`offer-pub`, `offer-cafe`, `offer-hotel`, `offer-food`, `offer-spor
 `/images/seed/<image>.jpg`, a `compose.yaml` montuje katalog w kontenerze UI
 read-only pod tą ścieżką. Po zmianie montowania odtwórz kontener `next-to-you-ui` (`make up`).
 
-Zdjęcia wydarzeń i ofert pochodzą z Wikimedia Commons (CC0, public domain, CC BY, CC BY-SA), zmniejszone do 640 px.
+Zdjęcia wydarzeń i ofert pochodzą z Wikimedia Commons (CC0, public domain, CC BY, CC BY-SA), zmniejszone do 640 px,
+z wyjątkiem siedmiu zdjęć wygenerowanych przez AI (`jazz-indoor`, `food-market`, `standup`, `puppet-theatre`,
+`kayak`, `exhibition`, `ceramics`), które lepiej pasują do opisów wydarzeń. Mają one wpis „wygenerowane przez AI”
+w `ATTRIBUTION.md` i znacznik XMP `DigitalSourceType = trainedAlgorithmicMedia`. Seed ustawia dla wydarzeń z tymi plikami
+`event_image_origin` i `event_marker_image_origin` na `AI_GENERATED` (dla pozostałych `UPLOAD`), przy każdym uruchomieniu,
+więc ponowny seed na istniejącej bazie aktualizuje też pochodzenie, a UI pokazuje etykietę „Wygenerowane przez AI”
+na karcie, w szczegółach i na pinie mapy. Lista plików jest w `AI_GENERATED_IMAGES` (`lib/synthetic_events.py`),
+a test pilnuje jej zgodności ze znacznikiem XMP i wpisem atrybucji. Seed wymaga obu kolumn pochodzenia w schemacie
+backendu (inaczej kończy się `SCHEMA_MISMATCH` przed zapisem). Nowe zdjęcie AI dodajesz razem z wpisem
+w `ATTRIBUTION.md`, znacznikiem XMP po zmniejszeniu (`sips --resampleWidth 640` go zachowuje) i nazwą na liście.
 Zdjęcia ofert `offer-*` też pochodzą z Wikimedia Commons i mają 640 px szerokości; dwa są wykadrowane do kwadratu (opis w `ATTRIBUTION.md`).
 Źródło, autor, licencja i jej link dla każdego pliku są w [`ATTRIBUTION.md`](../fixtures/images/ATTRIBUTION.md). Zestaw
 jest dopuszczony tylko na LOCAL i DEV według reguły zasobów z zewnętrznych źródeł w standardzie danych;

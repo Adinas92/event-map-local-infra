@@ -23,6 +23,19 @@ def utc(*parts):
     return datetime(*parts, tzinfo=timezone.utc)
 
 
+def jpeg_size(path):
+    """Szerokość i wysokość JPEG z pierwszego nagłówka SOF (bez zależności od Pillow)."""
+    data = Path(path).read_bytes()
+    pos = 2
+    while pos + 9 < len(data):
+        marker = data[pos + 1]
+        length = int.from_bytes(data[pos + 2:pos + 4], 'big')
+        if marker in range(0xC0, 0xD0) and marker not in (0xC4, 0xC8, 0xCC):
+            return int.from_bytes(data[pos + 7:pos + 9], 'big'), int.from_bytes(data[pos + 5:pos + 7], 'big')
+        pos += 2 + length
+    raise ValueError(f'{path}: no SOF marker')
+
+
 class DatasetContractTest(unittest.TestCase):
     def setUp(self):
         self.dataset = se.load_dataset()
@@ -204,6 +217,44 @@ class ImageTest(unittest.TestCase):
     def test_images_are_jpeg(self):
         for path in se.image_files().values():
             self.assertEqual(path.read_bytes()[:3], b'\xff\xd8\xff', path.name)
+
+    def test_ai_generated_images_carry_xmp_marker_and_attribution_entry(self):
+        """Lista `AI_GENERATED_IMAGES`, znacznik XMP w pliku i wpis atrybucji muszą się zgadzać w obu kierunkach."""
+        marker = b'trainedAlgorithmicMedia'
+        attribution = (se.IMAGES_DIR / 'ATTRIBUTION.md').read_text(encoding='utf-8')
+        files = se.image_files()
+        self.assertTrue(se.AI_GENERATED_IMAGES <= set(files))
+        for name, path in files.items():
+            row = next(line for line in attribution.splitlines() if line.startswith(f'| {name}.jpg |'))
+            generated = name in se.AI_GENERATED_IMAGES
+            self.assertEqual(marker in path.read_bytes(), generated, f'{name}: XMP DigitalSourceType')
+            self.assertEqual('wygenerowane przez ai' in row.lower(), generated, f'{name}: wpis atrybucji')
+
+    def test_ai_generated_images_are_640_px_wide(self):
+        for name in se.AI_GENERATED_IMAGES:
+            self.assertEqual(jpeg_size(se.image_files()[name])[0], 640, name)
+
+    def test_image_origin_follows_the_image_file(self):
+        self.assertEqual(se.image_origin({'image': 'standup'}), 'AI_GENERATED')
+        self.assertEqual(se.image_origin({'image': 'jazz-outdoor'}), 'UPLOAD')
+
+    def test_sql_sets_image_and_marker_origin_on_update_and_insert(self):
+        """Pochodzenie ustawia UPDATE (ponowny seed na istniejącej bazie) i INSERT, dla zdjęcia i znacznika mapy."""
+        import re
+        plan = se.build_plan(self.dataset, utc(2026, 11, 30, 8))
+        sql = se.build_sql(self.dataset, plan)
+        ai_events = [e for e in plan['events'] if e['source']['image'] in se.AI_GENERATED_IMAGES]
+        self.assertTrue(ai_events and len(ai_events) < len(plan['events']))
+        for event in plan['events']:
+            expected = 'AI_GENERATED' if event in ai_events else 'UPLOAD'
+            update = next(line for line in sql.splitlines()
+                          if line.startswith('UPDATE events SET') and f"WHERE uuid = '{event['uuid']}'::uuid" in line)
+            self.assertIn(f"event_image_origin = '{expected}'", update)
+            self.assertIn(f"event_marker_image_origin = '{expected}'", update)
+        inserts = [m.group(1) for m in re.finditer(r'INSERT INTO events \(([^)]*)\)', sql)]
+        self.assertEqual(len(inserts), len(plan['events']))
+        self.assertTrue(all('event_image_origin' in c and 'event_marker_image_origin' in c for c in inserts))
+        self.assertEqual(sql.count("event_image_origin = 'AI_GENERATED'"), len(ai_events))
 
     def test_missing_image_is_rejected(self):
         broken = copy.deepcopy(self.dataset)
