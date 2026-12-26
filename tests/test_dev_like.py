@@ -287,6 +287,7 @@ class DevLikeRenderTest(unittest.TestCase):
         self.assertEqual(services['event-ai']['environment']['AI_SEARCH_QDRANT_PRICE_RANGE_PREFILTER_ENABLED'], 'true')
         self.assertEqual(services['event-ai']['environment']['EVI_LEGAL_DRAFTS_VISIBLE'], 'true')
         self.assertIn('nominatim-stub', services['next-to-you']['depends_on'])
+        self.assertEqual(services['next-to-you']['labels']['com.event-map.dev-like'], 'true')
 
     def test_scripted_provider_enables_image_generation(self):
         services = self.render('compose.dev-like.yaml', 'compose.deterministic-ai.yaml')
@@ -297,6 +298,7 @@ class DevLikeRenderTest(unittest.TestCase):
         services = self.render()
         self.assertNotIn('BETA_ACCESS_ENABLED', services['next-to-you']['environment'])
         self.assertNotIn('nominatim-stub', services)
+        self.assertNotIn('com.event-map.dev-like', services['next-to-you'].get('labels', {}))
 
 
 if __name__ == '__main__':

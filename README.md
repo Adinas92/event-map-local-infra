@@ -321,7 +321,8 @@ i przypadek sprawdzający reakcję UI na `429` (osobny stack z obniżonym limite
 `EVENT_MAP_DEV_LIKE=1` (zmienna procesu, argument `make` albo linia w `.env` stacku) uruchamia lokalny stack skonfigurowany jak
 przyszłe DEV: flagi funkcji włączone i bramka beta. Jest to cel głównego zestawu E2E; suity nie zmieniają między sobą konfiguracji.
 `bin/compose` dokłada `compose.dev-like.yaml` po `compose.yaml`, a nakładkę trybu AI (`compose.deterministic-ai.yaml`) zostawia
-ostatnią. Dozwolone wartości: `1`, `0` albo pusta. Tryb nie łączy się z `EVENT_MAP_AI_MODE=off` ani z `compose.oci.yaml`.
+ostatnią. Backend dostaje etykietę `com.event-map.dev-like: "true"`: runner `event-map-e2e` na celu głównym sprawdza ją w preflight
+i bez niej daje `BLOCKED` (stack uruchomiony przed dodaniem etykiety trzeba odtworzyć przez `make up`). Dozwolone wartości: `1`, `0` albo pusta. Tryb nie łączy się z `EVENT_MAP_AI_MODE=off` ani z `compose.oci.yaml`.
 
 ```bash
 # Skryptowany LLM i obraz, embeddingi z cache; checkout event-map-e2e obok tego repo albo E2E_REPO_PATH.
@@ -427,7 +428,7 @@ make test-runner
 Domyślnie `make test-e2e` nigdy nie trafia do prawdziwego LLM: `E2E_AI_MODE=deterministic`
 wymusza profil deterministyczny (nakładka `compose.deterministic-ai.yaml`, provider
 `scripted`). Przy `STACK_MODE=start` adapter uruchamia `compose up` z
-`EVENT_MAP_AI_MODE=deterministic`, `LLM_SCRIPT_FILE=ai-specific-event.json` i
+`EVENT_MAP_AI_MODE=deterministic`, `LLM_SCRIPT_FILE=main.json` i
 `LLM_SCRIPTS_DIR=` wskazującym `config/llm-scripts` w checkoucie repo E2E podanym w
 `E2E_REPO` (`<workspace>/event-map-e2e`), nie w prywatnej kopii w `reports/`. Skrypt jest z repo E2E; zestawy `entry`, `business`
 i `discovery` nie wykonują tur AI.
@@ -474,7 +475,7 @@ nakładka ustawia ją na `deterministic`, brak etykiety oznacza `live`. Raport m
 | `AI_OFF_SUITE_REQUIRES_AI` | Żądany `off`, a zestaw ma `ai` inne niż `none` (przed startem stacku). |
 | `AI_OFF_SUITE_REQUIRES_EVENT_AI` | Żądany `off`, a zestaw ma `needsEventAi: true` (przed startem stacku). |
 | `SUITE_CONFIG_UNAVAILABLE` | Żądany `off`, a `config/suites.json` checkoutu E2E nie opisuje zestawu. |
-| `AI_SCRIPT_MISSING` | Brak `config/llm-scripts/ai-specific-event.json` w checkoucie repo E2E (start deterministyczny). |
+| `AI_SCRIPT_MISSING` | Brak `config/llm-scripts/main.json` w checkoucie repo E2E (start deterministyczny). |
 
 Kody adaptera (`AI_MODE_UNCONFIRMED`, `AI_MODE_MISMATCH`) różnią się od kodów runnera
 E2E (`DEPENDENCY_AI_*`, a `AI_MODE_MISMATCH` ma tam inne znaczenie); zob. README

@@ -34,6 +34,9 @@ services:
       NOMINATIM_BASE_URL: http://nominatim-stub
 
   next-to-you:
+    labels:
+      # Preflight celu głównego w event-map-e2e: bez tej etykiety stack nie jest „jak DEV” (BLOCKED).
+      com.event-map.dev-like: "true"
     depends_on:
       nominatim-stub:
         condition: service_healthy
