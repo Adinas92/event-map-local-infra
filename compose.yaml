@@ -110,6 +110,9 @@ services:
       AI_EVENT_SEARCH_LLM_PROVIDER: ${AI_EVENT_SEARCH_LLM_PROVIDER:-anthropic}
       AI_EVENT_SEARCH_LLM_MODEL: ${AI_EVENT_SEARCH_LLM_MODEL:-claude-haiku-5-5}
       EVENT_AI_ENVIRONMENT: local
+      # Bramka dokumentów prawnych w pomocy Evi (ADR 0032 pkt 7): ta sama zmienna co bramka UI (LEGAL_DRAFTS_VISIBLE), żeby Evi
+      # linkowała i streszczała dokumenty, które UI pokazuje (projekty), a przy zamkniętej bramce obie strony mówiły „w przygotowaniu”.
+      EVI_LEGAL_DRAFTS_VISIBLE: ${LEGAL_DRAFTS_VISIBLE:-true}
       # Jedyny model embeddingów to Voyage voyage-4-lite (1024, API zewnętrzne; dane LOCAL są syntetyczne).
       # Klucz VOYAGE_API_KEY czyta event-ai z katalogu sekretów (/run/secrets); bez niego event-ai nie startuje
       # (wyjątek: nakładka deterministic z EVENT_MAP_EMBEDDINGS_CACHE_MODE=cache-only, zob. compose.deterministic-ai.yaml).
@@ -235,6 +238,9 @@ services:
       NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_SCOPE: ai-chat.summarize
       # R20 (codzienny przegląd Evi, EM-555): klient reużywa id i sekretu R19 (ten sam klient OAuth, scope evi.daily-digest).
       # Wyłączony domyślnie; okno i cron do nadpisania z env hosta na czas smoke.
+      # Akcje UI Evi w czacie (EM-545, ADR 0032 pkt 12–16): przyciski do formularza wydarzenia, filtrów i sekcji. Na LOCAL włączone;
+      # bez tej flagi event-ai nie dostaje screenContext i Evi nie przygotowuje przycisków. false to przełącznik wycofania.
+      NTY_AI_UI_ACTIONS_ENABLED: ${NTY_AI_UI_ACTIONS_ENABLED:-true}
       NTY_EVI_DAILY_ENABLED: ${NTY_EVI_DAILY_ENABLED:-true}
       NTY_EVI_DAILY_BASE_URL: http://event-ai:8000
       NTY_EVI_DAILY_OAUTH_TOKEN_URL: http://oauth-local:9400/oauth/token
