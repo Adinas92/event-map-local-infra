@@ -338,7 +338,8 @@ make embeddings-cache-prune CONFIRM=yes   # usunięcie wpisów nieużywanych
 ```
 
 `embeddings-cache-fill` zbiera frazy z kluczy `semanticQuery`, `vectorQuery` i `semanticPhrase`
-(w całym drzewie JSON) skryptów LLM z `config/llm-scripts` repozytorium e2e oraz z pliku
+(w całym drzewie JSON) oraz z `input.query` wywołań narzędzi `search_events` i `recall_past_events`
+(kroki wpisów `converse`) skryptów LLM z `config/llm-scripts` repozytorium e2e oraz z pliku
 `config/embedding-queries.json` tego repozytorium (katalog z `E2E_REPO`, domyślnie `../event-map-e2e`;
 katalog skryptów można zmienić przez `LLM_SCRIPTS_DIR`, a plik fraz wskazać przez `E2E_QUERIES_FILE`).
 Katalog skryptów bez żadnej frazy kończy polecenie błędem (`NO_SCRIPT_PHRASES`, bez wartości fraz), a nie pustym sukcesem. Wywołuje moduł `event-ai`

@@ -19,6 +19,8 @@ ROOT = ec.ROOT
 DEFAULT_E2E_REPO = '../event-map-e2e'
 # Klucze, pod którymi tura wyszukiwania event-ai przekazuje tekst do embeddingu zapytania.
 PHRASE_KEYS = ('semanticQuery', 'vectorQuery', 'semanticPhrase')
+# Narzędzia pętli Evi (wpisy `converse`), których argument `query` trafia do dostawcy embeddingów.
+PHRASE_TOOLS = ('search_events', 'recall_past_events')
 QUERY_MODULE = 'app.scripts.embeddings_cache_query_entries'
 MAX_PHRASES = 2000
 MAX_PHRASE_CHARS = 20_000
@@ -48,9 +50,16 @@ def read_json(path):
 
 
 def semantic_queries(value):
-    """Wszystkie napisy pod kluczami `semanticQuery`, `vectorQuery` i `semanticPhrase` w drzewie JSON skryptu (także zagnieżdżone)."""
+    """Frazy do embeddingu w drzewie JSON skryptu (także zagnieżdżone).
+
+    To napisy pod kluczami `semanticQuery`, `vectorQuery` i `semanticPhrase` (wpisy grafu) oraz `input.query` wywołania
+    narzędzia `search_events` albo `recall_past_events` (kroki wpisów `converse`). Inne klucze `query` nie są frazami.
+    """
     found = []
     if isinstance(value, dict):
+        arguments = value.get('input')
+        if value.get('name') in PHRASE_TOOLS and isinstance(arguments, dict) and isinstance(arguments.get('query'), str):
+            found.append(arguments['query'])
         for key, item in value.items():
             if key in PHRASE_KEYS and isinstance(item, str):
                 found.append(item)
