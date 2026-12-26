@@ -370,6 +370,7 @@ bramkę (`POST /ui/beta/access`); zapisany stan sesji zawiera ciasteczko `nty_be
 | `BETA_ACCESS_ENABLED`, `BETA_FEEDBACK_ENABLED` | `true` | bramka beta i zgłoszenia z bety |
 | `AI_SEARCH_QDRANT_PRICE_RANGE_PREFILTER_ENABLED` | `true` | punkty z obecnego kodu mają `price_min` i `price_max`; stary indeks najpierw wymaga seeda albo rekonsyliacji |
 | `AI_SEARCH_ENABLED`, `AI_SEARCH_REDIS_ENABLED`, `AI_SEARCH_RETRY_ENABLED`, `AI_SEARCH_NTY_RELEVANCE_RANKING_ENABLED`, `AI_SEARCH_BROADEN_ENABLED`, `NTY_AI_CREDITS_ENABLED`, `NTY_MODERATION_REPORTS_ENABLED`, `NTY_RETENTION_ENABLED`, `LEGAL_DRAFTS_VISIBLE` | `true` | już domyślne; nakładka ich nie zmienia |
+| `EVI_LEGAL_DRAFTS_VISIBLE` | jak `LEGAL_DRAFTS_VISIBLE` (`true`) | Evi podaje linki do tych samych projektów dokumentów, które pokazuje UI |
 | `INDEX_ENRICHMENT_ENABLED` | domyślna | przy `LLM_PROVIDER=scripted` wzbogacenie i tak nie działa |
 | `nty.messaging.sqs.enabled`, `nty.security.dev-mode.enabled` | `false` (na stałe w aplikacji) | SQS wymaga kolejki AWS; tryb deweloperski omija zabezpieczenia |
 | `NTY_SEARCH_PROJECTION_RECONCILIATION_DRY_RUN` | `true` (domyślna) | przełącznik naprawy indeksu, nie funkcja; zob. sekcja o wypełnieniu indeksu |

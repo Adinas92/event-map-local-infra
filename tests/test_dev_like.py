@@ -285,6 +285,7 @@ class DevLikeRenderTest(unittest.TestCase):
         self.assertNotIn('BETA_ACCESS_COOKIESECRET', environment)
         self.assertIn('configtree:/run/beta-access/', environment['SPRING_CONFIG_IMPORT'])
         self.assertEqual(services['event-ai']['environment']['AI_SEARCH_QDRANT_PRICE_RANGE_PREFILTER_ENABLED'], 'true')
+        self.assertEqual(services['event-ai']['environment']['EVI_LEGAL_DRAFTS_VISIBLE'], 'true')
         self.assertIn('nominatim-stub', services['next-to-you']['depends_on'])
 
     def test_scripted_provider_enables_image_generation(self):

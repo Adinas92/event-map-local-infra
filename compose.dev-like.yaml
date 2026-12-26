@@ -29,6 +29,8 @@ services:
     environment:
       # Filtr zakresu ceny w zapytaniu Qdrant; punkty zapisane obecnym kodem mają pola price_min i price_max.
       AI_SEARCH_QDRANT_PRICE_RANGE_PREFILTER_ENABLED: "true"
+      # Evi widzi projekty dokumentów prawnych tak jak UI (LEGAL_DRAFTS_VISIBLE).
+      EVI_LEGAL_DRAFTS_VISIBLE: ${LEGAL_DRAFTS_VISIBLE:-true}
       NOMINATIM_BASE_URL: http://nominatim-stub
 
   next-to-you:
