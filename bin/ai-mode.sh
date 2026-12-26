@@ -87,3 +87,18 @@ ai_mode_voyage_key_optional() {
   cache="$(ai_mode_embeddings_cache)" || return 2
   [[ "${kind}" == deterministic && "${cache}" == cache-only ]]
 }
+
+# Stack jak DEV: EVENT_MAP_DEV_LIKE=1 (proces ma pierwszeństwo przed .env); puste albo 0 = wyłączony.
+# Kod wyjścia: 0 = rozpoznana wartość (wypisuje 1 albo 0), 2 = nieznana.
+ai_mode_dev_like() {
+  local value
+  value="$(ai_mode_setting EVENT_MAP_DEV_LIKE)"
+  case "${value}" in
+    1) printf '1' ;;
+    ""|0) printf '0' ;;
+    *)
+      echo "BLOCKED: nieznana wartość EVENT_MAP_DEV_LIKE; dozwolone: 1, 0 albo puste." >&2
+      return 2
+      ;;
+  esac
+}

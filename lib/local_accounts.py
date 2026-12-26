@@ -40,6 +40,9 @@ import synthetic_seed as seed
 ROOT = seed.ROOT
 ROLES = ('USER', 'ADMIN')
 SCHEMA_VERSION = 2
+# Plik prywatny dostępu beta stacku jak DEV (zapisuje go lib/beta_access.py).
+BETA_FILE = 'beta-access.json'
+BETA_SCHEMA_VERSION = 1
 LEGACY_SCHEMA_VERSIONS = (1,)
 KEY_ENV = 'EVENT_MAP_TEST_ACCOUNTS_KEY'
 KEY_FILE = '.key'
@@ -80,6 +83,9 @@ MESSAGES = {
     'LOGIN_FAILED': 'Logowanie konta testowego nie powiodło się; hasło konta w bazie może pochodzić z innego klucza (usuń konto albo wolumeny projektu).',
     'KEY_INVALID': 'Klucz kont testowych jest pusty, ma uprawnienia inne niż 0600 albo jest uszkodzony.',
     'SESSION_COOKIE_MISSING': 'Logowanie nie zwróciło ciasteczka sesji.',
+    'BETA_CREDENTIALS_MISSING': 'Stack ma bramkę beta, a w prywatnym katalogu projektu brak beta-access.json (uruchom make up z EVENT_MAP_DEV_LIKE=1).',
+    'BETA_FILE_INVALID': 'Plik prywatny dostępu beta jest uszkodzony albo ma uprawnienia inne niż 0600.',
+    'BETA_ACCESS_FAILED': 'Bramka beta odrzuciła prywatne hasło projektu.',
     'USER_HAS_ADMIN_ROLE': 'Konto USER ma rolę ADMIN; usuń wolumeny projektu.',
     'ROLE_CHECK_FAILED': 'Sesja konta nie ma oczekiwanych ról.',
     'MODERATION_ACCESS_UNEXPECTED': 'Dostęp do moderacji różni się od oczekiwanego (ADMIN 200, USER 403).',
@@ -209,6 +215,23 @@ def read_credentials(path, project, role):
             raise ValueError
     except (OSError, ValueError):
         raise AccountsError('CREDENTIALS_INVALID') from None
+    return data
+
+
+def read_beta_access(directory, project):
+    """Zawartość beta-access.json albo None, gdy pliku nie ma."""
+    path = Path(directory) / BETA_FILE
+    if not path.exists() and not path.is_symlink():
+        return None
+    try:
+        if path.is_symlink() or (path.stat().st_mode & 0o777) != 0o600:
+            raise ValueError
+        data = json.loads(path.read_text(encoding='utf-8'))
+        if (data.get('schemaVersion') != BETA_SCHEMA_VERSION or data.get('project') != project
+                or not isinstance(data.get('password'), str) or not isinstance(data.get('passwordHash'), str)):
+            raise ValueError
+    except (OSError, ValueError, AttributeError):
+        raise AccountsError('BETA_FILE_INVALID') from None
     return data
 
 
@@ -347,9 +370,29 @@ def storage_state(cookies):
     return {'cookies': entries, 'origins': []}
 
 
+def pass_beta_gate(http, ui, directory, project):
+    """Ciasteczka bramki beta albo pusta lista, gdy stack jej nie ma. Hasło nie opuszcza tej funkcji."""
+    status, _, body = http.request('GET', f'{ui}/ui/beta/session')
+    if status != 200 or json.loads(body or b'{}').get('betaEnabled') is not True:
+        return []
+    data = read_beta_access(directory, project)
+    if data is None:
+        raise AccountsError('BETA_CREDENTIALS_MISSING')
+    status, headers, _ = http.request('POST', f'{ui}/ui/beta/access', body={'password': data['password']})
+    if status != 200:
+        raise AccountsError('BETA_ACCESS_FAILED')
+    return session_cookie(headers)
+
+
+def cookie_header(cookies):
+    return '; '.join(f'{name}={morsel.value}' for name, morsel in cookies)
+
+
 class Accounts:
-    def __init__(self, target, directory, http=None, sleep=time.sleep, grant=grant_admin.grant, key=None):
+    def __init__(self, target, directory, http=None, sleep=time.sleep, grant=grant_admin.grant, key=None,
+                 gate_cookies=()):
         self.target, self.directory = target, directory
+        self.gate_cookies = list(gate_cookies)
         # Klucz kont leży w katalogu głównym, nad katalogiem projektu.
         self.key = key if key is not None else account_key(Path(directory).parent)
         self.http, self.sleep, self.grant = http or Http(), sleep, grant
@@ -392,7 +435,7 @@ class Accounts:
         return session_cookie(headers)
 
     def verify(self, role, cookies):
-        header = '; '.join(f'{name}={morsel.value}' for name, morsel in cookies)
+        header = cookie_header(list(cookies) + self.gate_cookies)
         status, _, body = self.http.request('GET', f'{self.target.ui}/ui/me', cookie=header)
         me = json.loads(body or b'{}') if status == 200 else None
         roles = me.get('roles') if isinstance(me, dict) else None
@@ -449,7 +492,7 @@ class Accounts:
         if rewrite and outcome == 'existing':
             write_private(credentials_path, credentials)
         moderation = self.verify(role, cookies)
-        write_private(state_path, storage_state(cookies))
+        write_private(state_path, storage_state(cookies + self.gate_cookies))
         return {'role': role, 'email': email, 'credentials': str(credentials_path), 'storageState': str(state_path),
                 'state': outcome, 'moderationStatus': moderation}
 
@@ -478,7 +521,8 @@ def run(args, run_process=subprocess.run, http=None):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
             raise AccountsError('LOCKED') from None
-        accounts = Accounts(target, directory, http=client).ensure_all()
+        gate = pass_beta_gate(client, target.ui, directory, args.project)
+        accounts = Accounts(target, directory, http=client, gate_cookies=gate).ensure_all()
     return {'status': 'READY', 'project': args.project, 'directory': str(directory), 'accounts': accounts}
 
 
