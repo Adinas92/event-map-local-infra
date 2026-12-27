@@ -383,6 +383,8 @@ adresu; suity sprawdzające same limity należą do osobnego zestawu.
 | --- | --- | --- |
 | `NTY_AI_CREDITS_WINDOW`, `NTY_AI_CREDITS_LIMIT` | `DAILY`, `10000` (jak DEV) | `WEEKLY`, `10000` |
 | `AI_SEARCH_USAGE_DAILY_GUEST_LIMIT` | `1000` | `10` |
+| `NTY_EVI_DAILY_SWEEP_CRON` | `*/20 * * * * *` | `0 */10 * * * *` |
+| `NTY_EVI_DAILY_WINDOW_START`, `NTY_EVI_DAILY_WINDOW_END`, `NTY_EVI_DAILY_WINDOW_GRACE_MINUTES` | `00:00`, `00:01`, `1439` (przegląd zaraz po włączeniu, o każdej porze) | `06:00`, `08:00`, `10` |
 | `NTY_EVENTS_SEARCH_REQUESTS_PER_WINDOW` | `600` | `60` |
 | `NTY_MODERATION_REPORTS_PER_WINDOW` | `1000` | `5` |
 | `BETA_ACCESS_ACCESSATTEMPTSPERWINDOW` | `1000` | `10` |

@@ -293,6 +293,9 @@ class DevLikeRenderTest(unittest.TestCase):
         services = self.render('compose.dev-like.yaml', 'compose.deterministic-ai.yaml')
         self.assertEqual(services['next-to-you']['environment']['NTY_EVENT_IMAGE_GENERATION_ENABLED'], 'true')
         self.assertEqual(services['next-to-you']['environment']['NTY_EVI_DAILY_ENABLED'], 'true')
+        # Okno przeglądu dziennego trwa całą dobę: minuta okna plus 1439 minut zapasu.
+        self.assertEqual({key: services['next-to-you']['environment'][f'NTY_EVI_DAILY_{key}'] for key in ('WINDOW_START', 'WINDOW_END', 'WINDOW_GRACE_MINUTES')},
+                         {'WINDOW_START': '00:00', 'WINDOW_END': '00:01', 'WINDOW_GRACE_MINUTES': '1439'})
 
     def test_default_stack_has_no_gate(self):
         services = self.render()

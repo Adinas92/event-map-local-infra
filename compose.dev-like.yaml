@@ -45,6 +45,12 @@ services:
       NTY_AI_UI_ACTIONS_ENABLED: "true"
       NTY_AI_CHAT_HISTORY_ENABLED: "true"
       NTY_EVI_DAILY_ENABLED: "true"
+      # Przegląd dzienny bez czekania do rana: minuta każdego konta mija o północy, a sweep co 20 s bierze konto zaraz po włączeniu
+      # (nadal najwyżej raz na dobę). To parametry testowe; na DEV wymagają tych samych wartości albo testy przeglądu czekają na okno.
+      NTY_EVI_DAILY_SWEEP_CRON: ${NTY_EVI_DAILY_SWEEP_CRON:-*/20 * * * * *}
+      NTY_EVI_DAILY_WINDOW_START: ${NTY_EVI_DAILY_WINDOW_START:-00:00}
+      NTY_EVI_DAILY_WINDOW_END: ${NTY_EVI_DAILY_WINDOW_END:-00:01}
+      NTY_EVI_DAILY_WINDOW_GRACE_MINUTES: ${NTY_EVI_DAILY_WINDOW_GRACE_MINUTES:-1439}
       NTY_EVENT_DATA_AUTHORIZATION_ENABLED: "true"
       # NTY_EVENT_IMAGE_GENERATION_ENABLED celowo tu nie występuje: włącza ją wyłącznie compose.deterministic-ai.yaml
       # (dostawca scripted). Z prawdziwym dostawcą obrazów wymaga DPA i zgody prawnika, więc zostaje wyłączona.
