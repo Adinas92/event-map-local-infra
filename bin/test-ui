@@ -35,11 +35,14 @@ E2E_EMBEDDINGS_CACHE_MODE = 'cache-only'
 AI_MODE_LABEL = 'com.event-map.ai-mode'
 # Usługi, których tryb off (compose.no-ai.yaml) nie uruchamia; ich brak w projekcie mierzy adapter.
 AI_SERVICES = ('event-ai', 'qdrant')
-# Skrypt tur AI z repo E2E; zestawy entry/business/discovery nie wykonują tur AI, więc wystarcza istniejący.
+# Skrypt tur AI z repo E2E; pliki z E2E_FILES nie wykonują tur AI, więc wystarcza istniejący.
 DETERMINISTIC_SCRIPT = 'main.json'
+# Jednostką uruchomienia jest plik testu. Adapter obsługuje tylko pliki suity `dev`, dla których umie przygotować stack i montowania.
+E2E_SUITE = 'dev'
+E2E_FILES = ('entry.spec.ts', 'local-baseline.spec.ts', 'discovery-flows.spec.ts', 'discovery-map.spec.ts')
 # Profil E2E stacku startowanego przez runner: limit żądań GET /ui/v1/events/search na adres klienta (domyślnie 60 na 60 s).
-# Zestaw UI idzie z jednego adresu, więc przy domyślnej wartości przypadki wyszukiwania mogą dostać 429. Wartość jest uzasadniona
-# pomiarem liczby żądań zestawu w oknie (README event-map-e2e, sekcja „Limit wyszukiwania tekstowego i zestaw search-limit”); operator może ją nadpisać.
+# Pliki UI idą z jednego adresu, więc przy domyślnej wartości przypadki wyszukiwania mogą dostać 429. Wartość jest uzasadniona
+# pomiarem liczby żądań testów w oknie (README event-map-e2e, przypadek search-limit.spec.ts); operator może ją nadpisać.
 SEARCH_LIMIT_KEY = 'NTY_EVENTS_SEARCH_REQUESTS_PER_WINDOW'
 E2E_SEARCH_REQUESTS_PER_WINDOW = '600'
 
@@ -53,15 +56,36 @@ def stack_services(ai_mode):
     return tuple(s for s in SERVICES if ai_mode != 'off' or s not in AI_SERVICES)
 
 
-def check_suite_for_off(suite_config, suite):
-    """Tryb off wpuszcza tylko zestaw bez AI, który nie potrzebuje event-ai; wynik to BLOCKED przed stackiem."""
-    if not isinstance(suite_config, dict) or not isinstance(suite_config.get(suite), dict):
-        raise Blocked('SUITE_CONFIG_UNAVAILABLE')
-    entry = suite_config[suite]
-    if entry.get('ai') != 'none':
-        raise Blocked('AI_OFF_SUITE_REQUIRES_AI')
-    if entry.get('needsEventAi') is True:
-        raise Blocked('AI_OFF_SUITE_REQUIRES_EVENT_AI')
+def selected_files(value):
+    """Lista plików z `--files`; pusty wpis, powtórzenie albo plik spoza obsługiwanych to BLOCKED przed stackiem."""
+    files = value.split(',')
+    if len(set(files)) != len(files) or any(file not in E2E_FILES for file in files):
+        raise Blocked('FILES_NOT_SUPPORTED')
+    return files
+
+
+def file_settings(config, files):
+    """Wpisy wybranych plików z config/test-files.json."""
+    entries = {}
+    for file in files:
+        entry = config.get(file) if isinstance(config, dict) else None
+        if (not isinstance(entry, dict) or entry.get('suite') != E2E_SUITE
+                or not isinstance(entry.get('needs'), list)):
+            raise Blocked('SUITE_CONFIG_UNAVAILABLE')
+        timeout_ms = entry.get('timeoutMs')
+        if not isinstance(timeout_ms, int) or not 1 <= timeout_ms <= 3_600_000:
+            raise Blocked('SUITE_TIMEOUT_INVALID')
+        entries[file] = entry
+    return entries
+
+
+def check_files_for_off(entries):
+    """Tryb off wpuszcza tylko pliki bez AI, które nie potrzebują event-ai; wynik to BLOCKED przed stackiem."""
+    for entry in entries.values():
+        if entry.get('ai') != 'none':
+            raise Blocked('AI_OFF_SUITE_REQUIRES_AI')
+        if entry.get('needsEventAi') is True:
+            raise Blocked('AI_OFF_SUITE_REQUIRES_EVENT_AI')
 
 
 def command(args, timeout=30, cwd=None, capture=True):
@@ -85,29 +109,76 @@ def private_json(path, value):
     path.chmod(0o600)
 
 
-def assess(report, code, suite, expected, base_url, ai_mode=None):
-    """Require both the real CLI outcome and nonempty application evidence."""
-    expected = set(expected)
-    if report.get('status') == 'BLOCKED':
-        return 'BLOCKED', 2
-    if report.get('status') == 'FAIL':
-        return 'FAIL', 1
-    counts = report.get('counts', {})
-    execution = report.get('execution') or {}
-    if (not expected or code != 0 or report.get('status') != 'PASS'
-            or report.get('scope') != 'application-ui-smoke'
-            or report.get('profile') != 'local'
-            or report.get('target') != base_url.rstrip('/') + '/'
-            or report.get('suiteSelection') != suite
-            # Raport suity musi nazywać żądany tryb off: starsze E2E bez tej obsługi nie daje PASS dla off.
-            or (ai_mode == 'off' and (report.get('aiMode') or {}).get('requested') != 'off')
-            or set(report.get('requiredScenarioIds', [])) != expected
-            or set(execution.get('discovered', [])) != expected
-            or any(counts.get(key, 0) for key in ('failed', 'notRun', 'expectedFailures', 'flaky', 'skipped', 'retries'))
-            or counts.get('executed') != len(expected) or counts.get('passed') != len(expected)):
-        return 'BLOCKED', 2
-    return 'PASS', 0
+def collect_reports(workspace, suite_sha):
+    """Raport zbiorczy przebiegu i raporty plików wskazane przez niego; brak albo nadmiar któregokolwiek to BLOCKED."""
+    paths = {path.parent.name: path for path in (workspace / 'reports').glob('*/report.json')}
+    reports = {name: json.loads(path.read_text()) for name, path in paths.items()}
+    summaries = [name for name, report in reports.items() if 'results' in report]
+    if len(summaries) != 1:
+        raise Blocked('RUNNER_REPORT_UNAVAILABLE')
+    if any(report.get('suite', {}).get('sha') != suite_sha or report.get('suite', {}).get('dirty') is not False
+           for report in reports.values()):
+        raise Blocked('SUITE_VERSION_MISMATCH')
+    summary = reports.pop(summaries[0])
+    # Raport zbiorczy podaje ścieżki z kontenera; liczy się nazwa katalogu przebiegu pliku.
+    referenced = [Path(result['report']).parent.name for result in summary['results'] if result.get('report')]
+    if sorted(referenced) != sorted(reports):
+        raise Blocked('RUNNER_REPORT_UNAVAILABLE')
+    return summaries[0], summary, reports
 
+
+def clean_counts(counts, expected):
+    return (not any(counts.get(key, 0) for key in ('failed', 'notRun', 'expectedFailures', 'flaky', 'skipped', 'retries'))
+            and counts.get('passed') == len(expected))
+
+
+def assess(summary, reports, code, expected, base_url, ai_mode=None):
+    """Require both the real CLI outcome and nonempty application evidence for every requested file.
+
+    `expected` maps a test file to its required scenario ids; `reports` are the per-file reports of this run.
+    """
+    if summary.get('status') == 'BLOCKED':
+        return 'BLOCKED', 2
+    if summary.get('status') == 'FAIL':
+        return 'FAIL', 1
+    target = base_url.rstrip('/') + '/'
+    results = summary.get('results') or []
+    by_file = {report.get('file'): report for report in reports.values()}
+    total = sum(len(ids) for ids in expected.values())
+    counts = summary.get('counts', {})
+    if (not expected or not all(expected.values()) or code != 0 or summary.get('status') != 'PASS'
+            or summary.get('scope') != 'suite-narrowed'
+            or summary.get('profile') != 'local'
+            or summary.get('target') != target
+            or summary.get('suiteSelection') != E2E_SUITE
+            or (summary.get('selection') or {}).get('grep') is not None
+            or summary.get('paidTestsSkipped') or summary.get('filteredOutByGrep')
+            or counts.get('planned') != total or not clean_counts(counts, range(total))
+            or sorted(result.get('file', '') for result in results) != sorted(expected)
+            or len(reports) != len(expected) or set(by_file) != set(expected)):
+        return 'BLOCKED', 2
+    for result in results:
+        ids = set(expected[result['file']])
+        scenarios = result.get('scenarios') or {}
+        report = by_file[result['file']]
+        execution = report.get('execution') or {}
+        file_counts = report.get('counts', {})
+        if (result.get('status') != 'PASS' or result.get('notPassed') or not result.get('report')
+                or scenarios.get('planned') != len(ids) or not clean_counts(scenarios, ids)
+                or Path(result['report']).parent.name not in reports
+                or reports[Path(result['report']).parent.name] is not report
+                or report.get('status') != 'PASS'
+                or report.get('scope') != 'application-ui-smoke'
+                or report.get('profile') != 'local'
+                or report.get('target') != target
+                or report.get('suiteSelection') != E2E_SUITE
+                # Raport pliku musi nazywać żądany tryb off: starsze E2E bez tej obsługi nie daje PASS dla off.
+                or (ai_mode == 'off' and (report.get('aiMode') or {}).get('requested') != 'off')
+                or set(report.get('requiredScenarioIds', [])) != ids
+                or set(execution.get('discovered', [])) != ids
+                or file_counts.get('executed') != len(ids) or not clean_counts(file_counts, ids)):
+            return 'BLOCKED', 2
+    return 'PASS', 0
 
 
 def runtime_version(engine, container_id):
@@ -206,7 +277,8 @@ def run(args):
     run_dir.mkdir(parents=True, mode=0o700)
     (ROOT / 'reports').chmod(0o700)
     report = {'schemaVersion': 1, 'scope': 'local-ui-orchestration', 'status': 'BLOCKED',
-              'engine': args.engine, 'stackMode': args.stack_mode, 'suite': args.suite, 'target': args.base_url,
+              'engine': args.engine, 'stackMode': args.stack_mode, 'suite': E2E_SUITE, 'files': args.files.split(','),
+              'target': args.base_url,
               'system': platform.platform(), 'image': IMAGE,
               'services': dict.fromkeys(('ui', 'backend', 'ai'), 'unknown (no deployment attestation)'),
               'aiMode': {'requested': args.ai_mode, 'observed': None},
@@ -232,6 +304,7 @@ def run(args):
     try:
         if args.ai_mode not in AI_MODES:
             raise Blocked('AI_MODE_INVALID')
+        files = selected_files(args.files)
         if not shutil.which(args.engine):
             raise Blocked('ENGINE_NOT_INSTALLED_NOT_RUN')
         version = command([args.engine, 'version', '--format', '{{.Client.Version}}'])
@@ -256,24 +329,22 @@ def run(args):
         if result.returncode or git(workspace, 'rev-parse', 'HEAD') != report['suiteSHA']:
             raise Blocked('SNAPSHOT_FAILED')
         manifest = json.loads((workspace / 'config/scenarios.json').read_text())
-        expected = {s['id'] for s in manifest['scenarios'] if s.get('required') and 'local' in s['profiles'] and args.suite in s.get('suites', [])}
-        if not expected:
+        expected = {file: {s['id'] for s in manifest['scenarios']
+                           if s.get('required') and 'local' in s['profiles'] and s.get('file') == file} for file in files}
+        if not all(expected.values()):
             raise Blocked('SUITE_NOT_SUPPORTED_OR_EMPTY')
-        suite_config = workspace / 'config/suites.json'
+        config_file = workspace / 'config/test-files.json'
+        entries = file_settings(json.loads(config_file.read_text()) if config_file.is_file() else None, files)
         if args.ai_mode == 'off':
-            # Przed stackiem i kontenerem testów: zestaw z AI albo zależny od event-ai nie ma szans na dowód.
-            check_suite_for_off(json.loads(suite_config.read_text()) if suite_config.is_file() else None, args.suite)
-        # Include the E2E CLI's 30-second process margin plus installation/proxy time.
-        timeout_ms = 120_000
-        if suite_config.exists():
-            timeout_ms = json.loads(suite_config.read_text())[args.suite]['timeoutMs']
-            if not isinstance(timeout_ms, int) or not 1 <= timeout_ms <= 3_600_000:
-                raise Blocked('SUITE_TIMEOUT_INVALID')
-        test_timeout = args.test_timeout or ((timeout_ms + 999) // 1000 + 630)
+            # Przed stackiem i kontenerem testów: plik z AI albo zależny od event-ai nie ma szans na dowód.
+            check_files_for_off(entries)
+        # E2E CLI runs files one by one, each with its limit and a 30-second process margin; then installation/proxy time.
+        test_timeout = args.test_timeout or (sum((e['timeoutMs'] + 999) // 1000 + 30 for e in entries.values()) + 600)
         report['testTimeoutSeconds'] = test_timeout
+        needs = {need for entry in entries.values() for need in entry['needs']}
         fixture = None
         attestation_dir = None
-        if args.suite != 'entry':
+        if 'fixture' in needs:
             if not args.fixture:
                 raise Blocked('FIXTURE_FILE_REQUIRED')
             fixture = Path(args.fixture).absolute()
@@ -281,6 +352,9 @@ def run(args):
             if (fixture.is_symlink() or not fixture.is_file()
                     or stat.S_IMODE(fixture.stat().st_mode) != 0o600):
                 raise Blocked('FIXTURE_FILE_INVALID')
+        if 'searchIndex' in needs:
+            if not fixture:
+                raise Blocked('FIXTURE_FILE_REQUIRED')
             contract = workspace / 'config/dependencies.json'
             declared = json.loads(contract.read_text()) if contract.is_file() else None
             if (not isinstance(declared, dict) or declared.get('activeAttestationContract')
@@ -425,7 +499,7 @@ def run(args):
                       '--mount', f'type=bind,src={ROOT / "bin/run-ui-container"},dst=/opt/event-map/run-ui-container,readonly',
                       '--mount', f'type=bind,src={ROOT / "bin/ui-proxy.mjs"},dst=/opt/event-map/ui-proxy.mjs,readonly']
         if args.ai_mode == 'off':
-            # CLI E2E w kontenerze powtarza kontrolę zestawu i nazywa tryb w raporcie suity.
+            # CLI E2E w kontenerze powtarza kontrolę plików i nazywa tryb w raporcie pliku.
             invocation += ['--env', 'E2E_AI_MODE=off']
         if args.engine == 'podman':
             invocation += ['--userns=keep-id']
@@ -433,9 +507,10 @@ def run(args):
             invocation += ['--env', 'E2E_SYNTHETIC_CATALOG=/run/synthetic-seed/catalog.json',
                            '--mount', f'type=bind,src={synthetic},dst=/run/synthetic-seed,readonly']
         if fixture:
-            invocation += ['--mount', f'type=bind,src={fixture},dst=/run/e2e-fixture.json,readonly',
-                           '--mount', f'type=bind,src={attestation_dir},dst=/run/index-state/datasets,readonly']
-        invocation += [IMAGE, '/opt/event-map/run-ui-container', args.base_url, args.suite]
+            invocation += ['--mount', f'type=bind,src={fixture},dst=/run/e2e-fixture.json,readonly']
+        if attestation_dir:
+            invocation += ['--mount', f'type=bind,src={attestation_dir},dst=/run/index-state/datasets,readonly']
+        invocation += [IMAGE, '/opt/event-map/run-ui-container', args.base_url, E2E_SUITE, '--file', ','.join(files)]
         if fixture:
             invocation += ['--fixture', '/run/e2e-fixture.json']
         launched = True
@@ -450,13 +525,7 @@ def run(args):
             if stage.get('stage') in {'NODE', 'INSTALL', 'PROXY', 'SUITE'}:
                 report['containerStage'] = stage['stage']
         event('runner', 'completed' if code == 0 else 'nonzero')
-        files = list((workspace / 'reports').glob('*/report.json'))
-        if len(files) != 1:
-            raise Blocked('RUNNER_REPORT_UNAVAILABLE')
-        suite_report = json.loads(files[0].read_text())
-        if (suite_report.get('suite', {}).get('sha') != report['suiteSHA']
-                or suite_report.get('suite', {}).get('dirty') is not False):
-            raise Blocked('SUITE_VERSION_MISMATCH')
+        summary_dir, summary, file_reports = collect_reports(workspace, report['suiteSHA'])
         after = {}
         for service in services:
             container_id = command(compose + ['ps', '-q', service]).stdout.strip()
@@ -468,14 +537,16 @@ def run(args):
             raise Blocked('RUNTIME_CHANGED_DURING_RUN')
         if after != report['runtimeServices']:
             raise Blocked('RUNTIME_CHANGED_DURING_RUN')
-        report['status'], report['exitCode'] = assess(suite_report, code, args.suite, expected, args.base_url, args.ai_mode)
-        report['suiteReport'] = str(files[0].relative_to(run_dir))
+        report['status'], report['exitCode'] = assess(summary, file_reports, code, expected, args.base_url, args.ai_mode)
+        reports_dir = (workspace / 'reports').relative_to(run_dir)
+        report['suiteReport'] = str(reports_dir / summary_dir / 'report.json')
+        report['fileReports'] = {r.get('file'): str(reports_dir / name / 'report.json') for name, r in file_reports.items()}
         report['reason'] = 'SUITE_' + report['status']
     except InterruptedError as error:
         report.update(status='BLOCKED', exitCode=128 + error.args[0], reason='INTERRUPTED')
     except Blocked as error:
         report['reason'] = str(error)
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
         report['reason'] = 'INVALID_CONFIGURATION_OR_REPORT'
     finally:
         # Ignore repeated signals only while removing this invocation's own container.
@@ -515,7 +586,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--engine', choices=('docker', 'podman'), required=True)
     parser.add_argument('--e2e-repo', required=True)
-    parser.add_argument('--suite', choices=('entry', 'business', 'discovery'), default='entry')
+    # Listę sprawdza run(), żeby nieobsługiwany plik dał BLOCKED z kodem w raporcie.
+    parser.add_argument('--files', default='entry.spec.ts')
     parser.add_argument('--stack-mode', choices=('start', 'existing'), default='start')
     # Wartość sprawdza run(), żeby zła zmienna E2E_AI_MODE dała BLOCKED z kodem w raporcie, nie błąd argparse.
     parser.add_argument('--ai-mode', default=os.environ.get('E2E_AI_MODE') or 'deterministic')

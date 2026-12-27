@@ -170,6 +170,7 @@ class DevLikeWrapperTest(IsolatedEnv):
                         COMPOSE_PROJECT_NAME=PROJECT)
         self.base = str(REPO / 'compose.yaml')
         self.dev = str(REPO / 'compose.dev-like.yaml')
+        self.live = str(REPO / 'compose.dev-like-live.yaml')
         self.deterministic = str(REPO / 'compose.deterministic-ai.yaml')
 
     def compose(self, *arguments, extra_env=None):
@@ -179,7 +180,7 @@ class DevLikeWrapperTest(IsolatedEnv):
     def test_overlay_is_added_after_base(self):
         result, lines = self.compose('up', '-d')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(lines, ['compose', '-f', self.base, '-f', self.dev, 'up', '-d'])
+        self.assertEqual(lines, ['compose', '-f', self.base, '-f', self.dev, '-f', self.live, 'up', '-d'])
         self.assertIn(f'BETA={(self.root / "accounts").resolve() / PROJECT / "beta-configtree"}', result.stderr)
 
     def test_ai_overlay_stays_last(self):
@@ -294,6 +295,7 @@ class DevLikeRenderTest(unittest.TestCase):
         self.assertEqual(services['event-ai']['environment']['EVI_LEGAL_DRAFTS_VISIBLE'], 'true')
         self.assertIn('nominatim-stub', services['next-to-you']['depends_on'])
         self.assertEqual(services['next-to-you']['labels']['com.event-map.dev-like'], 'true')
+        self.assertEqual(services['next-to-you']['labels']['com.event-map.e2e.beta'], 'true', 'stack jak DEV nie może udawać stacku bez bramki')
 
     def test_scripted_provider_enables_image_generation(self):
         services = self.render('compose.dev-like.yaml', 'compose.deterministic-ai.yaml')
@@ -303,8 +305,21 @@ class DevLikeRenderTest(unittest.TestCase):
         self.assertEqual({key: services['next-to-you']['environment'][f'NTY_EVI_DAILY_{key}'] for key in ('WINDOW_START', 'WINDOW_END', 'WINDOW_GRACE_MINUTES')},
                          {'WINDOW_START': '00:00', 'WINDOW_END': '00:01', 'WINDOW_GRACE_MINUTES': '1439'})
 
+    def test_live_model_keeps_the_scripted_image_and_a_short_summary_threshold(self):
+        services = self.render('compose.dev-like.yaml', 'compose.dev-like-live.yaml')
+        event_ai, backend = services['event-ai'], services['next-to-you']['environment']
+        self.assertEqual({key: event_ai['environment'][key] for key in ('IMAGE_PROVIDER', 'EVENT_AI_ENVIRONMENT')},
+                         {'IMAGE_PROVIDER': 'scripted', 'EVENT_AI_ENVIRONMENT': 'local'})
+        self.assertNotEqual(event_ai['environment'].get('LLM_PROVIDER'), 'scripted')
+        self.assertEqual(event_ai['environment']['INDEX_ENRICHMENT_ENABLED'], 'false', 'seed nie może wołać płatnego modelu dla każdego wydarzenia')
+        self.assertNotIn('com.event-map.ai-mode', event_ai.get('labels', {}), 'runner rozpoznaje prawdziwy model po braku etykiety')
+        self.assertIn(event_ai['environment']['IMAGE_SCRIPTED_FIXTURE_PATH'], [volume['target'] for volume in event_ai['volumes']])
+        self.assertEqual(backend['NTY_EVENT_IMAGE_GENERATION_ENABLED'], 'true')
+        self.assertEqual((backend['NTY_AI_CHAT_HISTORY_SUMMARY_THRESHOLD_MESSAGES'], backend['NTY_AI_CHAT_HISTORY_SUMMARY_BATCH_MESSAGES']), ('6', '4'))
+
     def test_default_stack_has_no_gate(self):
         services = self.render()
+        self.assertEqual(services['next-to-you']['labels'], {'com.event-map.e2e.search-requests': '60', 'com.event-map.e2e.search-window': '60'})
         self.assertNotIn('BETA_ACCESS_ENABLED', services['next-to-you']['environment'])
         self.assertNotIn('nominatim-stub', services)
         self.assertNotIn('com.event-map.dev-like', services['next-to-you'].get('labels', {}))

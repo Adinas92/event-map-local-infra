@@ -75,6 +75,7 @@ if [[ "${dev_like}" == 1 ]]; then
     exit 2
   fi
   overlays+=(-f "${repo_dir}/compose.dev-like.yaml")
+  if [[ "${mode}" == live ]]; then overlays+=(-f "${repo_dir}/compose.dev-like-live.yaml"); fi
 fi
 case "${mode}" in
   deterministic) overlays+=(-f "${repo_dir}/compose.deterministic-ai.yaml") ;;

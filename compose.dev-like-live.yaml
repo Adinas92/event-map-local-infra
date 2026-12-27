@@ -1,0 +1,26 @@
+# Nakładka „stack jak DEV” z prawdziwym modelem rozmowy. bin/compose dokłada ją sam, gdy EVENT_MAP_DEV_LIKE=1
+# działa bez EVENT_MAP_AI_MODE=deterministic. Tylko LOCAL.
+services:
+  event-ai:
+    environment:
+      # Bez tego każdy seed wzbogaca opisy wszystkich wydarzeń prawdziwym modelem (setki płatnych wywołań) i omija cache wektorów.
+      INDEX_ENRICHMENT_ENABLED: ${INDEX_ENRICHMENT_ENABLED:-false}
+      # O zdjęciu decyduje prawdziwy model rozmowy, ale samo zdjęcie to stały plik: prawdziwy dostawca obrazów wymaga DPA
+      # i zgody prawnika. event-ai dopuszcza dostawcę scripted tylko przy EVENT_AI_ENVIRONMENT=local.
+      EVENT_AI_ENVIRONMENT: local
+      IMAGE_PROVIDER: scripted
+      IMAGE_SCRIPTED_FIXTURE_PATH: /run/image-fixtures/botanical-garden.jpg
+    volumes:
+      - type: bind
+        source: ./fixtures/images/botanical-garden.jpg
+        target: /run/image-fixtures/botanical-garden.jpg
+        read_only: true
+        bind:
+          create_host_path: false
+  next-to-you:
+    environment:
+      NTY_EVENT_IMAGE_GENERATION_ENABLED: "true"
+      # Streszczanie rozmowy po czterech turach zamiast po kilkunastu: test historii zużywa mniej płatnych tur.
+      # To parametry testowe, nie wartości z DEV.
+      NTY_AI_CHAT_HISTORY_SUMMARY_THRESHOLD_MESSAGES: ${NTY_AI_CHAT_HISTORY_SUMMARY_THRESHOLD_MESSAGES:-6}
+      NTY_AI_CHAT_HISTORY_SUMMARY_BATCH_MESSAGES: ${NTY_AI_CHAT_HISTORY_SUMMARY_BATCH_MESSAGES:-4}

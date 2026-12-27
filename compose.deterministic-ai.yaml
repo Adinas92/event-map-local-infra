@@ -36,5 +36,5 @@ services:
           create_host_path: false
   next-to-you:
     environment:
-      # Flaga generowania zdjęcia wydarzenia jest włączona tylko tu (provider scripted); domyślny stack ma ją wyłączoną.
+      # Flaga generowania zdjęcia wydarzenia: włączona tylko z providerem scripted (tu i w compose.dev-like-live.yaml); domyślny stack ma ją wyłączoną.
       NTY_EVENT_IMAGE_GENERATION_ENABLED: "true"

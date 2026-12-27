@@ -37,6 +37,8 @@ services:
     labels:
       # Preflight celu głównego w event-map-e2e: bez tej etykiety stack nie jest „jak DEV” (BLOCKED).
       com.event-map.dev-like: "true"
+      com.event-map.e2e.beta: "true"
+      com.event-map.e2e.search-requests: ${NTY_EVENTS_SEARCH_REQUESTS_PER_WINDOW:-600}
     depends_on:
       nominatim-stub:
         condition: service_healthy
@@ -52,8 +54,8 @@ services:
       NTY_EVI_DAILY_WINDOW_END: ${NTY_EVI_DAILY_WINDOW_END:-00:01}
       NTY_EVI_DAILY_WINDOW_GRACE_MINUTES: ${NTY_EVI_DAILY_WINDOW_GRACE_MINUTES:-1439}
       NTY_EVENT_DATA_AUTHORIZATION_ENABLED: "true"
-      # NTY_EVENT_IMAGE_GENERATION_ENABLED celowo tu nie występuje: włącza ją wyłącznie compose.deterministic-ai.yaml
-      # (dostawca scripted). Z prawdziwym dostawcą obrazów wymaga DPA i zgody prawnika, więc zostaje wyłączona.
+      # NTY_EVENT_IMAGE_GENERATION_ENABLED celowo tu nie występuje: włączają ją nakładki trybu AI, które ustawiają dostawcę
+      # obrazów scripted. Prawdziwy dostawca obrazów wymaga DPA i zgody prawnika.
       BETA_FEEDBACK_ENABLED: "true"
       # Kredyty AI jak na DEV.
       NTY_AI_CREDITS_WINDOW: ${NTY_AI_CREDITS_WINDOW:-DAILY}
