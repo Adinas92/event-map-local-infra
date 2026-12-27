@@ -351,6 +351,11 @@ Pozostałe porty muszą być wolne; porty celu opisuje `config/targets.json` w `
 Bez `EVENT_MAP_AI_MODE=deterministic` stack używa prawdziwego LLM, a limit gościa (1000 tur) i dzienny przegląd Evi, który rusza od
 razu, dają wtedy koszt. Wrapper wypisuje `WARN`.
 
+W tym trybie wszystkie flagi są włączone na stałe: `NTY_AI_UI_ACTIONS_ENABLED=false` ze środowiska jest tu pomijane.
+
+Po przebudowaniu samego `event-ai` zrestartuj też `next-to-you`. Nowy kontener może dostać inny adres, a działający backend przez kilka
+minut łączy się ze starym i Evi nie pokazuje kart.
+
 Trwałe ustawienia (zwłaszcza `EVENT_MAP_DEV_LIKE=1`) wpisz w `.env` stacku: kolejne `bin/compose`, `make down` i `make logs`
 widzą wtedy ten sam skład. Ponowne `make up` z tym samym `.env` nie odtwarza backendu, bo hash bramki jest zapisany.
 
