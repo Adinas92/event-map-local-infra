@@ -148,6 +148,12 @@ odrzucony sekret — log `oauth-local` z nazwą pliku klienta. Nakładka
 `compose.oci.yaml` usuwa te ustawienia; w trybie OCI parametry OAuth LOCAL
 muszą być w bundle LOCAL.
 
+Akcje UI Evi (przyciski do formularza wydarzenia, filtrów i sekcji aplikacji; flaga `NTY_AI_UI_ACTIONS_ENABLED` w `next-to-you`) są lokalnie domyślnie
+włączone; `false` jest przełącznikiem wycofania. Bramkę projektów dokumentów prawnych w pomocy Evi (`EVI_LEGAL_DRAFTS_VISIBLE` w `event-ai`) steruje ta
+sama zmienna `LEGAL_DRAFTS_VISIBLE` co bramką UI (domyślnie `true`), więc Evi i strona dokumentów nie rozjeżdżają się. Nakładka OCI
+(`compose.oci.yaml`) zastępuje te środowiska i nie dziedziczy wartości z compose, ale obie flagi są też domyślnie włączone w samych aplikacjach
+(`next-to-you`, `event-ai`), więc na OCI/DEV są włączone, dopóki zmienna ich nie wyłączy.
+
 Streszczanie historii czatu (R19, scope `ai-chat.summarize`) i dzienny przegląd Evi (R20, scope `evi.daily-digest`, flaga `NTY_EVI_DAILY_ENABLED`, lokalnie domyślnie `true`; na DEV i wyżej decyzja środowiskowa) mają wspólnego klienta `next-to-you`
 (`NTY_AI_CHAT_HISTORY_SUMMARY_OAUTH_CLIENT_ID` i `_SECRET`), więc po aktualizacji repo uruchom raz `make secrets-init`.
 Streszczanie jest zawsze włączone w aplikacji; progi ustaw zmienną procesu albo wpisem w `.env`
