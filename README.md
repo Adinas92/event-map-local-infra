@@ -331,6 +331,20 @@ make up CONFIG_SOURCE=local EVENT_MAP_DEV_LIKE=1 EVENT_MAP_AI_MODE=deterministic
 make test-accounts PROJECT=<projekt> EVENT_MAP_DEV_LIKE=1
 ```
 
+Główny zestaw E2E oczekuje stałych portów. Wpisz je w `.env` stacku razem z własną nazwą projektu:
+
+```dotenv
+COMPOSE_PROJECT_NAME=<projekt>
+NEXT_TO_YOU_UI_PORT=4576
+NEXT_TO_YOU_PORT=8576
+MAILHOG_UI_PORT=8578
+```
+
+Pozostałe porty muszą być wolne; porty celu opisuje `config/targets.json` w `event-map-e2e`.
+
+Bez `EVENT_MAP_AI_MODE=deterministic` stack używa prawdziwego LLM, a limit gościa (1000 tur) i dzienny przegląd Evi, który rusza od
+razu, dają wtedy koszt. Wrapper wypisuje `WARN`.
+
 Trwałe ustawienia (zwłaszcza `EVENT_MAP_DEV_LIKE=1`) wpisz w `.env` stacku: kolejne `bin/compose`, `make down` i `make logs`
 widzą wtedy ten sam skład. Ponowne `make up` z tym samym `.env` nie odtwarza backendu, bo hash bramki jest zapisany.
 

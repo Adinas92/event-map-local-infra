@@ -233,6 +233,12 @@ class DevLikeWrapperTest(IsolatedEnv):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('WARN', result.stderr)
 
+    def test_live_mode_warns_about_the_cost(self):
+        live, _ = self.compose('up')
+        self.assertIn('prawdziwym LLM', live.stderr)
+        scripted, _ = self.compose('up', extra_env={'EVENT_MAP_AI_MODE': 'deterministic'})
+        self.assertNotIn('prawdziwym LLM', scripted.stderr)
+
     def test_read_commands_need_no_oci_and_create_nothing(self):
         result, lines = self.compose('down', extra_env={'NTY_IMAGE_STORAGE_OCI_BUCKET': ''})
         self.assertEqual(result.returncode, 0, result.stderr)

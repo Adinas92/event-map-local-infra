@@ -36,6 +36,9 @@ dev_like_prepare() {
   stub="$(ai_mode_setting EVENT_MAP_NOMINATIM_STUB_CONF)"
   export EVENT_MAP_NOMINATIM_STUB_CONF="${stub:-${e2e}/config/nominatim-stub/nginx.conf}"
   if (( starts )); then
+    if [[ "${mode}" == live ]]; then
+      echo 'WARN: stack jak DEV z prawdziwym LLM: limit gościa jest podniesiony do 1000 tur, a dzienny przegląd Evi rusza od razu. To koszt; do testów ustaw EVENT_MAP_AI_MODE=deterministic.' >&2
+    fi
     if [[ ! -f "${EVENT_MAP_NOMINATIM_STUB_CONF}" ]]; then
       echo "BLOCKED: brak pliku zaślepki geokodowania ${EVENT_MAP_NOMINATIM_STUB_CONF}; ustaw E2E_REPO_PATH na checkout event-map-e2e." >&2
       exit 2
