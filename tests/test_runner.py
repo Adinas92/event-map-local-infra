@@ -873,7 +873,7 @@ class WrapperTests(unittest.TestCase):
             stub = Path(directory) / 'docker'
             stub.write_text('#!/bin/sh\nprintf "%s\\n" "$PODMAN_COMPOSE_PROVIDER" "$@"\n')
             stub.chmod(0o700)
-            env = dict(os.environ, PATH=directory + ':' + os.environ['PATH'])
+            env = dict(os.environ, PATH=directory + ':' + os.environ['PATH'], EVENT_MAP_ENV_FILE=str(Path(directory) / 'none.env'))
             env.pop('CONTAINER_ENGINE', None); env.pop('PODMAN_COMPOSE_PROVIDER', None)
             result = subprocess.run([str(script), 'version'], env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0)
@@ -894,7 +894,8 @@ class WrapperTests(unittest.TestCase):
                 stub = Path(directory) / engine
                 stub.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\nexit 7\n')
                 stub.chmod(0o700)
-                env = dict(os.environ, PATH=directory + ':' + os.environ['PATH'], CONTAINER_ENGINE=engine)
+                env = dict(os.environ, PATH=directory + ':' + os.environ['PATH'], CONTAINER_ENGINE=engine,
+                           EVENT_MAP_ENV_FILE=str(Path(directory) / 'none.env'))
                 result = subprocess.run([str(script), 'ps', '-q', 'service'], env=env, capture_output=True, text=True)
                 self.assertEqual(result.returncode, 7)
                 self.assertEqual(result.stdout.splitlines(), ['compose', 'ps', '-q', 'service'])

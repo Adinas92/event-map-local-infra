@@ -55,7 +55,7 @@ class ComposeReferenceSeedTest(unittest.TestCase):
             for service in ('event-ai', 'next-to-you', 'playwright'):
                 os.mkdir(os.path.join(secrets, service))
             env = {k: v for k, v in os.environ.items() if not k.startswith(('COMPOSE_', 'EVENT_MAP_'))}
-            env['EVENT_MAP_SECRETS_DIR'] = secrets
+            env.update(EVENT_MAP_SECRETS_DIR=secrets, COMPOSE_DISABLE_ENV_FILE='1')
             result = subprocess.run(['docker', 'compose', '-f', str(REPO / 'compose.yaml'), 'config', '--format', 'json'],
                                     env=env, cwd=REPO, capture_output=True, text=True, check=False)
         if result.returncode:

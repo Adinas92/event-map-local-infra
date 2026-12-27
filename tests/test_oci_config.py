@@ -291,7 +291,8 @@ class OciConfigTest(unittest.TestCase):
     @unittest.skipUnless(shutil.which("docker"), "Docker Compose CLI unavailable")
     def test_actual_compose_merge_removes_base_environment_and_secret_values(self):
         env = {**os.environ, "OCI_AI_RELEASE": str(self.base / "ai"), "OCI_BE_RELEASE": str(self.base / "be"),
-               "OCI_UI_RELEASE": str(self.base / "ui"), "EVENT_MAP_SECRETS_DIR": str(self.base / "legacy")}
+               "OCI_UI_RELEASE": str(self.base / "ui"), "EVENT_MAP_SECRETS_DIR": str(self.base / "legacy"),
+               "COMPOSE_DISABLE_ENV_FILE": "1"}
         result = subprocess.run(["docker", "compose", "-f", str(REPO / "compose.yaml"), "-f", str(REPO / "compose.oci.yaml"),
                                  "config", "--format", "json"], env=env, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)
