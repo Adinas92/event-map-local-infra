@@ -45,6 +45,8 @@ class IsolatedEnv(unittest.TestCase):
             EVENT_MAP_STACK_LOCK_DIR=str(self.lock),
             XDG_CACHE_HOME=str(self.root / "cache"),
             EVENT_MAP_ENV_FILE=str(self.env_file),
+            # Compose sam czyta .env z katalogu repo: bez tego wynik zależałby od prywatnych ustawień checkoutu.
+            COMPOSE_DISABLE_ENV_FILE="1",
             CONTAINER_ENGINE="docker",
         )
 
