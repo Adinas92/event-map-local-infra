@@ -112,7 +112,7 @@ pola, w tym `evidenceRef` bieżącej generacji. Brak pliku po cleanup albo zast�
 po reindeksacji daje `BLOCKED` do ponownej weryfikacji UI. Nie kopiuj starego
 potwierdzenia ani nie przywracaj capability ręcznie.
 
-Kontenerowy adapter `business/discovery` montuje tylko katalog `datasets` RO do
+Kontenerowy adapter dla plików `discovery-*` montuje tylko katalog `datasets` RO do
 `/run/index-state/datasets`; fixture pozostaje osobnym plikiem RO. Mount katalogu
 zapewnia widoczność atomowego unlink/replace; mount pojedynczego potwierdzenia byłby
 nieaktualnym inode. Producent E2E deklaruje w publicznym `config/dependencies.json`

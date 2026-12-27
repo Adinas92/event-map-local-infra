@@ -325,7 +325,7 @@ i przypadek sprawdzający reakcję UI na `429` (osobny stack z obniżonym limite
 ## Stack jak DEV
 
 `EVENT_MAP_DEV_LIKE=1` (zmienna procesu, argument `make` albo linia w `.env` stacku) uruchamia lokalny stack skonfigurowany jak
-przyszłe DEV: flagi funkcji włączone i bramka beta. Jest to cel głównego zestawu E2E; suity nie zmieniają między sobą konfiguracji.
+przyszłe DEV: flagi funkcji włączone i bramka beta. Jest to cel suit E2E `dev` i `local`; testy nie zmieniają między sobą konfiguracji.
 `bin/compose` dokłada `compose.dev-like.yaml` po `compose.yaml`, a nakładkę trybu AI (`compose.deterministic-ai.yaml`) zostawia
 ostatnią. Backend dostaje etykietę `com.event-map.dev-like: "true"`: runner `event-map-e2e` na celu głównym sprawdza ją w preflight
 i bez niej daje `BLOCKED` (stack uruchomiony przed dodaniem etykiety trzeba odtworzyć przez `make up`). Dozwolone wartości: `1`, `0` albo pusta. Tryb nie łączy się z `EVENT_MAP_AI_MODE=off` ani z `compose.oci.yaml`.
@@ -337,7 +337,7 @@ make up CONFIG_SOURCE=local EVENT_MAP_DEV_LIKE=1 EVENT_MAP_AI_MODE=deterministic
 make test-accounts PROJECT=<projekt> EVENT_MAP_DEV_LIKE=1
 ```
 
-Główny zestaw E2E oczekuje stałych portów. Wpisz je w `.env` stacku razem z własną nazwą projektu:
+Suity `dev` i `local` oczekują stałych portów. Wpisz je w `.env` stacku razem z własną nazwą projektu:
 
 ```dotenv
 COMPOSE_PROJECT_NAME=<projekt>
@@ -351,7 +351,8 @@ Pozostałe porty muszą być wolne; porty celu opisuje `config/targets.json` w `
 Bez `EVENT_MAP_AI_MODE=deterministic` stack używa prawdziwego LLM, a limit gościa (1000 tur) i dzienny przegląd Evi, który rusza od
 razu, dają wtedy koszt. Wrapper wypisuje `WARN` i dokłada `compose.dev-like-live.yaml`: zdjęcie wydarzenia nadal jest stałym plikiem
 (prawdziwy dostawca obrazów wymaga DPA i zgody prawnika), a rozmowa jest streszczana już po 6 wiadomościach, żeby test historii zużywał
-mniej płatnych tur.
+mniej płatnych tur. Seed nie wzbogaca opisów (`INDEX_ENRICHMENT_ENABLED=false`), bo to jedno płatne wywołanie modelu na wydarzenie;
+`INDEX_ENRICHMENT_ENABLED=true` włącza je jawnie.
 
 W tym trybie wszystkie flagi są włączone na stałe: `NTY_AI_UI_ACTIONS_ENABLED=false` ze środowiska jest tu pomijane.
 

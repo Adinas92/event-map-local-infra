@@ -189,6 +189,10 @@ services:
     build:
       context: ${NEXT_TO_YOU_PATH:-../next-to-you}
     restart: unless-stopped
+    labels:
+      # Runner event-map-e2e porównuje te wartości z konfiguracją, której wymaga plik testu (bez czytania środowiska kontenera).
+      com.event-map.e2e.search-requests: ${NTY_EVENTS_SEARCH_REQUESTS_PER_WINDOW:-60}
+      com.event-map.e2e.search-window: ${NTY_EVENTS_SEARCH_RATE_WINDOW_SECONDS:-60}
     environment:
       SPRING_CONFIG_IMPORT: optional:configtree:/run/local-defaults/,optional:configtree:/run/secrets/
       SERVER_ADDRESS: 0.0.0.0

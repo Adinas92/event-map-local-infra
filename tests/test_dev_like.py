@@ -310,6 +310,7 @@ class DevLikeRenderTest(unittest.TestCase):
         self.assertEqual({key: event_ai['environment'][key] for key in ('IMAGE_PROVIDER', 'EVENT_AI_ENVIRONMENT')},
                          {'IMAGE_PROVIDER': 'scripted', 'EVENT_AI_ENVIRONMENT': 'local'})
         self.assertNotEqual(event_ai['environment'].get('LLM_PROVIDER'), 'scripted')
+        self.assertEqual(event_ai['environment']['INDEX_ENRICHMENT_ENABLED'], 'false', 'seed nie może wołać płatnego modelu dla każdego wydarzenia')
         self.assertNotIn('com.event-map.ai-mode', event_ai.get('labels', {}), 'runner rozpoznaje prawdziwy model po braku etykiety')
         self.assertIn(event_ai['environment']['IMAGE_SCRIPTED_FIXTURE_PATH'], [volume['target'] for volume in event_ai['volumes']])
         self.assertEqual(backend['NTY_EVENT_IMAGE_GENERATION_ENABLED'], 'true')
@@ -317,6 +318,7 @@ class DevLikeRenderTest(unittest.TestCase):
 
     def test_default_stack_has_no_gate(self):
         services = self.render()
+        self.assertEqual(services['next-to-you']['labels'], {'com.event-map.e2e.search-requests': '60', 'com.event-map.e2e.search-window': '60'})
         self.assertNotIn('BETA_ACCESS_ENABLED', services['next-to-you']['environment'])
         self.assertNotIn('nominatim-stub', services)
         self.assertNotIn('com.event-map.dev-like', services['next-to-you'].get('labels', {}))
