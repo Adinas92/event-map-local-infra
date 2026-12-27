@@ -44,7 +44,9 @@ EVENT_KEYS = {'key', 'image', 'title', 'description', 'categories', 'access', 'p
               'latitude', 'longitude', 'outdoor', 'schedule', 'scenarios'}
 # Dodatkowe terminy wydarzenia (ADR 0031): `schedule` jest pierwszym terminem, `additionalSchedules` dopisuje kolejne.
 # Obwiednia (`events.start_date`, `events.end_date`) to najwcześniejszy start i najpóźniejszy koniec terminów.
-OPTIONAL_EVENT_KEYS = {'additionalSchedules'}
+# `timePrecision` mówi, jak dokładna jest godzina terminu (`events.event_time_precision`); bez pola `EXACT`.
+OPTIONAL_EVENT_KEYS = {'additionalSchedules', 'timePrecision'}
+TIME_PRECISIONS = {'EXACT', 'DATE_ONLY', 'APPROXIMATE'}
 MAX_OCCURRENCES_PER_EVENT = 100
 MAX_IMAGE_BYTES = 600 * 1024
 MAX_EVENT_MINUTES = 7 * 24 * 60
@@ -161,6 +163,7 @@ def _validate_event(event, dataset):
     require(isinstance(event['outdoor'], bool), 'EVENT_OUTDOOR')
     require(isinstance(event['image'], str) and re.fullmatch(r'[a-z0-9]+(-[a-z0-9]+)*', event['image']), 'EVENT_IMAGE')
     _validate_schedule(event['schedule'])
+    require(event.get('timePrecision', 'EXACT') in TIME_PRECISIONS, 'EVENT_TIME_PRECISION')
     if 'additionalSchedules' in event:
         additional = event['additionalSchedules']
         require(isinstance(additional, list) and 1 <= len(additional) < MAX_OCCURRENCES_PER_EVENT, 'EVENT_OCCURRENCES')
@@ -445,7 +448,7 @@ def _event_sql(event, owner_uuid, source):
         'origin_type': "'MANUAL'", 'source_type': "'MANUAL'", 'source_event_id': q(item['key']),
         'event_location_address': q(item['address']), 'event_location_city': city,
         'event_location_country_code': "'PL'", 'event_location_latitude': lat, 'event_location_longitude': lng,
-        'event_location_confidence': '1', 'event_timezone': "'Europe/Warsaw'", 'event_time_precision': "'EXACT'",
+        'event_location_confidence': '1', 'event_timezone': "'Europe/Warsaw'", 'event_time_precision': q(item.get('timePrecision', 'EXACT')),
         'event_time_uncertain': 'FALSE', 'pricing_access_type': q(item['access']),
         'pricing_min_price': q(price.get('min')), 'pricing_max_price': q(price.get('max')),
         'pricing_currency': q(price.get('currency')), 'event_marker_image_url': q(image),

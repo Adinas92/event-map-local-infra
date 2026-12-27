@@ -23,18 +23,70 @@ if [[ -z "${CARTO_BASEMAPS_API_KEY:-}" && -f "${carto_file}" && ! -L "${carto_fi
   export CARTO_BASEMAPS_API_KEY
 fi
 
+# Stack jak DEV: ścieżki wymagane przez compose.dev-like.yaml. Przy poleceniach startujących kontenery
+# brak pliku zaślepki, konfiguracji OCI albo narzędzia zatrzymuje polecenie przed Compose.
+dev_like_prepare() {
+  local project="$1" subcommand="$2" action=path starts=0 e2e stub name
+  case "${subcommand}" in up|create|start|restart|run) starts=1; action=ensure ;; esac
+  [[ -n "${project}" ]] || project="$(ai_mode_setting COMPOSE_PROJECT_NAME)"
+  project="${project:-event-map-local}"
+  e2e="$(ai_mode_setting E2E_REPO_PATH)"
+  e2e="${e2e:-../event-map-e2e}"
+  [[ "${e2e}" == /* ]] || e2e="${repo_dir}/${e2e}"
+  stub="$(ai_mode_setting EVENT_MAP_NOMINATIM_STUB_CONF)"
+  export EVENT_MAP_NOMINATIM_STUB_CONF="${stub:-${e2e}/config/nominatim-stub/nginx.conf}"
+  if (( starts )); then
+    if [[ "${mode}" == live ]]; then
+      echo 'WARN: stack jak DEV z prawdziwym LLM: limit gościa jest podniesiony do 1000 tur, a dzienny przegląd Evi rusza od razu. To koszt; do testów ustaw EVENT_MAP_AI_MODE=deterministic.' >&2
+    fi
+    if [[ ! -f "${EVENT_MAP_NOMINATIM_STUB_CONF}" ]]; then
+      echo "BLOCKED: brak pliku zaślepki geokodowania ${EVENT_MAP_NOMINATIM_STUB_CONF}; ustaw E2E_REPO_PATH na checkout event-map-e2e." >&2
+      exit 2
+    fi
+    if [[ "$(ai_mode_setting NTY_IMAGE_STORAGE_OCI_ENABLED)" == false ]]; then
+      echo 'WARN: NTY_IMAGE_STORAGE_OCI_ENABLED=false — stack jak DEV zapisuje zdjęcia lokalnie, nie w OCI.' >&2
+    else
+      for name in NTY_IMAGE_STORAGE_OCI_NAMESPACE NTY_IMAGE_STORAGE_OCI_BUCKET; do
+        if [[ -z "$(ai_mode_setting "${name}")" ]]; then
+          echo "BLOCKED: stack jak DEV zapisuje zdjęcia w OCI, a ${name} jest puste. Ustaw w .env NTY_IMAGE_STORAGE_OCI_NAMESPACE, _BUCKET i _REGION albo jawnie NTY_IMAGE_STORAGE_OCI_ENABLED=false." >&2
+          exit 2
+        fi
+      done
+      if [[ ! -f "${EVENT_MAP_SECRETS_DIR}/next-to-you/oci_config" ]]; then
+        echo 'BLOCKED: stack jak DEV zapisuje zdjęcia w OCI, a w katalogu sekretów brak next-to-you/oci_config (make config-sync).' >&2
+        exit 2
+      fi
+    fi
+  fi
+  EVENT_MAP_BETA_CONFIGTREE="$(python3 "${repo_dir}/bin/beta-access" "${action}" --project "${project}")" || exit 2
+  export EVENT_MAP_BETA_CONFIGTREE
+}
+
 # shellcheck source=bin/ai-mode.sh
 source "${repo_dir}/bin/ai-mode.sh"
 args=("$@")
 mode="$(ai_mode_kind)" || exit 2
-overlay=""
+dev_like="$(ai_mode_dev_like)" || exit 2
+# Kolejność nakładek: compose.yaml (i jawne -f), potem stack jak DEV, na końcu tryb AI (później wygrywa).
+overlays=()
+if [[ "${dev_like}" == 1 ]]; then
+  if [[ "${mode}" == off ]]; then
+    echo 'BLOCKED: EVENT_MAP_DEV_LIKE=1 wymaga event-ai i Qdrant; nie łączy się z EVENT_MAP_AI_MODE=off.' >&2
+    exit 2
+  fi
+  overlays+=(-f "${repo_dir}/compose.dev-like.yaml")
+fi
 case "${mode}" in
-  deterministic) overlay="${repo_dir}/compose.deterministic-ai.yaml" ;;
-  off) overlay="${repo_dir}/compose.no-ai.yaml" ;;
+  deterministic) overlays+=(-f "${repo_dir}/compose.deterministic-ai.yaml") ;;
+  off) overlays+=(-f "${repo_dir}/compose.no-ai.yaml") ;;
 esac
-if [[ -n "${overlay}" ]]; then
-  # Compose nie dołącza plików warunkowo, więc wrapper dokłada nakładkę jako ostatni -f
-  # (później wygrywa). Dodanie -f wyłącza autowykrywanie compose.yaml, więc dodajemy go jawnie.
+if (( ${#overlays[@]} )); then
+  # Compose nie dołącza plików warunkowo, więc wrapper dokłada nakładki po ostatnim -f.
+  # Dodanie -f wyłącza autowykrywanie compose.yaml, więc dodajemy go jawnie.
+  label="EVENT_MAP_AI_MODE=${mode}"
+  [[ "${dev_like}" == 1 ]] && label='stack jak DEV (EVENT_MAP_DEV_LIKE=1)'
+  project=""
+  subcommand=""
   last_file=-1
   i=0
   while (( i < ${#args[@]} )); do
@@ -42,20 +94,26 @@ if [[ -n "${overlay}" ]]; then
     case "${arg}" in
       -f|--file) last_file=$((i + 1)); [[ "${args[i+1]:-}" == *compose.oci.yaml ]] && oci=1; i=$((i + 2)) ;;
       -f?*|--file=*) last_file=${i}; [[ "${arg}" == *compose.oci.yaml ]] && oci=1; i=$((i + 1)) ;;
-      -p|--project-name|--profile|--env-file|--project-directory|--parallel|--progress|--ansi) i=$((i + 2)) ;;
+      -p|--project-name) project="${args[i+1]:-}"; i=$((i + 2)) ;;
+      --project-name=*) project="${arg#*=}"; i=$((i + 1)) ;;
+      -p?*) project="${arg#-p}"; i=$((i + 1)) ;;
+      --profile|--env-file|--project-directory|--parallel|--progress|--ansi) i=$((i + 2)) ;;
       -*) i=$((i + 1)) ;;
-      *) break ;;
+      *) subcommand="${arg}"; break ;;
     esac
   done
   if [[ "${oci:-0}" == 1 || "${COMPOSE_FILE:-}" == *compose.oci.yaml* ]]; then
-    echo "BLOCKED: EVENT_MAP_AI_MODE=${mode} nie łączy się z compose.oci.yaml (override environment mógłby zmienić skład albo provider event-ai). Wyłącz przełącznik albo nie używaj nakładki OCI." >&2
+    echo "BLOCKED: ${label} nie łączy się z compose.oci.yaml (override environment mógłby zmienić skład albo provider event-ai). Wyłącz przełącznik albo nie używaj nakładki OCI." >&2
     exit 2
   fi
   if (( last_file >= 0 )); then
-    args=("${args[@]:0:last_file+1}" -f "${overlay}" ${args[@]+"${args[@]:last_file+1}"})
+    args=("${args[@]:0:last_file+1}" "${overlays[@]}" ${args[@]+"${args[@]:last_file+1}"})
   else
-    [[ -z "${COMPOSE_FILE:-}" ]] || { echo "BLOCKED: tryb ${mode} nie wspiera COMPOSE_FILE bez jawnego -f." >&2; exit 2; }
-    args=(-f "${repo_dir}/compose.yaml" -f "${overlay}" ${args[@]+"${args[@]}"})
+    [[ -z "${COMPOSE_FILE:-}" ]] || { echo "BLOCKED: ${label} nie wspiera COMPOSE_FILE bez jawnego -f." >&2; exit 2; }
+    args=(-f "${repo_dir}/compose.yaml" "${overlays[@]}" ${args[@]+"${args[@]}"})
+  fi
+  if [[ "${dev_like}" == 1 ]]; then
+    dev_like_prepare "${project}" "${subcommand}"
   fi
 fi
 # Polityka compose: stop/down/ps/logs bez kolejki; up/build/run czekają w kolejce FIFO i przechodzą bramkę pamięci i limitu stacków.

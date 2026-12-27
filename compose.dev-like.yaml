@@ -1,0 +1,83 @@
+# Nakładka „stack jak DEV” (EVENT_MAP_DEV_LIKE=1). Dołącza ją wyłącznie bin/compose: po compose.yaml,
+# a przed compose.deterministic-ai.yaml (nakładka trybu AI zostaje ostatnia i wygrywa). Tylko LOCAL.
+# Włącza flagi funkcji i bramkę beta oraz zastępuje geokodowanie lokalną zaślepką. Tabela flag: README.
+# Nie łączy się z EVENT_MAP_AI_MODE=off ani z compose.oci.yaml (odrzuca to wrapper).
+services:
+  nominatim-stub:
+    image: nginx:1.27-alpine
+    volumes:
+      # Stałe odpowiedzi dla adresów z testów; plik należy do event-map-e2e (E2E_REPO_PATH).
+      - type: bind
+        source: ${EVENT_MAP_NOMINATIM_STUB_CONF:?Ustawia bin/compose z E2E_REPO_PATH}
+        target: /etc/nginx/conf.d/default.conf
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/status"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    networks: [event-map]
+
+  event-ai:
+    environment:
+      # Filtr zakresu ceny w zapytaniu Qdrant; punkty zapisane obecnym kodem mają pola price_min i price_max.
+      AI_SEARCH_QDRANT_PRICE_RANGE_PREFILTER_ENABLED: "true"
+      # Evi widzi projekty dokumentów prawnych tak jak UI (LEGAL_DRAFTS_VISIBLE).
+      EVI_LEGAL_DRAFTS_VISIBLE: ${LEGAL_DRAFTS_VISIBLE:-true}
+      NOMINATIM_BASE_URL: http://nominatim-stub
+
+  next-to-you:
+    labels:
+      # Preflight celu głównego w event-map-e2e: bez tej etykiety stack nie jest „jak DEV” (BLOCKED).
+      com.event-map.dev-like: "true"
+    depends_on:
+      nominatim-stub:
+        condition: service_healthy
+    environment:
+      NTY_AI_CALENDAR_ENABLED: "true"
+      NTY_AI_UI_ACTIONS_ENABLED: "true"
+      NTY_AI_CHAT_HISTORY_ENABLED: "true"
+      NTY_EVI_DAILY_ENABLED: "true"
+      # Przegląd dzienny bez czekania do rana: minuta każdego konta mija o północy, a sweep co 20 s bierze konto zaraz po włączeniu
+      # (nadal najwyżej raz na dobę). To parametry testowe; na DEV wymagają tych samych wartości albo testy przeglądu czekają na okno.
+      NTY_EVI_DAILY_SWEEP_CRON: ${NTY_EVI_DAILY_SWEEP_CRON:-*/20 * * * * *}
+      NTY_EVI_DAILY_WINDOW_START: ${NTY_EVI_DAILY_WINDOW_START:-00:00}
+      NTY_EVI_DAILY_WINDOW_END: ${NTY_EVI_DAILY_WINDOW_END:-00:01}
+      NTY_EVI_DAILY_WINDOW_GRACE_MINUTES: ${NTY_EVI_DAILY_WINDOW_GRACE_MINUTES:-1439}
+      NTY_EVENT_DATA_AUTHORIZATION_ENABLED: "true"
+      # NTY_EVENT_IMAGE_GENERATION_ENABLED celowo tu nie występuje: włącza ją wyłącznie compose.deterministic-ai.yaml
+      # (dostawca scripted). Z prawdziwym dostawcą obrazów wymaga DPA i zgody prawnika, więc zostaje wyłączona.
+      BETA_FEEDBACK_ENABLED: "true"
+      # Kredyty AI jak na DEV.
+      NTY_AI_CREDITS_WINDOW: ${NTY_AI_CREDITS_WINDOW:-DAILY}
+      NTY_AI_CREDITS_LIMIT: ${NTY_AI_CREDITS_LIMIT:-10000}
+      # Zdjęcia w OCI (namespace, bucket, region z .env; bin/compose zatrzymuje start, gdy ich brak).
+      NTY_IMAGE_STORAGE_OCI_ENABLED: ${NTY_IMAGE_STORAGE_OCI_ENABLED:-true}
+      # Liczniki na adres klienta: cały zestaw testów idzie z jednego adresu (nginx UI), więc wartości są wyższe
+      # niż domyślne. To parametry, nie flagi; zmienna procesu albo .env je nadpisuje.
+      AI_SEARCH_USAGE_DAILY_GUEST_LIMIT: ${AI_SEARCH_USAGE_DAILY_GUEST_LIMIT:-1000}
+      NTY_EVENTS_SEARCH_REQUESTS_PER_WINDOW: ${NTY_EVENTS_SEARCH_REQUESTS_PER_WINDOW:-600}
+      NTY_MODERATION_REPORTS_PER_WINDOW: ${NTY_MODERATION_REPORTS_PER_WINDOW:-1000}
+      BETA_ACCESS_ACCESSATTEMPTSPERWINDOW: ${BETA_ACCESS_ACCESSATTEMPTSPERWINDOW:-1000}
+      BETA_FEEDBACK_SUBMISSIONSPERWINDOW: ${BETA_FEEDBACK_SUBMISSIONSPERWINDOW:-1000}
+      # Po potwierdzeniu e-maila backend wraca na UI tego stacku.
+      APP_OAUTH2_AUTHORIZED_REDIRECT_URI_PRIMARY: http://localhost:${NEXT_TO_YOU_UI_PORT:-4200}/
+      NTY_GEOCODING_NOMINATIM_BASE_URL: http://nominatim-stub
+      NTY_GEOCODING_NOMINATIM_MIN_REQUEST_INTERVAL_MILLIS: "0"
+      # Bramka beta: hash i sekret cookie przychodzą z prywatnych plików (bin/beta-access), nie ze zmiennych.
+      BETA_ACCESS_ENABLED: "true"
+      SPRING_CONFIG_IMPORT: optional:configtree:/run/local-defaults/,optional:configtree:/run/secrets/,configtree:/run/beta-access/
+    volumes:
+      - type: bind
+        source: ${EVENT_MAP_BETA_CONFIGTREE:?Ustawia bin/compose przez bin/beta-access}
+        target: /run/beta-access
+        read_only: true
+        bind:
+          create_host_path: false

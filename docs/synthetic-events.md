@@ -18,6 +18,11 @@ adres, współrzędne, plener albo wnętrze. Daty są względne:
   dniu uruchomienia,
 - `time` — lokalna godzina startu, `durationMinutes` — czas trwania.
 
+### Dokładność godziny
+
+Opcjonalne `timePrecision` (`EXACT`, `DATE_ONLY`, `APPROXIMATE`; bez pola `EXACT`) trafia do `events.event_time_precision`.
+Zestaw ma jedno wydarzenie `DATE_ONLY` (`wyklad-zdrowie`): filtr godzin w wyszukiwaniu AI nie odrzuca go w jego dniu.
+
 ### Terminy wydarzenia
 
 Wydarzenie ma od jednego do stu terminów (tabela `event_occurrences` backendu, ADR 0031). `schedule` jest pierwszym terminem,
@@ -338,7 +343,8 @@ make embeddings-cache-prune CONFIRM=yes   # usunięcie wpisów nieużywanych
 ```
 
 `embeddings-cache-fill` zbiera frazy z kluczy `semanticQuery`, `vectorQuery` i `semanticPhrase`
-(w całym drzewie JSON) skryptów LLM z `config/llm-scripts` repozytorium e2e oraz z pliku
+(w całym drzewie JSON) oraz z `input.query` wywołań narzędzi `search_events` i `recall_past_events`
+(kroki wpisów `converse`) skryptów LLM z `config/llm-scripts` repozytorium e2e oraz z pliku
 `config/embedding-queries.json` tego repozytorium (katalog z `E2E_REPO`, domyślnie `../event-map-e2e`;
 katalog skryptów można zmienić przez `LLM_SCRIPTS_DIR`, a plik fraz wskazać przez `E2E_QUERIES_FILE`).
 Katalog skryptów bez żadnej frazy kończy polecenie błędem (`NO_SCRIPT_PHRASES`, bez wartości fraz), a nie pustym sukcesem. Wywołuje moduł `event-ai`

@@ -351,6 +351,19 @@ class FillQueriesTest(unittest.TestCase):
         self.assertEqual(phrases, ['koncert jazzowy', 'targ jedzenia', 'concert music event',
                                    'koncert jazzowy na żywo', 'jazz'])
 
+    def test_phrases_of_converse_entries_are_the_query_arguments_of_the_embedding_tools(self):
+        """Pętla Evi embeduje `query` narzędzi search_events i recall_past_events; inne napisy `query` to nie frazy."""
+        steps = [{'tools': [{'name': 'search_events', 'input': {'query': 'warsztaty ceramiki', 'city': None}},
+                            {'name': 'search_events', 'input': {'query': None}},
+                            {'name': 'get_help', 'input': {'query': 'nie fraza'}}]},
+                 {'tools': [{'name': 'recall_past_events', 'input': {'query': 'koncert z zeszłego tygodnia'}}]},
+                 {'respond': {'text': 'x', 'query': 'też nie fraza'}}]
+        (self.scripts / 'c.json').write_text(json.dumps({'entries': [{'call': 'converse', 'steps': steps}]}))
+        self.assertEqual(tool.collect_phrases(self.scripts, None)[-2:],
+                         ['warsztaty ceramiki', 'koncert z zeszłego tygodnia'])
+        self.assertNotIn('nie fraza', tool.collect_phrases(self.scripts, None))
+        self.assertNotIn('też nie fraza', tool.collect_phrases(self.scripts, None))
+
     def test_scripts_directory_defaults_to_the_e2e_repo_and_can_be_overridden(self):
         args = Namespace(scripts_dir=None, e2e_repo=str(self.root / 'e2e'))
         self.assertEqual(tool.resolve_scripts_dir(args), self.root / 'e2e' / 'config/llm-scripts')

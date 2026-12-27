@@ -122,7 +122,7 @@ class GeneratedBlockTest(unittest.TestCase):
     """Miesięczny blok `gen-*`: rdzeń bez zmian, determinizm, pokrycie dni i granice scenariuszy."""
 
     # SHA-256 kanonicznego JSON rdzenia (fixtures/synthetic-events.json); zmiana rdzenia wymaga nowej wartości.
-    CORE_SHA256 = '039de70d8a1a02067c71e6a952b8ccb240d7399d0f2c115296e51d2cef45d3fb'  # pragma: allowlist secret
+    CORE_SHA256 = 'a204fbdc77eec98393d59bd31d9ded9157f61be2e1fb7801ee40f0e7c72b7d4c'  # pragma: allowlist secret
 
     def setUp(self):
         self.dataset = se.load_dataset()
@@ -421,6 +421,18 @@ class SqlPlanTest(unittest.TestCase):
         self.assertEqual(sql.count('UPDATE events SET name ='), len(self.plan['events']))
         self.assertNotRegex(sql, r'DELETE FROM (events|geo_point|users|cities)\b')
         self.assertIn("SET status = 'HIDDEN'", sql)
+
+    def test_time_precision_is_exact_unless_the_fixture_says_otherwise(self):
+        sql = se.build_sql(self.dataset, self.plan)
+        lecture = next(e['uuid'] for e in self.plan['events'] if e['key'] == 'wyklad-zdrowie')
+        updates = [line for line in sql.splitlines() if line.startswith('UPDATE events SET name =')]
+        self.assertEqual([line for line in updates if "event_time_precision = 'DATE_ONLY'" in line],
+                         [line for line in updates if lecture in line])
+        self.assertEqual(sum("event_time_precision = 'EXACT'" in line for line in updates), len(updates) - 1)
+        broken = copy.deepcopy(self.dataset)
+        next(e for e in broken['events'] if e['key'] == 'wyklad-zdrowie')['timePrecision'] = 'SOMETIME'
+        with self.assertRaisesRegex(Exception, 'EVENT_TIME_PRECISION'):
+            se.validate_dataset(broken)
 
     def test_every_event_has_an_occurrence_row_and_multi_events_have_several(self):
         sql = se.build_sql(self.dataset, self.plan)

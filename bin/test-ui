@@ -36,7 +36,7 @@ AI_MODE_LABEL = 'com.event-map.ai-mode'
 # Usługi, których tryb off (compose.no-ai.yaml) nie uruchamia; ich brak w projekcie mierzy adapter.
 AI_SERVICES = ('event-ai', 'qdrant')
 # Skrypt tur AI z repo E2E; zestawy entry/business/discovery nie wykonują tur AI, więc wystarcza istniejący.
-DETERMINISTIC_SCRIPT = 'ai-specific-event.json'
+DETERMINISTIC_SCRIPT = 'main.json'
 # Profil E2E stacku startowanego przez runner: limit żądań GET /ui/v1/events/search na adres klienta (domyślnie 60 na 60 s).
 # Zestaw UI idzie z jednego adresu, więc przy domyślnej wartości przypadki wyszukiwania mogą dostać 429. Wartość jest uzasadniona
 # pomiarem liczby żądań zestawu w oknie (README event-map-e2e, sekcja „Limit wyszukiwania tekstowego i zestaw search-limit”); operator może ją nadpisać.

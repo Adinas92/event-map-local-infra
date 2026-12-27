@@ -322,6 +322,103 @@ zmienną w `make up`. `STACK_MODE=existing` nie zmienia działającego stacku: u
 i przypadek sprawdzający reakcję UI na `429` (osobny stack z obniżonym limitem): README repo
 [event-map-e2e](https://github.com/Adinas92/event-map-e2e), sekcja „Limit wyszukiwania tekstowego i zestaw `search-limit`”.
 
+## Stack jak DEV
+
+`EVENT_MAP_DEV_LIKE=1` (zmienna procesu, argument `make` albo linia w `.env` stacku) uruchamia lokalny stack skonfigurowany jak
+przyszłe DEV: flagi funkcji włączone i bramka beta. Jest to cel głównego zestawu E2E; suity nie zmieniają między sobą konfiguracji.
+`bin/compose` dokłada `compose.dev-like.yaml` po `compose.yaml`, a nakładkę trybu AI (`compose.deterministic-ai.yaml`) zostawia
+ostatnią. Backend dostaje etykietę `com.event-map.dev-like: "true"`: runner `event-map-e2e` na celu głównym sprawdza ją w preflight
+i bez niej daje `BLOCKED` (stack uruchomiony przed dodaniem etykiety trzeba odtworzyć przez `make up`). Dozwolone wartości: `1`, `0` albo pusta. Tryb nie łączy się z `EVENT_MAP_AI_MODE=off` ani z `compose.oci.yaml`.
+
+```bash
+# Skryptowany LLM i obraz, embeddingi z cache; checkout event-map-e2e obok tego repo albo E2E_REPO_PATH.
+make up CONFIG_SOURCE=local EVENT_MAP_DEV_LIKE=1 EVENT_MAP_AI_MODE=deterministic \
+  EVENT_MAP_EMBEDDINGS_CACHE_MODE=cache-only LLM_SCRIPTS_DIR=../event-map-e2e/config/llm-scripts LLM_SCRIPT_FILE=<plik>.json
+make test-accounts PROJECT=<projekt> EVENT_MAP_DEV_LIKE=1
+```
+
+Główny zestaw E2E oczekuje stałych portów. Wpisz je w `.env` stacku razem z własną nazwą projektu:
+
+```dotenv
+COMPOSE_PROJECT_NAME=<projekt>
+NEXT_TO_YOU_UI_PORT=4576
+NEXT_TO_YOU_PORT=8576
+MAILHOG_UI_PORT=8578
+```
+
+Pozostałe porty muszą być wolne; porty celu opisuje `config/targets.json` w `event-map-e2e`.
+
+Bez `EVENT_MAP_AI_MODE=deterministic` stack używa prawdziwego LLM, a limit gościa (1000 tur) i dzienny przegląd Evi, który rusza od
+razu, dają wtedy koszt. Wrapper wypisuje `WARN`.
+
+W tym trybie wszystkie flagi są włączone na stałe: `NTY_AI_UI_ACTIONS_ENABLED=false` ze środowiska jest tu pomijane.
+
+Po przebudowaniu samego `event-ai` zrestartuj też `next-to-you`. Nowy kontener może dostać inny adres, a działający backend przez kilka
+minut łączy się ze starym i Evi nie pokazuje kart.
+
+Trwałe ustawienia (zwłaszcza `EVENT_MAP_DEV_LIKE=1`) wpisz w `.env` stacku: kolejne `bin/compose`, `make down` i `make logs`
+widzą wtedy ten sam skład. Ponowne `make up` z tym samym `.env` nie odtwarza backendu, bo hash bramki jest zapisany.
+
+Wymagania:
+
+- `htpasswd` (hash BCrypt hasła beta): macOS ma go w systemie, na Linuksie pakiet `apache2-utils` albo `httpd-tools`.
+- Plik `config/nominatim-stub/nginx.conf` z `event-map-e2e` (`E2E_REPO_PATH`, domyślnie `../event-map-e2e`; sam plik można wskazać
+  przez `EVENT_MAP_NOMINATIM_STUB_CONF`). Po zmianie pliku odtwórz `nominatim-stub`.
+- Zdjęcia w OCI: w `.env` `NTY_IMAGE_STORAGE_OCI_NAMESPACE`, `_BUCKET` i `_REGION` oraz plik `next-to-you/oci_config` w katalogu
+  sekretów. Brak kończy polecenie `BLOCKED` przed startem. Jawne `NTY_IMAGE_STORAGE_OCI_ENABLED=false` (także linia z
+  `.env.example`) zapisuje zdjęcia lokalnie i wypisuje `WARN`: taki stack nie sprawdza zapisu w OCI.
+
+### Dostęp beta
+
+Przed `up`, `create`, `start`, `restart` i `run` wrapper wywołuje `bin/beta-access`. Hasło i sekret cookie są wyliczane z tego
+samego klucza lokalnego co [konta testowe](#konta-testowe-user-i-admin); hash BCrypt powstaje raz i zostaje w pliku. Pliki (katalogi
+`0700`, pliki `0600`, poza repo):
+
+| Plik w `<katalog kont testowych>/<projekt>/` | Zawartość |
+| --- | --- |
+| `beta-access.json` | `{"schemaVersion": 1, "project": "<projekt>", "password": "...", "passwordHash": "..."}`; stąd hasło czyta runner E2E |
+| `beta-configtree/beta.access.password-hash`, `beta-configtree/beta.access.cookie-secret` | pliki montowane w `next-to-you` tylko do odczytu |
+
+Hasło, hash i sekret nie trafiają na wydruk, do zmiennych Compose, `.env` ani repozytorium. `make test-accounts` sam przechodzi
+bramkę (`POST /ui/beta/access`); zapisany stan sesji zawiera ciasteczko `nty_beta_access`, nie hasło.
+
+### Flagi i parametry
+
+| Flaga | Wartość | Powód |
+| --- | --- | --- |
+| `NTY_AI_CALENDAR_ENABLED` | `true` | flaga funkcji (kalendarz w czacie) |
+| `NTY_AI_UI_ACTIONS_ENABLED` | `true` | flaga funkcji (akcje Evi w UI) |
+| `NTY_AI_CHAT_HISTORY_ENABLED` | `true` | flaga funkcji (historia czatu) |
+| `NTY_EVI_DAILY_ENABLED` | `true` | flaga funkcji (codzienny przegląd) |
+| `NTY_EVENT_IMAGE_GENERATION_ENABLED` | `true` tylko z `deterministic`, inaczej `false` | dostawca `scripted`; prawdziwy dostawca wymaga DPA i zgody prawnika |
+| `NTY_IMAGE_STORAGE_OCI_ENABLED` | `true` (domyślna nakładki) | zdjęcia jak na DEV; `.env` może to jawnie wyłączyć |
+| `NTY_EVENT_DATA_AUTHORIZATION_ENABLED` | `true` | zmienia tylko `/api/internal/event-data/ingest-authorizations`; bez polityk odpowiada `BLOCKED` (fail-closed), a stack i seed go nie wołają |
+| `BETA_ACCESS_ENABLED`, `BETA_FEEDBACK_ENABLED` | `true` | bramka beta i zgłoszenia z bety |
+| `AI_SEARCH_QDRANT_PRICE_RANGE_PREFILTER_ENABLED` | `true` | punkty z obecnego kodu mają `price_min` i `price_max`; stary indeks najpierw wymaga seeda albo rekonsyliacji |
+| `AI_SEARCH_ENABLED`, `AI_SEARCH_REDIS_ENABLED`, `AI_SEARCH_RETRY_ENABLED`, `AI_SEARCH_NTY_RELEVANCE_RANKING_ENABLED`, `AI_SEARCH_BROADEN_ENABLED`, `NTY_AI_CREDITS_ENABLED`, `NTY_MODERATION_REPORTS_ENABLED`, `NTY_RETENTION_ENABLED`, `LEGAL_DRAFTS_VISIBLE` | `true` | już domyślne; nakładka ich nie zmienia |
+| `EVI_LEGAL_DRAFTS_VISIBLE` | jak `LEGAL_DRAFTS_VISIBLE` (`true`) | Evi podaje linki do tych samych projektów dokumentów, które pokazuje UI |
+| `INDEX_ENRICHMENT_ENABLED` | domyślna | przy `LLM_PROVIDER=scripted` wzbogacenie i tak nie działa |
+| `nty.messaging.sqs.enabled`, `nty.security.dev-mode.enabled` | `false` (na stałe w aplikacji) | SQS wymaga kolejki AWS; tryb deweloperski omija zabezpieczenia |
+| `NTY_SEARCH_PROJECTION_RECONCILIATION_DRY_RUN` | `true` (domyślna) | przełącznik naprawy indeksu, nie funkcja; zob. sekcja o wypełnieniu indeksu |
+
+Parametry (zmienna procesu albo `.env` je nadpisuje). Liczniki na adres klienta są wyższe, bo cały zestaw testów idzie z jednego
+adresu; suity sprawdzające same limity należą do osobnego zestawu.
+
+| Parametr | Wartość w nakładce | Domyślna aplikacji |
+| --- | --- | --- |
+| `NTY_AI_CREDITS_WINDOW`, `NTY_AI_CREDITS_LIMIT` | `DAILY`, `10000` (jak DEV) | `WEEKLY`, `10000` |
+| `AI_SEARCH_USAGE_DAILY_GUEST_LIMIT` | `1000` | `10` |
+| `NTY_EVI_DAILY_SWEEP_CRON` | `*/20 * * * * *` | `0 */10 * * * *` |
+| `NTY_EVI_DAILY_WINDOW_START`, `NTY_EVI_DAILY_WINDOW_END`, `NTY_EVI_DAILY_WINDOW_GRACE_MINUTES` | `00:00`, `00:01`, `1439` (przegląd zaraz po włączeniu, o każdej porze) | `06:00`, `08:00`, `10` |
+| `NTY_EVENTS_SEARCH_REQUESTS_PER_WINDOW` | `600` | `60` |
+| `NTY_MODERATION_REPORTS_PER_WINDOW` | `1000` | `5` |
+| `BETA_ACCESS_ACCESSATTEMPTSPERWINDOW` | `1000` | `10` |
+| `BETA_FEEDBACK_SUBMISSIONSPERWINDOW` | `1000` | `5` |
+
+Geokodowanie (`next-to-you` i `event-ai`) idzie do lokalnej zaślepki `nominatim-stub`, która zna tylko adresy z testów; nieznany adres
+daje pustą listę. Adres powrotny po potwierdzeniu e-maila to UI tego stacku (`NEXT_TO_YOU_UI_PORT`). Wynik trybu `deterministic` nie
+dowodzi jakości modelu ani integracji z dostawcami.
+
 ## Codzienna praca
 
 ```bash
@@ -358,7 +455,7 @@ make test-runner
 Domyślnie `make test-e2e` nigdy nie trafia do prawdziwego LLM: `E2E_AI_MODE=deterministic`
 wymusza profil deterministyczny (nakładka `compose.deterministic-ai.yaml`, provider
 `scripted`). Przy `STACK_MODE=start` adapter uruchamia `compose up` z
-`EVENT_MAP_AI_MODE=deterministic`, `LLM_SCRIPT_FILE=ai-specific-event.json` i
+`EVENT_MAP_AI_MODE=deterministic`, `LLM_SCRIPT_FILE=main.json` i
 `LLM_SCRIPTS_DIR=` wskazującym `config/llm-scripts` w checkoucie repo E2E podanym w
 `E2E_REPO` (`<workspace>/event-map-e2e`), nie w prywatnej kopii w `reports/`. Skrypt jest z repo E2E; zestawy `entry`, `business`
 i `discovery` nie wykonują tur AI.
@@ -405,7 +502,7 @@ nakładka ustawia ją na `deterministic`, brak etykiety oznacza `live`. Raport m
 | `AI_OFF_SUITE_REQUIRES_AI` | Żądany `off`, a zestaw ma `ai` inne niż `none` (przed startem stacku). |
 | `AI_OFF_SUITE_REQUIRES_EVENT_AI` | Żądany `off`, a zestaw ma `needsEventAi: true` (przed startem stacku). |
 | `SUITE_CONFIG_UNAVAILABLE` | Żądany `off`, a `config/suites.json` checkoutu E2E nie opisuje zestawu. |
-| `AI_SCRIPT_MISSING` | Brak `config/llm-scripts/ai-specific-event.json` w checkoucie repo E2E (start deterministyczny). |
+| `AI_SCRIPT_MISSING` | Brak `config/llm-scripts/main.json` w checkoucie repo E2E (start deterministyczny). |
 
 Kody adaptera (`AI_MODE_UNCONFIRMED`, `AI_MODE_MISMATCH`) różnią się od kodów runnera
 E2E (`DEPENDENCY_AI_*`, a `AI_MODE_MISMATCH` ma tam inne znaczenie); zob. README
@@ -499,6 +596,9 @@ zastępowany. Brak MailHog, brak roli `ROLE_ADMIN` w bazie, uszkodzony klucz
 (`KEY_INVALID`) i nieznany projekt kończą się kodem `2` i JSON
 `{"status": "BLOCKED", "reason": ..., "message": ...}` przed zmianą w bazie.
 Katalog projektu można usunąć w każdej chwili: nic w nim nie jest jedynym źródłem hasła.
+
+Na stacku z bramką beta ([stack jak DEV](#stack-jak-dev)) polecenie najpierw przechodzi ją hasłem z `beta-access.json`; brak pliku
+albo odrzucone hasło to `BLOCKED` (`BETA_CREDENTIALS_MISSING`, `BETA_ACCESS_FAILED`).
 
 Usunięcie wolumenów jest chronione jawnym potwierdzeniem:
 
