@@ -199,7 +199,7 @@ make test-accounts PROJECT=<projekt>
   Miasta i role seeduje `reference-seed` jak zawsze.
 - `make secrets-check PROFILE=full-ai` wypisuje `SKIP ai-provider`; sekrety OAuth
   S2S zostają wymagane.
-- Tryb nie łączy się z `compose.oci.yaml`. Zestawy e2e bez AI uruchamia na nim
+- Tryb nie łączy się z `compose.oci.yaml`. Testy E2E bez AI uruchamia na nim
   `make test-e2e E2E_AI_MODE=off` (sekcja „Tryb AI w `make test-e2e`”).
 - Wynik nie dowodzi niczego o AI ani o wyszukiwaniu wektorowym.
 
@@ -227,8 +227,8 @@ wczytywane automatycznie bez zmiany Compose ani plików śledzonych przez Git.
 wartość nigdy nie trafia do `.env` ani logów). Bez klucza `event-ai` nie startuje; jedyny wyjątek to stos
 deterministyczny z `EVENT_MAP_EMBEDDINGS_CACHE_MODE=cache-only` (wektory z `fixtures/embeddings-cache/`, szczegóły w
 [`docs/synthetic-events.md`](docs/synthetic-events.md#cache-wektorów-embeddingów); `make test-e2e` ustawia ten tryb sam,
-chyba że operator ustawił go w procesie albo w `.env`, i zatrzymuje się, gdy cache nie ma wpisów). Zestawy z dynamicznymi
-frazami zapytań (`search-limit`, profil `local`) nie działają w `cache-only`: uruchamiaj je z `EVENT_MAP_EMBEDDINGS_CACHE_MODE=off`
+chyba że operator ustawił go w procesie albo w `.env`, i zatrzymuje się, gdy cache nie ma wpisów). Testy z dynamicznymi
+frazami zapytań (`search-limit.spec.ts`, suita `local`) nie działają w `cache-only`: uruchamiaj je z `EVENT_MAP_EMBEDDINGS_CACHE_MODE=off`
 i kluczem Voyage. Wysyłaj do Voyage
 wyłącznie dane syntetyczne (LOCAL i DEV, warunki D-47..D-52). Worker seeda (`bin/seed-synthetic-events`)
 i indeksu fixture (`bin/index-fixture`) budują embeddingi tym samym adapterem (ścieżka dokumentowa
@@ -316,11 +316,11 @@ przyjąć inną wartość. Wartość nie jest tajna, ale nie dodawaj jej do `.en
 Profil E2E: `make test-e2e` przy `STACK_MODE=start` (domyślnym) startuje stack z
 `NTY_EVENTS_SEARCH_REQUESTS_PER_WINDOW=600`, jeśli zmienna procesu (lub `make`) nie ma własnej niepustej wartości. Wartość z `.env`
 liczy się tylko wtedy, gdy zmienna procesu jest pusta: proces ma pierwszeństwo przed `.env`, więc profil ją nadpisze, a własny limit
-dla `make test-e2e` ustaw w poleceniu (`make test-e2e NTY_EVENTS_SEARCH_REQUESTS_PER_WINDOW=120`). Profil obejmuje tylko zestawy
-`make test-e2e` (`entry`, `business`, `discovery`); stack dla pozostałych zestawów (np. `discovery-synthetic`) startuje się ręcznie z tą
+dla `make test-e2e` ustaw w poleceniu (`make test-e2e NTY_EVENTS_SEARCH_REQUESTS_PER_WINDOW=120`). Profil obejmuje tylko przebiegi
+`make test-e2e`; stack dla pozostałych plików testów startuje się ręcznie z tą
 zmienną w `make up`. `STACK_MODE=existing` nie zmienia działającego stacku: ustaw zmienną wcześniej w `make up`. Uzasadnienie wartości
 i przypadek sprawdzający reakcję UI na `429` (osobny stack z obniżonym limitem): README repo
-[event-map-e2e](https://github.com/Adinas92/event-map-e2e), sekcja „Limit wyszukiwania tekstowego i zestaw `search-limit`”.
+[event-map-e2e](https://github.com/Adinas92/event-map-e2e) (plik `search-limit.spec.ts` w suicie `special`).
 
 ## Stack jak DEV
 
@@ -401,7 +401,7 @@ bramkę (`POST /ui/beta/access`); zapisany stan sesji zawiera ciasteczko `nty_be
 | `NTY_SEARCH_PROJECTION_RECONCILIATION_DRY_RUN` | `true` (domyślna) | przełącznik naprawy indeksu, nie funkcja; zob. sekcja o wypełnieniu indeksu |
 
 Parametry (zmienna procesu albo `.env` je nadpisuje). Liczniki na adres klienta są wyższe, bo cały zestaw testów idzie z jednego
-adresu; suity sprawdzające same limity należą do osobnego zestawu.
+adresu; pliki sprawdzające same limity należą do suity `special`.
 
 | Parametr | Wartość w nakładce | Domyślna aplikacji |
 | --- | --- | --- |
@@ -432,12 +432,12 @@ make seed-reference                # ponów seed miast i ról (PROJECT=<projekt>
 make grant-admin EMAIL=<adres>     # rola ADMIN dla istniejącego konta (PROJECT=<projekt>)
 make test-accounts                 # konta testowe USER i ADMIN dla smoke i Playwright (PROJECT=<projekt>)
 make docker-prune                  # podgląd: nieużywane obrazy projektów event-map-* i stary build cache (nic nie usuwa)
-make test-e2e E2E_REPO=/sciezka/event-map-e2e  # nowa suita entry
+make test-e2e E2E_REPO=/sciezka/event-map-e2e  # E2E, domyślnie entry.spec.ts
 make test-e2e-mocked  # zachowane regresje UI z mockami
 ```
 
 `make test-e2e` korzysta z czystego checkoutu osobnego `event-map-e2e`.
-Domyślnie buduje/startuje stack, czeka do 900 s na readiness i uruchamia `entry`
+Domyślnie buduje/startuje stack, czeka do 900 s na readiness i uruchamia `entry.spec.ts`
 przez istniejący UI, bez drugiego Angular dev servera. Podczas cudzych runów używaj
 `STACK_MODE=existing`, który nie zmienia usług. Wybierz jawnie
 `CONTAINER_ENGINE=docker|podman` (domyślnie Docker); `bin/compose` respektuje ten sam wybór.
@@ -449,6 +449,26 @@ make test-e2e CONTAINER_ENGINE=podman STACK_MODE=existing E2E_REPO=/sciezka/even
 make test-runner
 ```
 
+#### Wybór plików
+
+Jednostką uruchomienia jest plik testu z `event-map-e2e`, zawsze w suicie `dev`. `FILES` to lista po
+przecinku, domyślnie `entry.spec.ts`. Adapter obsługuje:
+
+| Plik | Wymaga |
+| --- | --- |
+| `entry.spec.ts` | nic |
+| `local-baseline.spec.ts` | `FIXTURE` |
+| `discovery-flows.spec.ts`, `discovery-map.spec.ts` | `FIXTURE` z potwierdzeniem indeksu; nie działają przy `E2E_AI_MODE=off` |
+
+```sh
+make test-e2e FILES=entry.spec.ts,local-baseline.spec.ts FIXTURE=/sciezka/fixture.json
+```
+
+Inny plik, powtórzenie albo pusta lista daje `BLOCKED` `FILES_NOT_SUPPORTED` przed startem stacku;
+pozostałe pliki uruchamia runner E2E. Limit czasu kontenera to suma limitów plików z
+`config/test-files.json`, po 30 s na plik i 600 s zapasu (nadpisuje `TEST_TIMEOUT`). `PASS` wymaga
+raportu zbiorczego i dokładnie jednego raportu na plik, z kompletem scenariuszy bez pominięć i ponowień.
+
 #### Tryb AI w `make test-e2e`
 
 Domyślnie `make test-e2e` nigdy nie trafia do prawdziwego LLM: `E2E_AI_MODE=deterministic`
@@ -456,28 +476,28 @@ wymusza profil deterministyczny (nakładka `compose.deterministic-ai.yaml`, prov
 `scripted`). Przy `STACK_MODE=start` adapter uruchamia `compose up` z
 `EVENT_MAP_AI_MODE=deterministic`, `LLM_SCRIPT_FILE=main.json` i
 `LLM_SCRIPTS_DIR=` wskazującym `config/llm-scripts` w checkoucie repo E2E podanym w
-`E2E_REPO` (`<workspace>/event-map-e2e`), nie w prywatnej kopii w `reports/`. Skrypt jest z repo E2E; zestawy `entry`, `business`
-i `discovery` nie wykonują tur AI.
+`E2E_REPO` (`<workspace>/event-map-e2e`), nie w prywatnej kopii w `reports/`. Skrypt jest z repo E2E; pliki obsługiwane
+przez adapter nie wykonują tur AI.
 
 ```sh
 make test-e2e                    # deterministic (domyślnie)
 make test-e2e E2E_AI_MODE=live   # tylko na żądanie; nic nie wymusza, zostaje konfiguracja operatora
-make test-e2e E2E_AI_MODE=off PROJECT=<projekt>   # stack bez event-ai i Qdrant, tylko zestawy bez AI
+make test-e2e E2E_AI_MODE=off PROJECT=<projekt>   # stack bez event-ai i Qdrant, tylko pliki bez AI
 ```
 
 `E2E_AI_MODE=off` (z `STACK_MODE=start` i `existing`) ustawia w procesie `EVENT_MAP_AI_MODE=off`, więc
 `bin/compose` dokłada `compose.no-ai.yaml`; adapter nie uruchamia ani nie czeka na `event-ai` i Qdrant
-i nie czyta etykiety trybu `event-ai`. Przed startem stacku sprawdza w `config/suites.json` checkoutu
-E2E zestaw `SUITE`: wymagany `ai: none`, a pole `needsEventAi: true` (dziś `business` i `discovery`:
+i nie czyta etykiety trybu `event-ai`. Przed startem stacku sprawdza w `config/test-files.json` checkoutu
+E2E każdy plik z `FILES`: wymagane `ai: none`, a pole `needsEventAi: true` (dziś oba pliki `discovery-*`:
 wyszukiwanie tekstowe potrzebuje `event-ai` i Qdrant) blokuje go. Tryb stacku adapter mierzy: po readiness
 sprawdza w silniku kontenerów, że w projekcie nie ma żadnego kontenera (także zatrzymanego) usług `event-ai` ani `qdrant`
 (etykiety Compose, nigdy `Config.Env`). Raport `orchestration.json` ma wtedy
 `aiMode: {requested: off, observed: off, absentServices: [event-ai, qdrant], presentServices: []}`,
 `stackServices` bez obu usług i `services.ai: not deployed (ai-mode off)`; komunikat końcowy dopisuje
 `ai-mode off: no AI evidence`. Do kontenera runnera trafia `E2E_AI_MODE=off`, a adapter wymaga, by raport
-suity E2E miał `aiMode.requested: off` (starsze E2E bez tej obsługi daje `BLOCKED`, więc scal najpierw zmianę w
+każdego pliku miał `aiMode.requested: off` (starsze E2E bez tej obsługi daje `BLOCKED`, więc scal najpierw zmianę w
 `event-map-e2e`). PASS w tym trybie nie dowodzi niczego o AI ani o wyszukiwaniu wektorowym; w runtime sprawdzono
-tylko zestaw `entry`. Przez `make test-e2e` dostępne są tylko zestawy `entry`, `business` i `discovery` (lista `--suite` adaptera), więc kody `AI_OFF_SUITE_*` adaptera są obroną w głębi; zestaw z AI blokuje też runner E2E (`npm run test:e2e` z `E2E_AI_MODE=off`). `PROJECT=<projekt>` (opcjonalny, bez niego `event-map-local`) wskazuje Compose project
+tylko `entry.spec.ts`. Plik z AI blokuje też runner E2E (`npm run test:e2e` z `E2E_AI_MODE=off`). `PROJECT=<projekt>` (opcjonalny, bez niego `event-map-local`) wskazuje Compose project
 stacku, np. izolowany stack worktree; bez `PROJECT` `make test-e2e` zawsze celuje w `event-map-local`.
 Projekt wcześniej uruchomiony pełnym stackiem trzeba zatrzymać (`make down` bez trybu), bo `off` nie zatrzymuje
 istniejących kontenerów `event-ai` i Qdrant, także zatrzymanych (wynik `AI_MODE_MISMATCH`).
@@ -486,21 +506,21 @@ Po `make test-e2e` w trybie domyślnym stack zostaje w trybie `deterministic` (c
 odpowiada ze skryptu); `make up` bez przełącznika przywraca Claude. Stack montuje skrypty z checkoutu `E2E_REPO`, więc wskazuj trwały checkout `event-map-e2e`, a nie worktree zadania, który potem zostanie usunięty.
 
 `E2E_AI_MODE=live` w `make test-e2e` znaczy tylko: nie wymuszaj `deterministic` i
-potwierdź brak etykiety. Zestawy z prawdziwym LLM uruchamia wyłącznie runner E2E
-(`npm run test:e2e -- --suite ai-live` z `E2E_AI_MODE=live` i `E2E_AI_LIVE_MAX_TURNS`),
-prowadzony na zbiorczej liście testów live, nie jako domyślny zestaw. Przed uruchomieniem zestawu (po readiness, dla obu `STACK_MODE`) adapter
+potwierdź brak etykiety. Testy z prawdziwym LLM uruchamia wyłącznie runner E2E
+(`npm run test:e2e -- --suite dev --file <plik>` z `E2E_AI_MODE=live` i `E2E_AI_LIVE_MAX_TURNS`),
+na zbiorczej liście testów live, nie domyślnie. Przed uruchomieniem testów (po readiness, dla obu `STACK_MODE`) adapter
 odczytuje etykietę `com.event-map.ai-mode` kontenera `event-ai` (nigdy `Config.Env`);
 nakładka ustawia ją na `deterministic`, brak etykiety oznacza `live`. Raport ma
-`aiMode: {requested, observed}`. Kody `BLOCKED` (kontener zestawu się nie uruchamia):
+`aiMode: {requested, observed}`. Kody `BLOCKED` (kontener testów się nie uruchamia):
 
 | Kod | Znaczenie |
 | --- | --- |
 | `AI_MODE_INVALID` | `E2E_AI_MODE` (albo `--ai-mode`) inne niż `deterministic`, `live` i `off`. |
 | `AI_MODE_UNCONFIRMED` | Żądany `deterministic`, a `event-ai` nie ma etykiety `deterministic` (albo nie da się jej odczytać). |
 | `AI_MODE_MISMATCH` | Żądany `live`, a `event-ai` działa w trybie `deterministic`; albo żądany `off`, a w projekcie istnieje kontener `event-ai` lub `qdrant`. |
-| `AI_OFF_SUITE_REQUIRES_AI` | Żądany `off`, a zestaw ma `ai` inne niż `none` (przed startem stacku). |
-| `AI_OFF_SUITE_REQUIRES_EVENT_AI` | Żądany `off`, a zestaw ma `needsEventAi: true` (przed startem stacku). |
-| `SUITE_CONFIG_UNAVAILABLE` | Żądany `off`, a `config/suites.json` checkoutu E2E nie opisuje zestawu. |
+| `AI_OFF_SUITE_REQUIRES_AI` | Żądany `off`, a plik ma `ai` inne niż `none` (przed startem stacku). |
+| `AI_OFF_SUITE_REQUIRES_EVENT_AI` | Żądany `off`, a plik ma `needsEventAi: true` (przed startem stacku). |
+| `SUITE_CONFIG_UNAVAILABLE` | `config/test-files.json` checkoutu E2E nie opisuje wybranego pliku w suicie `dev`. |
 | `AI_SCRIPT_MISSING` | Brak `config/llm-scripts/main.json` w checkoucie repo E2E (start deterministyczny). |
 
 Kody adaptera (`AI_MODE_UNCONFIRMED`, `AI_MODE_MISMATCH`) różnią się od kodów runnera
@@ -516,9 +536,9 @@ Dla jawnie wybranego Podmana wrapper używa `podman-compose`.
 Inny provider Podmana można wskazać przez `PODMAN_COMPOSE_PROVIDER`.
 Brak silnika, readiness lub raportu daje `BLOCKED` z niezerowym statusem; brak Podmana
 to `NOT RUN` dla zgodności tego silnika. Testy kontraktu nie dowodzą zgodności runtime.
-`entry` rozpoznający bramkę beta nie potwierdza Discovery/loginu/AI. `SUITE=business`
-lub `discovery` wymaga dostarczającej go wersji E2E i prywatnej `FIXTURE=/sciezka/fixture.json`
-(0600, mount read-only). Wymaga też prywatnych katalogów `index-state/datasets`
+`entry.spec.ts` rozpoznający bramkę beta nie potwierdza Discovery/loginu/AI. Plik z potrzebą `fixture`
+wymaga prywatnej `FIXTURE=/sciezka/fixture.json` (0600, mount read-only). Plik z potrzebą `searchIndex`
+wymaga też prywatnych katalogów `index-state/datasets`
 obok fixture (oba 0700, właściciel operatora, bez dowiązań). Adapter montuje katalog
 aktualnych potwierdzeń RO. Publiczny `config/dependencies.json` w czystym E2E musi
 deklarować `activeAttestationContract: "fixture-index-slot-v1"`; starszy kontrakt daje
