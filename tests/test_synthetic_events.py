@@ -422,6 +422,18 @@ class SqlPlanTest(unittest.TestCase):
         self.assertNotRegex(sql, r'DELETE FROM (events|geo_point|users|cities)\b')
         self.assertIn("SET status = 'HIDDEN'", sql)
 
+    def test_time_precision_is_exact_unless_the_fixture_says_otherwise(self):
+        sql = se.build_sql(self.dataset, self.plan)
+        lecture = next(e['uuid'] for e in self.plan['events'] if e['key'] == 'wyklad-zdrowie')
+        updates = [line for line in sql.splitlines() if line.startswith('UPDATE events SET name =')]
+        self.assertEqual([line for line in updates if "event_time_precision = 'DATE_ONLY'" in line],
+                         [line for line in updates if lecture in line])
+        self.assertEqual(sum("event_time_precision = 'EXACT'" in line for line in updates), len(updates) - 1)
+        broken = copy.deepcopy(self.dataset)
+        next(e for e in broken['events'] if e['key'] == 'wyklad-zdrowie')['timePrecision'] = 'SOMETIME'
+        with self.assertRaisesRegex(Exception, 'EVENT_TIME_PRECISION'):
+            se.validate_dataset(broken)
+
     def test_every_event_has_an_occurrence_row_and_multi_events_have_several(self):
         sql = se.build_sql(self.dataset, self.plan)
         expected = sum(len(e['occurrences']) for e in self.plan['events'])

@@ -18,6 +18,11 @@ adres, współrzędne, plener albo wnętrze. Daty są względne:
   dniu uruchomienia,
 - `time` — lokalna godzina startu, `durationMinutes` — czas trwania.
 
+### Dokładność godziny
+
+Opcjonalne `timePrecision` (`EXACT`, `DATE_ONLY`, `APPROXIMATE`; bez pola `EXACT`) trafia do `events.event_time_precision`.
+Zestaw ma jedno wydarzenie `DATE_ONLY` (`wyklad-zdrowie`): filtr godzin w wyszukiwaniu AI nie odrzuca go w jego dniu.
+
 ### Terminy wydarzenia
 
 Wydarzenie ma od jednego do stu terminów (tabela `event_occurrences` backendu, ADR 0031). `schedule` jest pierwszym terminem,
