@@ -30,11 +30,40 @@ def cache_entry(text, input_type):
             'f': embeddings_cache.FORMAT_VERSION, 'v': embeddings_cache.encode_vector(support_embeddings.fake_vector(text))}
 
 
-def successful_report():
-    return {'status': 'PASS', 'scope': 'application-ui-smoke', 'profile': 'local',
-            'target': 'http://127.0.0.1:4200/', 'suiteSelection': 'entry',
-            'requiredScenarioIds': ['UI-ENTRY'], 'execution': {'discovered': ['UI-ENTRY']},
+BASE = 'http://127.0.0.1:4200'
+# Skrót config/test-files.json z event-map-e2e dla plików obsługiwanych przez adapter.
+FILE_CONFIG = {
+    'entry.spec.ts': {'suite': 'dev', 'ai': 'none', 'needs': [], 'timeoutMs': 120_000},
+    'local-baseline.spec.ts': {'suite': 'dev', 'ai': 'none', 'needs': ['fixture'], 'timeoutMs': 240_000},
+    'discovery-flows.spec.ts': {'suite': 'dev', 'ai': 'none', 'needs': ['fixture', 'searchIndex'], 'timeoutMs': 1_200_000, 'needsEventAi': True},
+    'discovery-map.spec.ts': {'suite': 'dev', 'ai': 'none', 'needs': ['fixture', 'searchIndex'], 'timeoutMs': 1_200_000, 'needsEventAi': True},
+}
+
+
+def scenario_id(file):
+    return 'UI-' + file.split('.')[0].upper()
+
+
+def successful_run(files=('entry.spec.ts',), base_url=BASE):
+    """Raport zbiorczy i raporty plików w kształcie runnera E2E."""
+    reports, results = {}, []
+    for index, file in enumerate(files):
+        ids = [scenario_id(file)]
+        reports[f'run-{index}'] = {
+            'status': 'PASS', 'scope': 'application-ui-smoke', 'profile': 'local', 'target': base_url + '/',
+            'suiteSelection': 'dev', 'file': file, 'requiredScenarioIds': ids, 'execution': {'discovered': ids},
             'counts': {'executed': 1, 'passed': 1}}
+        results.append({'file': file, 'status': 'PASS', 'reasons': [], 'notPassed': [],
+                        'report': f'/workspace/reports/run-{index}/report.json',
+                        'scenarios': {'planned': 1, 'passed': 1, 'failed': 0, 'notRun': 0}})
+    summary = {'status': 'PASS', 'scope': 'suite-narrowed', 'profile': 'local', 'target': base_url + '/',
+               'suiteSelection': 'dev', 'selection': {'grep': None}, 'paidTestsSkipped': [], 'filteredOutByGrep': [],
+               'counts': {'planned': len(files), 'passed': len(files), 'failed': 0, 'notRun': 0}, 'results': results}
+    return summary, reports
+
+
+def expected_for(*files):
+    return {file: {scenario_id(file)} for file in files}
 
 
 _LOCK_TMP = None
@@ -137,26 +166,62 @@ class StackLockTests(unittest.TestCase):
 
 
 class OutcomeTests(unittest.TestCase):
-    def test_complete_report_and_zero_code(self):
-        self.assertEqual(adapter.assess(successful_report(), 0, 'entry', {'UI-ENTRY'}, 'http://127.0.0.1:4200'), ('PASS', 0))
+    TWO = ('entry.spec.ts', 'local-baseline.spec.ts')
+
+    def assess(self, summary, reports, code=0, files=TWO, mode=None):
+        return adapter.assess(summary, reports, code, expected_for(*files), BASE, mode)
+
+    def assert_blocked(self, summary, reports, **kwargs):
+        self.assertEqual(self.assess(summary, reports, **kwargs), ('BLOCKED', 2))
+
+    def test_complete_reports_and_zero_code(self):
+        self.assertEqual(self.assess(*successful_run(self.TWO)), ('PASS', 0))
 
     def test_fail_and_blocked_preserved(self):
         for status, code in [('FAIL', 1), ('BLOCKED', 2)]:
-            self.assertEqual(adapter.assess({'status': status}, code, 'entry', {'UI-ENTRY'}, 'http://127.0.0.1:4200'), (status, code))
+            self.assertEqual(self.assess({'status': status}, {}, code=code), (status, code))
 
-    def test_no_false_pass(self):
-        cases = [{}, {'profile': 'dev'}, {'scope': 'runner-contract-only'},
-                 {'requiredScenarioIds': []}, {'execution': {'discovered': []}},
-                 {'target': 'http://unapproved'}, {'counts': {'executed': 0, 'passed': 0}}]
-        for key in ('failed', 'skipped', 'retries', 'flaky', 'notRun', 'expectedFailures'):
-            cases.append({'counts': {'executed': 1, 'passed': 1, key: 1}})
-        for change in cases:
-            report = successful_report() if change else {}
-            report.update(change)
+    def test_no_false_pass_from_the_summary(self):
+        zero = {'planned': 0, 'passed': 0, 'failed': 0, 'notRun': 0}
+        changes = [{'status': 'NOT RUN'}, {'profile': 'dev'}, {'scope': 'suite-full'}, {'scope': 'suite-not-started'},
+                   {'target': 'http://unapproved/'}, {'suiteSelection': 'local'}, {'selection': {'grep': '(filter omitted)'}},
+                   {'paidTestsSkipped': ['entry.spec.ts']}, {'filteredOutByGrep': ['entry.spec.ts']},
+                   {'results': []}, {'counts': zero},
+                   {'counts': {'planned': 2, 'passed': 2, 'failed': 1}}, {'counts': {'planned': 2, 'passed': 2, 'notRun': 1}}]
+        for change in changes:
+            summary, reports = successful_run(self.TWO)
+            summary.update(change)
             with self.subTest(change=change):
-                self.assertEqual(adapter.assess(report, 0, 'entry', {'UI-ENTRY'}, 'http://127.0.0.1:4200'), ('BLOCKED', 2))
-        self.assertEqual(adapter.assess(successful_report(), 1, 'entry', {'UI-ENTRY'}, 'http://127.0.0.1:4200'), ('BLOCKED', 2))
-        self.assertEqual(adapter.assess(successful_report(), 0, 'entry', set(), 'http://127.0.0.1:4200'), ('BLOCKED', 2))
+                self.assert_blocked(summary, reports)
+        for change in ({'status': 'NOT RUN'}, {'file': 'discovery-map.spec.ts'}, {'file': 'entry.spec.ts'}, {'report': None},
+                       {'notPassed': ['FAIL x']}, {'scenarios': {'planned': 2, 'passed': 1}}):
+            summary, reports = successful_run(self.TWO)
+            summary['results'][1].update(change)
+            with self.subTest(result=change):
+                self.assert_blocked(summary, reports)
+        self.assert_blocked(*successful_run(self.TWO), code=1)
+        self.assert_blocked({}, {})
+
+    def test_no_false_pass_from_a_file_report(self):
+        changes = [{'status': 'FAIL'}, {'profile': 'dev'}, {'scope': 'runner-contract-only'}, {'requiredScenarioIds': []},
+                   {'execution': {'discovered': []}}, {'execution': None}, {'target': 'http://unapproved/'},
+                   {'file': 'entry.spec.ts'}, {'counts': {'executed': 0, 'passed': 0}}]
+        for key in ('failed', 'skipped', 'retries', 'flaky', 'notRun', 'expectedFailures'):
+            changes.append({'counts': {'executed': 1, 'passed': 1, key: 1}})
+        for change in changes:
+            summary, reports = successful_run(self.TWO)
+            reports['run-1'].update(change)
+            with self.subTest(change=change):
+                self.assert_blocked(summary, reports)
+
+    def test_missing_extra_or_swapped_reports_block(self):
+        summary, reports = successful_run(self.TWO)
+        self.assert_blocked(summary, {'run-0': reports['run-0']})
+        self.assert_blocked(summary, {**reports, 'run-2': reports['run-0']})
+        self.assert_blocked(summary, {'run-0': reports['run-1'], 'run-1': reports['run-0']})
+        self.assert_blocked(summary, reports, files=('entry.spec.ts',))
+        self.assert_blocked(*successful_run(('entry.spec.ts',)))
+        self.assertEqual(adapter.assess(*successful_run(()), 0, {}, BASE), ('BLOCKED', 2))
 
 
 class InvocationBase(unittest.TestCase):
@@ -172,7 +237,8 @@ class InvocationBase(unittest.TestCase):
         (self.source / 'config/llm-scripts/main.json').write_text('{}')
         (self.source / 'package.json').write_text(json.dumps({'devDependencies': {'@playwright/test': '1.60.0'}}))
         self.calls = []
-        self.suite_config = None
+        self.file_config = json.loads(json.dumps(FILE_CONFIG))
+        self.tamper = None
         self.active_contract = "fixture-index-slot-v1"
         self.test_code = 0
         self.no_report = False
@@ -185,7 +251,7 @@ class InvocationBase(unittest.TestCase):
         self.ai_started_during_run = []
         self.old_e2e = False
         self.up_env = []
-        self.args = type('Args', (), dict(engine='docker', project='isolated', suite='entry',
+        self.args = type('Args', (), dict(engine='docker', project='isolated', files='entry.spec.ts',
               e2e_repo=str(self.source), stack_mode='existing', fixture=None, base_url='http://127.0.0.1:4200', lock_dir=str(self.root / 'locks'),
               readiness_timeout=1, test_timeout=1, start_timeout=1, ai_mode='deterministic'))()
         self.addCleanup(patch.stopall)
@@ -215,12 +281,12 @@ class InvocationBase(unittest.TestCase):
             output = '5.1.4\n'
         if 'clone' in args:
             dest = Path(args[-1]); (dest / 'config').mkdir(parents=True)
-            if self.suite_config:
-                (dest / 'config/suites.json').write_text(json.dumps(self.suite_config))
+            if self.file_config is not None:
+                (dest / 'config/test-files.json').write_text(json.dumps(self.file_config))
             if self.active_contract is not None:
                 (dest / 'config/dependencies.json').write_text(json.dumps({'activeAttestationContract': self.active_contract}))
             (dest / 'config/scenarios.json').write_text(json.dumps({'scenarios': [
-                {'id': 'UI-ENTRY', 'required': True, 'profiles': ['local'], 'suites': [self.args.suite]}]}))
+                {'id': scenario_id(file), 'required': True, 'profiles': ['local'], 'file': file} for file in FILE_CONFIG]}))
         if 'up' in args:
             self.up_env.append(dict(os.environ))
         if 'ps' in args:
@@ -255,15 +321,22 @@ class InvocationBase(unittest.TestCase):
                     raise InterruptedError(signal.SIGTERM)
                 if not outer.no_report:
                     workspace = next(x.split('src=')[1].split(',dst=')[0] for x in invocation if 'dst=/workspace' in x)
-                    report_dir = Path(workspace) / 'reports' / 'one'
-                    report_dir.mkdir(parents=True)
-                    report = successful_report()
-                    report['suite'] = {'sha': 'abc123', 'dirty': False}
+                    files = invocation[invocation.index('--file') + 1].split(',')
+                    summary, reports = successful_run(files, outer.args.base_url)
                     if any(arg == 'E2E_AI_MODE=off' for arg in invocation) and not outer.old_e2e:
-                        report['aiMode'] = {'requested': 'off', 'suite': 'none', 'observed': 'not-probed', 'maxTurns': None}
+                        for report in reports.values():
+                            report['aiMode'] = {'requested': 'off', 'suite': 'none', 'observed': 'not-probed', 'maxTurns': None}
                     if outer.test_code:
-                        report['status'] = 'FAIL'
-                    (report_dir / 'report.json').write_text(json.dumps(report))
+                        summary['status'] = 'FAIL'
+                    reports['summary'] = summary
+                    for report in reports.values():
+                        report['suite'] = {'sha': 'abc123', 'dirty': False}
+                    if outer.tamper:
+                        outer.tamper(reports)
+                    for name, report in reports.items():
+                        report_dir = Path(workspace) / 'reports' / name
+                        report_dir.mkdir(parents=True)
+                        (report_dir / 'report.json').write_text(json.dumps(report))
                 outer.runner_completed = True
                 return outer.test_code
             def poll(self): return 0
@@ -327,10 +400,85 @@ class InvocationTests(InvocationBase):
         self.assertEqual(self.calls, [])
 
     def test_container_budget_exceeds_full_suite_budget(self):
-        self.suite_config = {'entry': {'timeoutMs': 900_000}}
+        self.file_config['entry.spec.ts']['timeoutMs'] = 900_000
         self.args.test_timeout = None
         self.assertEqual(adapter.run(self.args), 0)
         self.assertEqual(self.result()['testTimeoutSeconds'], 1530)
+
+    def private_fixture(self, index=True):
+        fixture = self.root / 'fixture.json'; fixture.write_text('secret-canary'); fixture.chmod(0o600)
+        self.args.fixture = str(fixture)
+        if index:
+            (self.root / 'index-state').mkdir(mode=0o700)
+            (self.root / 'index-state/datasets').mkdir(mode=0o700)
+        return fixture
+
+    def test_all_files_run_in_one_invocation_with_summed_budget(self):
+        self.private_fixture()
+        self.args.files = ','.join(FILE_CONFIG)
+        self.args.test_timeout = None
+        self.assertEqual(adapter.run(self.args), 0)
+        report = self.result()
+        self.assertEqual(report['testTimeoutSeconds'], 120 + 240 + 1200 + 1200 + 4 * 30 + 600)
+        self.assertEqual(sorted(report['fileReports']), sorted(FILE_CONFIG))
+        self.assertTrue((next((self.root / 'reports').iterdir()) / report['suiteReport']).is_file())
+        invocation = next(c for c in self.calls if c[:2] == ['docker', 'run'])
+        start = invocation.index('/opt/event-map/run-ui-container')
+        self.assertEqual(invocation[start + 1:], [BASE, 'dev', '--file', self.args.files, '--fixture', '/run/e2e-fixture.json'])
+
+    def test_unsupported_files_block_before_any_engine_call(self):
+        for files in ('', 'auth.spec.ts', 'entry.spec.ts,', 'entry.spec.ts,entry.spec.ts', 'tests/entry.spec.ts',
+                      'entry.spec.ts,ai-evi.spec.ts'):
+            with self.subTest(files=files):
+                self.args.files = files; self.args.stack_mode = 'start'
+                shutil.rmtree(self.root / 'reports', ignore_errors=True)
+                self.assertEqual(adapter.run(self.args), 2)
+                self.assertEqual(self.result()['reason'], 'FILES_NOT_SUPPORTED')
+                self.assertEqual(self.calls, [])
+
+    def test_file_configuration_must_describe_a_dev_file(self):
+        self.args.stack_mode = 'start'
+        for config, reason in ((None, 'SUITE_CONFIG_UNAVAILABLE'), ({}, 'SUITE_CONFIG_UNAVAILABLE'),
+                               ({'entry.spec.ts': {**FILE_CONFIG['entry.spec.ts'], 'suite': 'local'}}, 'SUITE_CONFIG_UNAVAILABLE'),
+                               ({'entry.spec.ts': {**FILE_CONFIG['entry.spec.ts'], 'timeoutMs': 0}}, 'SUITE_TIMEOUT_INVALID')):
+            with self.subTest(config=config):
+                self.file_config = config
+                shutil.rmtree(self.root / 'reports', ignore_errors=True)
+                self.assertEqual(adapter.run(self.args), 2)
+                self.assertEqual(self.result()['reason'], reason)
+                self.assertFalse(any('up' in c or 'run' in c for c in self.calls))
+
+    def test_local_baseline_needs_fixture_but_no_index_attestation(self):
+        self.args.files = 'local-baseline.spec.ts'
+        self.active_contract = None
+        fixture = self.private_fixture(index=False)
+        self.assertEqual(adapter.run(self.args), 0)
+        invocation = next(c for c in self.calls if c[:2] == ['docker', 'run'])
+        self.assertIn(f'type=bind,src={fixture},dst=/run/e2e-fixture.json,readonly', invocation)
+        self.assertFalse(any('/run/index-state' in arg for arg in invocation))
+
+    def test_incomplete_or_extra_reports_block(self):
+        self.private_fixture(index=False)
+        self.args.files = 'entry.spec.ts,local-baseline.spec.ts'
+
+        def extra(reports):
+            reports['stray'] = dict(reports['run-0'])
+
+        def stale(reports):
+            reports['run-1']['suite'] = {'sha': 'other', 'dirty': False}
+
+        def dirty(reports):
+            reports['summary']['suite'] = {'sha': 'abc123', 'dirty': True}
+
+        for tamper, reason in ((lambda r: r.pop('run-1'), 'RUNNER_REPORT_UNAVAILABLE'),
+                               (lambda r: r.pop('summary'), 'RUNNER_REPORT_UNAVAILABLE'),
+                               (extra, 'RUNNER_REPORT_UNAVAILABLE'), (stale, 'SUITE_VERSION_MISMATCH'),
+                               (dirty, 'SUITE_VERSION_MISMATCH')):
+            with self.subTest(reason=reason):
+                self.tamper = tamper
+                shutil.rmtree(self.root / 'reports', ignore_errors=True)
+                self.assertEqual(adapter.run(self.args), 2)
+                self.assertEqual((self.result()['status'], self.result()['reason']), ('BLOCKED', reason))
 
     def test_podman_uses_its_own_version_template(self):
         self.args.engine = 'podman'
@@ -417,14 +565,14 @@ class InvocationTests(InvocationBase):
         self.assertIn('--build', starts[0])
         self.assertFalse(any('down' in c or '--volumes' in c for c in self.calls))
 
-    def test_fixture_required_for_business_before_stack_start(self):
-        self.args.suite = 'business'; self.args.stack_mode = 'start'
+    def test_fixture_required_before_stack_start(self):
+        self.args.files = 'discovery-flows.spec.ts'; self.args.stack_mode = 'start'
         self.assertEqual(adapter.run(self.args), 2)
         self.assertEqual(self.result()['reason'], 'FIXTURE_FILE_REQUIRED')
         self.assertFalse(any('up' in c for c in self.calls))
 
     def test_fixture_is_readonly_and_no_content_read(self):
-        self.args.suite = 'business'
+        self.args.files = 'discovery-flows.spec.ts'
         fixture = self.root / 'fixture.json'; fixture.write_text('secret-canary'); fixture.chmod(0o600)
         self.args.fixture = str(fixture)
         (self.root / 'index-state').mkdir(mode=0o700)
@@ -439,7 +587,7 @@ class InvocationTests(InvocationBase):
 
     def test_active_attestation_mount_is_directory_only_for_both_engines(self):
         self.args.engine = 'podman'
-        self.args.suite = 'discovery'
+        self.args.files = 'discovery-map.spec.ts'
         fixture = self.root / 'fixture.json'; fixture.write_text('unreadable-as-json-canary'); fixture.chmod(0o600)
         self.args.fixture = str(fixture)
         state = self.root / 'index-state'; state.mkdir(mode=0o700)
@@ -466,7 +614,7 @@ class InvocationTests(InvocationBase):
         self.assertFalse(any(c[:2] == ['docker', 'run'] for c in self.calls))
 
     def test_missing_private_slot_directory_blocks_before_stack_mutation(self):
-        self.args.suite = 'business'; self.args.stack_mode = 'start'
+        self.args.files = 'discovery-flows.spec.ts'; self.args.stack_mode = 'start'
         fixture = self.root / 'fixture.json'; fixture.write_text('secret-canary'); fixture.chmod(0o600)
         self.args.fixture = str(fixture)
         self.assertEqual(adapter.run(self.args), 2)
@@ -474,7 +622,7 @@ class InvocationTests(InvocationBase):
         self.assertFalse(any('up' in c or 'run' in c for c in self.calls))
 
     def test_slot_ancestors_permissions_owner_and_symlinks_fail_closed(self):
-        self.args.suite = 'business'
+        self.args.files = 'discovery-flows.spec.ts'
         fixture = self.root / 'fixture.json'; fixture.write_text('secret-canary'); fixture.chmod(0o600)
         self.args.fixture = str(fixture)
         state = self.root / 'index-state'; state.mkdir(mode=0o700)
@@ -491,7 +639,7 @@ class InvocationTests(InvocationBase):
         self.assertFalse(any('run' in c for c in self.calls))
 
     def test_foreign_owned_slot_directory_is_rejected_before_runner(self):
-        self.args.suite = 'business'
+        self.args.files = 'discovery-flows.spec.ts'
         fixture = self.root / 'fixture.json'; fixture.write_text('secret-canary'); fixture.chmod(0o600)
         self.args.fixture = str(fixture)
         (self.root / 'index-state').mkdir(mode=0o700)
@@ -502,7 +650,7 @@ class InvocationTests(InvocationBase):
         self.assertFalse(any('run' in c for c in self.calls))
 
     def test_old_or_unknown_e2e_contract_blocks_before_stack_start(self):
-        self.args.suite = 'business'; self.args.stack_mode = 'start'
+        self.args.files = 'discovery-flows.spec.ts'; self.args.stack_mode = 'start'
         fixture = self.root / 'fixture.json'; fixture.write_text('secret-canary'); fixture.chmod(0o600)
         self.args.fixture = str(fixture)
         self.active_contract = None
@@ -511,7 +659,7 @@ class InvocationTests(InvocationBase):
         self.assertFalse(any('up' in c or 'run' in c for c in self.calls))
 
     def test_wrong_e2e_contract_blocks_discovery_before_runner(self):
-        self.args.suite = 'discovery'
+        self.args.files = 'discovery-map.spec.ts'
         fixture = self.root / 'fixture.json'; fixture.write_text('secret-canary'); fixture.chmod(0o600)
         self.args.fixture = str(fixture)
         self.active_contract = 'future-unknown-slot'
@@ -722,11 +870,7 @@ class AiModeTests(InvocationBase):
         # Zła wartość dociera do run(), który zwraca BLOCKED AI_MODE_INVALID.
         self.assertEqual(self.parse_ai_mode({'E2E_AI_MODE': 'bad'}), 'bad')
 
-    def off_config(self, **entry):
-        return {'entry': {'timeoutMs': 120_000, 'ai': 'none', **entry}}
-
     def test_off_start_runs_without_ai_services_and_reports_measured_mode(self):
-        self.suite_config = self.off_config()
         with patch.dict(os.environ):
             os.environ.pop('EVENT_MAP_AI_MODE', None)
             code, report = self.run_adapter(ai_mode='off', stack_mode='start')
@@ -747,7 +891,6 @@ class AiModeTests(InvocationBase):
         self.assertIn('ai-mode off: no AI evidence', adapter.sys.stdout.getvalue())
 
     def test_off_with_existing_stack_sets_view_env_and_measures(self):
-        self.suite_config = self.off_config()
         with patch.dict(os.environ):
             os.environ.pop('EVENT_MAP_AI_MODE', None)
             code, report = self.run_adapter(ai_mode='off')
@@ -760,31 +903,28 @@ class AiModeTests(InvocationBase):
             with self.subTest(ai=ai):
                 self.calls.clear(); self.up_env.clear()
                 shutil.rmtree(self.root / 'reports', ignore_errors=True)
-                self.suite_config = self.off_config(ai=ai)
+                self.file_config['entry.spec.ts']['ai'] = ai
                 code, report = self.run_adapter(ai_mode='off', stack_mode='start')
                 self.assertEqual((code, report['status'], report['reason']), (2, 'BLOCKED', 'AI_OFF_SUITE_REQUIRES_AI'))
                 self.assertEqual(self.up_env, [])
                 self.assertFalse(self.runner_started())
 
     def test_off_blocks_suite_that_needs_event_ai_despite_ai_none(self):
-        self.suite_config = self.off_config(needsEventAi=True)
+        self.file_config['entry.spec.ts']['needsEventAi'] = True
         code, report = self.run_adapter(ai_mode='off', stack_mode='start')
         self.assertEqual((code, report['reason']), (2, 'AI_OFF_SUITE_REQUIRES_EVENT_AI'))
         self.assertEqual(self.up_env, [])
         self.assertFalse(self.runner_started())
 
-    def test_off_without_suite_configuration_blocks(self):
-        self.suite_config = None
-        code, report = self.run_adapter(ai_mode='off', stack_mode='start')
-        self.assertEqual((code, report['reason']), (2, 'SUITE_CONFIG_UNAVAILABLE'))
+    def test_off_blocks_discovery_files_from_the_real_configuration(self):
+        fixture = self.root / 'fixture.json'; fixture.write_text('secret-canary'); fixture.chmod(0o600)
+        self.args.fixture = str(fixture)
+        code, report = self.run_adapter(ai_mode='off', stack_mode='start', files='entry.spec.ts,discovery-map.spec.ts')
+        self.assertEqual((code, report['reason']), (2, 'AI_OFF_SUITE_REQUIRES_EVENT_AI'))
         self.assertEqual(self.up_env, [])
-        self.suite_config = {'discovery': {'ai': 'none'}}
-        shutil.rmtree(self.root / 'reports', ignore_errors=True)
-        code, report = self.run_adapter(ai_mode='off', stack_mode='start')
-        self.assertEqual((code, report['reason']), (2, 'SUITE_CONFIG_UNAVAILABLE'))
+        self.assertFalse(self.runner_started())
 
     def test_off_with_running_ai_service_is_mismatch_not_pass(self):
-        self.suite_config = self.off_config()
         for running in (['event-ai'], ['qdrant'], ['event-ai', 'qdrant']):
             with self.subTest(running=running):
                 self.calls.clear()
@@ -797,37 +937,36 @@ class AiModeTests(InvocationBase):
                 self.assertFalse(self.runner_started())
 
     def test_off_detects_ai_service_created_during_the_run(self):
-        self.suite_config = self.off_config()
         self.ai_started_during_run = ['event-ai']
         code, report = self.run_adapter(ai_mode='off')
         self.assertEqual((code, report['reason']), (2, 'RUNTIME_CHANGED_DURING_RUN'))
 
     def test_off_counts_stopped_ai_containers_as_present(self):
-        self.suite_config = self.off_config()
         self.ai_running = ['qdrant']
         code, report = self.run_adapter(ai_mode='off')
         self.assertEqual((code, report['reason']), (2, 'AI_MODE_MISMATCH'))
         self.assertTrue(any('-aq' in c for c in self.calls if c[1:2] == ['ps']))
 
     def test_off_with_older_e2e_without_off_support_cannot_pass(self):
-        self.suite_config = self.off_config()
         self.old_e2e = True
         code, report = self.run_adapter(ai_mode='off')
         self.assertEqual((code, report['status']), (2, 'BLOCKED'))
         self.assertTrue(self.runner_started())
 
-    def test_assess_requires_off_in_suite_report_only_for_off(self):
-        passed = successful_report()
-        self.assertEqual(adapter.assess(passed, 0, 'entry', {'UI-ENTRY'}, 'http://127.0.0.1:4200'), ('PASS', 0))
-        self.assertEqual(adapter.assess(passed, 0, 'entry', {'UI-ENTRY'}, 'http://127.0.0.1:4200', 'live'), ('PASS', 0))
-        self.assertEqual(adapter.assess(passed, 0, 'entry', {'UI-ENTRY'}, 'http://127.0.0.1:4200', 'off'), ('BLOCKED', 2))
-        passed['aiMode'] = {'requested': 'deterministic'}
-        self.assertEqual(adapter.assess(passed, 0, 'entry', {'UI-ENTRY'}, 'http://127.0.0.1:4200', 'off'), ('BLOCKED', 2))
-        passed['aiMode'] = {'requested': 'off'}
-        self.assertEqual(adapter.assess(passed, 0, 'entry', {'UI-ENTRY'}, 'http://127.0.0.1:4200', 'off'), ('PASS', 0))
+    def test_assess_requires_off_in_every_file_report_only_for_off(self):
+        summary, reports = successful_run(('entry.spec.ts', 'local-baseline.spec.ts'))
+        check = lambda mode=None: adapter.assess(summary, reports, 0, expected_for('entry.spec.ts', 'local-baseline.spec.ts'), BASE, mode)
+        self.assertEqual(check(), ('PASS', 0))
+        self.assertEqual(check('live'), ('PASS', 0))
+        self.assertEqual(check('off'), ('BLOCKED', 2))
+        reports['run-0']['aiMode'] = {'requested': 'off'}
+        self.assertEqual(check('off'), ('BLOCKED', 2))
+        reports['run-1']['aiMode'] = {'requested': 'deterministic'}
+        self.assertEqual(check('off'), ('BLOCKED', 2))
+        reports['run-1']['aiMode'] = {'requested': 'off'}
+        self.assertEqual(check('off'), ('PASS', 0))
 
     def test_default_and_live_runs_keep_all_services_and_do_not_measure_off(self):
-        self.suite_config = self.off_config()
         for mode in ('deterministic', 'live'):
             with self.subTest(mode=mode):
                 self.calls.clear()
@@ -848,8 +987,8 @@ class AiModeTests(InvocationBase):
 
     def test_missing_script_blocks_start(self):
         self.args.stack_mode = 'start'
-        with patch.object(adapter.Path, 'is_file', return_value=False):
-            code, report = self.run_adapter()
+        (self.source / 'config/llm-scripts/main.json').unlink()
+        code, report = self.run_adapter()
         self.assertEqual((code, report['reason']), (2, 'AI_SCRIPT_MISSING'))
 
 
@@ -864,6 +1003,13 @@ class MakefileTests(unittest.TestCase):
         without = subprocess.run(base, capture_output=True, text=True)
         self.assertIn('--ai-mode "off" --project "isolated"', with_project.stdout)
         self.assertNotIn('--project', without.stdout)
+        self.assertIn('--files "entry.spec.ts"', without.stdout)
+        chosen = subprocess.run(base + ['FILES=entry.spec.ts,local-baseline.spec.ts'], capture_output=True, text=True)
+        self.assertIn('--files "entry.spec.ts,local-baseline.spec.ts"', chosen.stdout)
+        # Stary parametr nie może po cichu uruchomić domyślnego pliku.
+        old = subprocess.run(base + ['SUITE=any'], capture_output=True, text=True)
+        self.assertNotEqual(old.returncode, 0)
+        self.assertNotIn('bin/test-ui', old.stdout)
 
 
 class WrapperTests(unittest.TestCase):
