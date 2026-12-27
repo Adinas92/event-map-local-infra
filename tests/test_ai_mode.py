@@ -338,6 +338,21 @@ class ComposeRenderTest(IsolatedEnv):
         start = rendered.index("\n  next-to-you:\n")
         return rendered[start:rendered.index("\n  next-to-you-ui:\n", start)]
 
+    def test_evi_ui_actions_and_legal_drafts_gate_are_on_together_by_default(self):
+        rendered = self.render()
+        self.assertIn('NTY_AI_UI_ACTIONS_ENABLED: "true"', self.next_to_you_block(rendered))
+        self.assertIn('EVI_LEGAL_DRAFTS_VISIBLE: "true"', self.event_ai_block(rendered))
+
+    def test_one_legal_drafts_switch_drives_the_gate_of_evi_and_the_ui(self):
+        rendered = self.render({"LEGAL_DRAFTS_VISIBLE": "false"})
+        self.assertIn('EVI_LEGAL_DRAFTS_VISIBLE: "false"', self.event_ai_block(rendered))
+        ui = rendered[rendered.index("\n  next-to-you-ui:\n"):]
+        self.assertIn('LEGAL_DRAFTS_VISIBLE: "false"', ui)
+
+    def test_evi_ui_actions_can_be_switched_off_for_rollback(self):
+        rendered = self.render({"NTY_AI_UI_ACTIONS_ENABLED": "false"})
+        self.assertIn('NTY_AI_UI_ACTIONS_ENABLED: "false"', self.next_to_you_block(rendered))
+
     def test_image_generation_is_off_and_provider_untouched_by_default(self):
         rendered = self.render()
         nty = self.next_to_you_block(rendered)
