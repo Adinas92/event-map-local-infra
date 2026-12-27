@@ -37,6 +37,7 @@ services:
     labels:
       # Preflight celu głównego w event-map-e2e: bez tej etykiety stack nie jest „jak DEV” (BLOCKED).
       com.event-map.dev-like: "true"
+      com.event-map.e2e.beta: "true"
       com.event-map.e2e.search-requests: ${NTY_EVENTS_SEARCH_REQUESTS_PER_WINDOW:-600}
     depends_on:
       nominatim-stub:

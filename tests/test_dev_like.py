@@ -295,6 +295,7 @@ class DevLikeRenderTest(unittest.TestCase):
         self.assertEqual(services['event-ai']['environment']['EVI_LEGAL_DRAFTS_VISIBLE'], 'true')
         self.assertIn('nominatim-stub', services['next-to-you']['depends_on'])
         self.assertEqual(services['next-to-you']['labels']['com.event-map.dev-like'], 'true')
+        self.assertEqual(services['next-to-you']['labels']['com.event-map.e2e.beta'], 'true', 'stack jak DEV nie może udawać stacku bez bramki')
 
     def test_scripted_provider_enables_image_generation(self):
         services = self.render('compose.dev-like.yaml', 'compose.deterministic-ai.yaml')
