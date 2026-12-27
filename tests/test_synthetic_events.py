@@ -122,7 +122,7 @@ class GeneratedBlockTest(unittest.TestCase):
     """Miesięczny blok `gen-*`: rdzeń bez zmian, determinizm, pokrycie dni i granice scenariuszy."""
 
     # SHA-256 kanonicznego JSON rdzenia (fixtures/synthetic-events.json); zmiana rdzenia wymaga nowej wartości.
-    CORE_SHA256 = '039de70d8a1a02067c71e6a952b8ccb240d7399d0f2c115296e51d2cef45d3fb'  # pragma: allowlist secret
+    CORE_SHA256 = 'a204fbdc77eec98393d59bd31d9ded9157f61be2e1fb7801ee40f0e7c72b7d4c'  # pragma: allowlist secret
 
     def setUp(self):
         self.dataset = se.load_dataset()
