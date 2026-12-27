@@ -349,12 +349,11 @@ MAILHOG_UI_PORT=8578
 Pozostałe porty muszą być wolne; porty celu opisuje `config/targets.json` w `event-map-e2e`.
 
 Bez `EVENT_MAP_AI_MODE=deterministic` stack używa prawdziwego LLM, a limit gościa (1000 tur) i dzienny przegląd Evi, który rusza od
-razu, dają wtedy koszt. Wrapper wypisuje `WARN`.
+razu, dają wtedy koszt. Wrapper wypisuje `WARN` i dokłada `compose.dev-like-live.yaml`: zdjęcie wydarzenia nadal jest stałym plikiem
+(prawdziwy dostawca obrazów wymaga DPA i zgody prawnika), a rozmowa jest streszczana już po 6 wiadomościach, żeby test historii zużywał
+mniej płatnych tur.
 
 W tym trybie wszystkie flagi są włączone na stałe: `NTY_AI_UI_ACTIONS_ENABLED=false` ze środowiska jest tu pomijane.
-
-Po przebudowaniu samego `event-ai` zrestartuj też `next-to-you`. Nowy kontener może dostać inny adres, a działający backend przez kilka
-minut łączy się ze starym i Evi nie pokazuje kart.
 
 Trwałe ustawienia (zwłaszcza `EVENT_MAP_DEV_LIKE=1`) wpisz w `.env` stacku: kolejne `bin/compose`, `make down` i `make logs`
 widzą wtedy ten sam skład. Ponowne `make up` z tym samym `.env` nie odtwarza backendu, bo hash bramki jest zapisany.
@@ -390,7 +389,7 @@ bramkę (`POST /ui/beta/access`); zapisany stan sesji zawiera ciasteczko `nty_be
 | `NTY_AI_UI_ACTIONS_ENABLED` | `true` | flaga funkcji (akcje Evi w UI) |
 | `NTY_AI_CHAT_HISTORY_ENABLED` | `true` | flaga funkcji (historia czatu) |
 | `NTY_EVI_DAILY_ENABLED` | `true` | flaga funkcji (codzienny przegląd) |
-| `NTY_EVENT_IMAGE_GENERATION_ENABLED` | `true` tylko z `deterministic`, inaczej `false` | dostawca `scripted`; prawdziwy dostawca wymaga DPA i zgody prawnika |
+| `NTY_EVENT_IMAGE_GENERATION_ENABLED` | `true` | zdjęcie zawsze od dostawcy `scripted`, także z prawdziwym LLM; prawdziwy dostawca wymaga DPA i zgody prawnika |
 | `NTY_IMAGE_STORAGE_OCI_ENABLED` | `true` (domyślna nakładki) | zdjęcia jak na DEV; `.env` może to jawnie wyłączyć |
 | `NTY_EVENT_DATA_AUTHORIZATION_ENABLED` | `true` | zmienia tylko `/api/internal/event-data/ingest-authorizations`; bez polityk odpowiada `BLOCKED` (fail-closed), a stack i seed go nie wołają |
 | `BETA_ACCESS_ENABLED`, `BETA_FEEDBACK_ENABLED` | `true` | bramka beta i zgłoszenia z bety |
