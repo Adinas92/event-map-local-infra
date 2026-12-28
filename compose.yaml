@@ -270,9 +270,11 @@ services:
       NTY_IMAGE_STORAGE_OCI_AUTH_MODE: config-file
       NTY_IMAGE_STORAGE_OCI_CONFIG_FILE_PATH: /run/secrets/oci_config
       NTY_IMAGE_STORAGE_OCI_CONFIG_PROFILE: LOCAL
-      NTY_IMAGE_STORAGE_OCI_NAMESPACE: ${NTY_IMAGE_STORAGE_OCI_NAMESPACE:-}
-      NTY_IMAGE_STORAGE_OCI_BUCKET: ${NTY_IMAGE_STORAGE_OCI_BUCKET:-}
-      NTY_IMAGE_STORAGE_OCI_REGION: ${NTY_IMAGE_STORAGE_OCI_REGION:-eu-amsterdam-1}
+      # Bez wartości celowo: Compose przekazuje zmienną tylko, gdy jest w .env albo w środowisku.
+      # Gdy jej nie ma, backend czyta plik z bundle OCI (configtree); pusta wartość by go przesłoniła.
+      NTY_IMAGE_STORAGE_OCI_NAMESPACE:
+      NTY_IMAGE_STORAGE_OCI_BUCKET:
+      NTY_IMAGE_STORAGE_OCI_REGION:
       NTY_IMAGE_STORAGE_OCI_PUBLIC_BASE_URL: ""
       NTY_CORS_ORIGIN_LOCAL_ANGULAR: http://localhost:${NEXT_TO_YOU_UI_PORT:-4200}
       # Limit żądań GET /ui/v1/events/search na adres klienta (per instancja backendu). Wartości domyślne

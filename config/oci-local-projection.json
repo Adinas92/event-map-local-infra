@@ -2,7 +2,9 @@
   "schema_version": 1,
   "services": {
     "event-ai": {"names": ["LLM_API_KEY", "IMAGE_API_KEY", "VOYAGE_API_KEY"], "required": ["LLM_API_KEY"]},
-    "next-to-you": {"names": ["oauth_google_client_id", "oauth_google_client_secret"], "required": []},
+    "next-to-you": {"names": ["oauth_google_client_id", "oauth_google_client_secret",
+                              "NTY_IMAGE_STORAGE_OCI_NAMESPACE", "NTY_IMAGE_STORAGE_OCI_BUCKET",
+                              "NTY_IMAGE_STORAGE_OCI_REGION"], "required": []},
     "next-to-you-ui": {"names": ["CARTO_BASEMAPS_API_KEY"], "required": []}
   }
 }

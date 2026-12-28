@@ -156,9 +156,10 @@ do magazynu sekretów.
 przypiętą generację LOCAL z OCI Vault i kopiuje do tego katalogu wyłącznie nazwy
 z [`config/oci-local-projection.json`](../config/oci-local-projection.json):
 `event-ai/LLM_API_KEY`, `event-ai/IMAGE_API_KEY`, `event-ai/VOYAGE_API_KEY`,
-`next-to-you/oauth_google_client_id`, `next-to-you/oauth_google_client_secret`
+`next-to-you/oauth_google_client_id`, `next-to-you/oauth_google_client_secret`,
+namespace, bucket i region zdjęć (`next-to-you/NTY_IMAGE_STORAGE_OCI_*`)
 i `next-to-you-ui/CARTO_BASEMAPS_API_KEY`. Pozostałe pliki (klienci oauth-local,
-`APP_AUTH_TOKEN_SECRET`, profil OCI zdjęć) zostają lokalne i nie są nadpisywane.
+`APP_AUTH_TOKEN_SECRET`, profil i klucz OCI zdjęć) zostają lokalne i nie są nadpisywane.
 
 Plik `.oci-projection.json` w katalogu sekretów (`0600`) zapisuje dla każdej nazwy
 id generacji i skrót SHA-256 skopiowanej wartości, bez samej wartości. Gdy plik

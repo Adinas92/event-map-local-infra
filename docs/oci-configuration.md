@@ -73,7 +73,8 @@ katalogu sekretów.
 Bundle LOCAL (`event-map-local-<serwis>-<klasa>`) mogą zawierać także wartości
 pełnej nakładki LOCAL; `make up` kopiuje z generacji wyłącznie nazwy z listy
 projekcji. Wartości wspólne (klucze LLM i obrazów, klient Google) mają być równe
-DEV, a `CARTO_BASEMAPS_API_KEY` jest osobnym kluczem ograniczonym do `localhost`.
+DEV, tak samo namespace, bucket i region zdjęć (`NTY_IMAGE_STORAGE_OCI_*`),
+a `CARTO_BASEMAPS_API_KEY` jest osobnym kluczem ograniczonym do `localhost`.
 
 `provision-local` przygotowuje jedną klasę bundle i zapisuje albo uzupełnia
 descriptor LOCAL. Descriptor wymienia wszystkie nazwy bundle, bo pobranie odrzuca

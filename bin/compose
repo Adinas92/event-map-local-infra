@@ -46,9 +46,15 @@ dev_like_prepare() {
     if [[ "$(ai_mode_setting NTY_IMAGE_STORAGE_OCI_ENABLED)" == false ]]; then
       echo 'WARN: NTY_IMAGE_STORAGE_OCI_ENABLED=false — stack jak DEV zapisuje zdjęcia lokalnie, nie w OCI.' >&2
     else
-      for name in NTY_IMAGE_STORAGE_OCI_NAMESPACE NTY_IMAGE_STORAGE_OCI_BUCKET; do
-        if [[ -z "$(ai_mode_setting "${name}")" ]]; then
-          echo "BLOCKED: stack jak DEV zapisuje zdjęcia w OCI, a ${name} jest puste. Ustaw w .env NTY_IMAGE_STORAGE_OCI_NAMESPACE, _BUCKET i _REGION albo jawnie NTY_IMAGE_STORAGE_OCI_ENABLED=false." >&2
+      for name in NTY_IMAGE_STORAGE_OCI_NAMESPACE NTY_IMAGE_STORAGE_OCI_BUCKET NTY_IMAGE_STORAGE_OCI_REGION; do
+        [[ -z "$(ai_mode_setting "${name}")" ]] || continue
+        if [[ -n "${!name+x}" ]] || grep -qsE "^[[:space:]]*${name}[[:space:]]*=" "${ai_mode_env_file}"; then
+          echo "BLOCKED: ${name} jest ustawione jako puste i przesłania wartość z bundle OCI. Usuń tę linię z .env (albo zmienną z powłoki) lub wpisz wartość." >&2
+          exit 2
+        fi
+        # Region ma wartość domyślną w backendzie.
+        if [[ "${name}" != *_REGION && ! -s "${EVENT_MAP_SECRETS_DIR}/next-to-you/${name}" ]]; then
+          echo "BLOCKED: stack jak DEV zapisuje zdjęcia w OCI, a ${name} nie ma ani w bundle OCI, ani w .env. Uruchom make config-sync, wpisz wartość w .env albo jawnie ustaw NTY_IMAGE_STORAGE_OCI_ENABLED=false." >&2
           exit 2
         fi
       done

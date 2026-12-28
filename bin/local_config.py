@@ -45,6 +45,8 @@ REGISTRY = ".oci-projection.json"
 FORBIDDEN = re.compile(r"^(NTY_.*_OAUTH_CLIENT_(ID|SECRET)|APP_AUTH_TOKEN_SECRET|DB_.*|POSTGRES_URL|QDRANT_.*"
                        r"|REDIS_URL|oci_config|oci_api_key\.pem|.*_(URL|URI|ISSUER|AUDIENCE|SCOPE))$")
 DEFAULT_REGION = "eu-amsterdam-1"
+# Compose przekazuje je tylko, gdy są ustawione; pusta wartość w `.env` przesłania plik z bundle.
+BUNDLE_SETTINGS = {f"NTY_IMAGE_STORAGE_OCI_{part}" for part in ("NAMESPACE", "BUCKET", "REGION")}
 
 
 def load_projection(catalog=None):
@@ -262,6 +264,8 @@ def env_check(env_file, example_file, repo=REPO):
             errors.append(f"{name}: katalog nie istnieje")
         elif name in ENV_PROVIDERS and value and value != "anthropic":
             errors.append(f"{name}: jedynym dostawcą jest anthropic")
+        elif name in BUNDLE_SETTINGS and not value:
+            warnings.append(f"{name}: pusta linia przesłania wartość z bundle OCI; usuń ją")
         elif name not in known:
             warnings.append(f"{name}: nieznana w .env.example")
     return errors, warnings
