@@ -364,8 +364,9 @@ Wymagania:
 - `htpasswd` (hash BCrypt hasła beta): macOS ma go w systemie, na Linuksie pakiet `apache2-utils` albo `httpd-tools`.
 - Plik `config/nominatim-stub/nginx.conf` z `event-map-e2e` (`E2E_REPO_PATH`, domyślnie `../event-map-e2e`; sam plik można wskazać
   przez `EVENT_MAP_NOMINATIM_STUB_CONF`). Po zmianie pliku odtwórz `nominatim-stub`.
-- Zdjęcia w OCI: w `.env` `NTY_IMAGE_STORAGE_OCI_NAMESPACE`, `_BUCKET` i `_REGION` oraz plik `next-to-you/oci_config` w katalogu
-  sekretów. Brak kończy polecenie `BLOCKED` przed startem. Jawne `NTY_IMAGE_STORAGE_OCI_ENABLED=false` (także linia z
+- Zdjęcia w OCI: pliki `NTY_IMAGE_STORAGE_OCI_NAMESPACE`, `_BUCKET` i `oci_config` w `next-to-you/` katalogu sekretów
+  (`make config-sync` pobiera je z OCI). Wartość z `.env` ma pierwszeństwo, a pusta linia w `.env` przesłania plik, więc jej
+  nie zostawiaj. Brak kończy polecenie `BLOCKED` przed startem. Jawne `NTY_IMAGE_STORAGE_OCI_ENABLED=false` (także linia z
   `.env.example`) zapisuje zdjęcia lokalnie i wypisuje `WARN`: taki stack nie sprawdza zapisu w OCI.
 
 ### Dostęp beta

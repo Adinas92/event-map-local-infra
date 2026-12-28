@@ -105,7 +105,9 @@ class LocalConfigTest(unittest.TestCase):
         allow = lc.load_projection()
         names = {name for entry in allow.values() for name in entry["names"]}
         self.assertEqual(names, {"LLM_API_KEY", "IMAGE_API_KEY", "VOYAGE_API_KEY", "oauth_google_client_id",
-                                 "oauth_google_client_secret", "CARTO_BASEMAPS_API_KEY"})
+                                 "oauth_google_client_secret", "NTY_IMAGE_STORAGE_OCI_NAMESPACE",
+                                 "NTY_IMAGE_STORAGE_OCI_BUCKET", "NTY_IMAGE_STORAGE_OCI_REGION",
+                                 "CARTO_BASEMAPS_API_KEY"})
         for forbidden in ["NTY_MCP_OAUTH_CLIENT_SECRET", "NTY_EVENTMAP_AI_OAUTH_CLIENT_ID", "DB_PASSWORD",
                           "POSTGRES_URL", "QDRANT_URL", "oci_config", "oci_api_key.pem", "NTY_S2S_ISSUER",
                           "APP_AUTH_TOKEN_SECRET", "REDIS_URL"]:
@@ -296,6 +298,13 @@ class LocalConfigTest(unittest.TestCase):
         self.assertEqual(errors, ["LLM_PROVIDER: jedynym dostawcą jest anthropic",
                                   "EVENT_AI_PATH: katalog nie istnieje"])
         self.assertEqual(warnings, ["LEGACY_FLAG: nieznana w .env.example"])
+
+    def test_env_check_warns_about_blank_line_that_hides_the_bundle(self):
+        env = self.base / ".env"
+        env.write_text("NTY_IMAGE_STORAGE_OCI_BUCKET=\nNTY_IMAGE_STORAGE_OCI_REGION=eu-amsterdam-1\n")  # pragma: allowlist secret -- synthetic .env names, no value
+        errors, warnings = lc.env_check(env, REPO / ".env.example", repo=self.base)
+        self.assertEqual((errors, warnings), ([], [
+            "NTY_IMAGE_STORAGE_OCI_BUCKET: pusta linia przesłania wartość z bundle OCI; usuń ją"]))
 
     def test_env_check_expands_home_in_paths(self):
         env = self.base / ".env"

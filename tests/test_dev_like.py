@@ -222,6 +222,28 @@ class DevLikeWrapperTest(IsolatedEnv):
                 self.assertIn('BLOCKED', result.stderr)
                 self.assertIn(name, result.stderr)
 
+    def test_oci_values_from_bundle_files_need_no_env(self):
+        for name in ('NTY_IMAGE_STORAGE_OCI_NAMESPACE', 'NTY_IMAGE_STORAGE_OCI_BUCKET'):
+            del self.env[name]
+        result, lines = self.compose('up')
+        self.assertEqual((result.returncode, lines), (2, []))
+        self.assertIn('make config-sync', result.stderr)
+        for name in ('NTY_IMAGE_STORAGE_OCI_NAMESPACE', 'NTY_IMAGE_STORAGE_OCI_BUCKET'):
+            (self.secrets / 'next-to-you' / name).write_text('synthetic')
+        result, lines = self.compose('up')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('up', lines)
+
+    def test_blank_env_line_that_hides_the_bundle_is_blocked(self):
+        for name in ('NTY_IMAGE_STORAGE_OCI_NAMESPACE', 'NTY_IMAGE_STORAGE_OCI_REGION'):
+            with self.subTest(name=name):
+                self.env.pop(name, None)
+                (self.secrets / 'next-to-you' / name).write_text('synthetic')
+                self.env_file.write_text(f'{name}=\n')
+                result, lines = self.compose('up')
+                self.assertEqual((result.returncode, lines), (2, []))
+                self.assertIn(f'{name} jest ustawione jako puste', result.stderr)
+
     def test_blocked_without_oci_config_file(self):
         (self.secrets / 'next-to-you/oci_config').unlink()
         result, lines = self.compose('up')
@@ -261,10 +283,10 @@ class DevLikeWrapperTest(IsolatedEnv):
 class DevLikeRenderTest(unittest.TestCase):
     """Render `docker compose config` z syntetycznymi ścieżkami (bez silnika i bez wartości sekretów)."""
 
-    def render(self, *overlays, env=None):
+    def render(self, *overlays, env=None, env_file=''):
         with tempfile.TemporaryDirectory() as directory:
             empty = Path(directory) / 'empty.env'
-            empty.write_text('')
+            empty.write_text(env_file)
             command = ['docker', 'compose', '--env-file', str(empty), '-f', str(REPO / 'compose.yaml')]
             for overlay in overlays:
                 command += ['-f', str(REPO / overlay)]
@@ -277,6 +299,17 @@ class DevLikeRenderTest(unittest.TestCase):
                                     capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout)['services']
+
+    def test_oci_image_settings_are_passed_only_when_set(self):
+        names = [f'NTY_IMAGE_STORAGE_OCI_{part}' for part in ('NAMESPACE', 'BUCKET', 'REGION')]
+        environment = self.render()['next-to-you']['environment']
+        for name in names:
+            self.assertIsNone(environment.get(name), name)
+        for source in ({'env': {name: 'synthetic' for name in names}},
+                       {'env_file': ''.join(f'{name}=synthetic\n' for name in names)}):
+            environment = self.render(**source)['next-to-you']['environment']
+            for name in names:
+                self.assertEqual(environment[name], 'synthetic', source)
 
     def test_flags_limits_and_gate(self):
         services = self.render('compose.dev-like.yaml', env={'NEXT_TO_YOU_UI_PORT': '4576'})

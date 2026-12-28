@@ -60,7 +60,7 @@ services:
       # Kredyty AI jak na DEV.
       NTY_AI_CREDITS_WINDOW: ${NTY_AI_CREDITS_WINDOW:-DAILY}
       NTY_AI_CREDITS_LIMIT: ${NTY_AI_CREDITS_LIMIT:-10000}
-      # Zdjęcia w OCI (namespace, bucket, region z .env; bin/compose zatrzymuje start, gdy ich brak).
+      # Zdjęcia w OCI (namespace, bucket, region z bundle OCI albo z .env; bin/compose zatrzymuje start, gdy ich brak).
       NTY_IMAGE_STORAGE_OCI_ENABLED: ${NTY_IMAGE_STORAGE_OCI_ENABLED:-true}
       # Liczniki na adres klienta: cały zestaw testów idzie z jednego adresu (nginx UI), więc wartości są wyższe
       # niż domyślne. To parametry, nie flagi; zmienna procesu albo .env je nadpisuje.
